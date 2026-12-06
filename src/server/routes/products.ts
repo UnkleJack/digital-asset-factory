@@ -25,6 +25,7 @@ import { validation, notFound, conflict } from '../../core/errors.ts';
 import { SettingsSchema } from '../../config/settings.ts';
 import { sha256 } from '../../core/hash.ts';
 import { licenseTextFor } from '../../engine/packaging/service.ts';
+import { previewEdit } from '../../engine/specification/editPreview.ts';
 import { audit } from '../../logging/logger.ts';
 import { PRESETS } from '../../engine/templates/presets.ts';
 import { BRIEF_MAX, BRIEF_FIELD_MAX } from '../../engine/producttypes/types.ts';
@@ -204,8 +205,8 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
   s.get('/api/products/:id/related', async (req) => relatedProducts(app, (req.params as P).id));
 
   s.post('/api/products/:id/variations', async (req) => {
-    const b = parse(z.object({ title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional() }), req.body, 'variation');
-    const r = createVariation(app, (req.params as P).id, { title: b.title, marketplaces: b.marketplaces, fonts: b.fonts, axes: { designSystemId: b.designSystemId, audienceId: b.audienceId, themeId: b.themeId, paper: b.paper, params: b.params, newSeed: b.newSeed, licenseTier: b.licenseTier } });
+    const b = parse(z.object({ content: z.unknown().optional(), title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional() }), req.body, 'variation');
+    const r = createVariation(app, (req.params as P).id, { content: b.content, title: b.title, marketplaces: b.marketplaces, fonts: b.fonts, axes: { designSystemId: b.designSystemId, audienceId: b.audienceId, themeId: b.themeId, paper: b.paper, params: b.params, newSeed: b.newSeed, licenseTier: b.licenseTier } });
     const batch = createBatch(app, `Variation — ${getProduct(app.db, r.productId).title}`.slice(0, 120), 'manual');
     addToBatch(app, batch, r.versionId);
     return { ...r, batchId: batch };
@@ -248,6 +249,11 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     };
   });
 
+  // The visual editor's live preview: the first pages with the edited words, nothing saved (owner, 2026-12-05).
+  s.post('/api/versions/:id/edit-preview', async (req) => {
+    const b = parse(z.object({ content: z.unknown(), pages: z.number().int().min(1).max(6).optional() }), req.body, 'edit preview');
+    return previewEdit(app, (req.params as P).id, b.content, b.pages);
+  });
   s.post('/api/versions/:id/edit', async (req) => {
     const b = parse(z.object({ content: z.unknown().optional(), params: z.record(z.string(), z.unknown()).optional(), paper: PaperSchema.partial().optional(), designSystemId: z.string().optional(), note: z.string().max(500).optional() }), req.body, 'edit');
     return editVersion(app, (req.params as P).id, b);

@@ -46,7 +46,7 @@ function trace(job: JobRow, app: AppContext): CallTrace {
   return { versionId: job.version_id, jobId: job.id, planRunId, budget: planRunId ? planRunBudget(app, planRunId) : undefined };
 }
 
-function loadArtwork(app: AppContext, versionId: string): ArtworkItem[] {
+export function loadArtwork(app: AppContext, versionId: string): ArtworkItem[] {
   return app.assets.forVersion(versionId)
     .filter((a) => a.kind === 'artwork_svg' || a.kind === 'artwork_png')
     .sort((a, b) => (a.page_index ?? 0) - (b.page_index ?? 0))

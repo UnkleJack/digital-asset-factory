@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LicenseButton } from '../license.tsx';
+import { ContentEditor } from '../contentEditor.tsx';
 import { assetPreview, DownloadButton, FileLink, usePreviews } from '../previews.tsx';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, assetUrl, errorText, useApi } from '../api.ts';
@@ -64,7 +65,7 @@ export function ProductDetail() {
               {tab === 'listings' && <ListingsTab v={v} />}
               {tab === 'provenance' && <ProvenanceTab v={v} />}
               {tab === 'history' && <HistoryTab p={p} />}
-              {modal === 'content' && <ContentEditor version={v.version} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
+              {modal === 'content' && <ContentEditor version={v.version} product={p.product} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} onVariation={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
               {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
               {modal === 'variation' && <VariationEditor product={p.product} spec={v.spec} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
               {modal === 'bundle' && <PackBuilder initial={[p.product.id]} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
@@ -205,27 +206,6 @@ function HistoryTab({ p }: { p: any }) {
         {p.batches.map((b: any) => <div key={b.id} className="small"><Link to={`/batches/${b.id}`}>{b.name}</Link> <Pill value={b.status} /></div>)}
       </Card>
     </div>
-  );
-}
-
-function ContentEditor({ version, onClose, onDone }: { version: any; onClose: () => void; onDone: (id: string) => void }) {
-  const [text, setText] = useState(JSON.stringify(version.content, null, 2));
-  const [note, setNote] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <Modal title="Edit content" wide onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><button className="primary" disabled={busy} onClick={async () => {
-      setErr(null);
-      let content: unknown;
-      try { content = JSON.parse(text); } catch { setErr('This is not valid JSON.'); return; }
-      setBusy(true);
-      try { const r = await api(`/versions/${version.id}/edit`, { body: { content, note: note || 'Content edited' } }); onDone(r.newVersionId); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
-    }}>Save as new version</button></>}>
-      <p className="small muted" style={{ marginTop: 0 }}>Saving creates a new version, re-renders it and runs QA again. Any approval of the current version is withdrawn.</p>
-      <textarea rows={20} value={text} onChange={(e) => setText(e.target.value)} className="mono" spellCheck={false} />
-      <label className="f" style={{ marginTop: 8 }}>Change note<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
-    </Modal>
   );
 }
 

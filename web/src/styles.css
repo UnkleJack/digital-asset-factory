@@ -608,3 +608,18 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .st-label { min-width: 170px; font-weight: 600; font-size: calc(13.5px * var(--text-scale)); }
 @media (max-width: 980px) { .studio { grid-template-columns: 1fr; } .studio-sample { position: static; } }
 .guide-step { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+
+/* Visual editor (#38): the words as a form on the left, the pages redrawn on the right. */
+.ce { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
+.ce-form { max-height: 68vh; overflow: auto; padding-right: 6px; }
+.ce-preview { position: sticky; top: 0; max-height: 68vh; overflow: auto; }
+.ce-preview img { width: 100%; border: 1px solid var(--border); border-radius: 6px; background: #fff; margin-bottom: 10px; transition: opacity .2s; }
+.ce-preview img.stale { opacity: .55; }
+.ce-group { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.ce-group legend { padding: 0 6px; font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.ce-field { margin: 4px 0; }
+.ce-item { display: flex; gap: 6px; align-items: flex-start; }
+.ce-item-body { flex: 1; min-width: 0; }
+.ce-item-tools { display: flex; gap: 2px; padding-top: 22px; }
+.ce-err { color: var(--bad); font-size: calc(12.5px * var(--text-scale)); }
+@media (max-width: 980px) { .ce { grid-template-columns: 1fr; } .ce-preview { position: static; } }
