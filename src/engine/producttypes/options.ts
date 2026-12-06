@@ -84,7 +84,7 @@ export const PARAM_HINTS: Record<string, string> = {
   hour12: '12-hour times (1 PM) instead of 24-hour (13:00).',
   dated: 'Print real dates on each page, or leave the date blank.',
   spriteKind: 'What the sprites are: creatures, spaceships, potions, robots, gems, or a mix.',
-  sprites: 'How many sprites in the pack.',
+  sprites: 'How many different sprites in the pack (4 to 16).',
   pixelScale: 'How big each PNG is: the 16-pixel art scaled up crisply (4 gives 64 × 64 px).',
   sheetColumns: 'How many sprites across the sprite sheet.',
   holidays: 'Which holidays are printed on the dates. Pick any mix of countries, observances and faiths.',

@@ -19,14 +19,14 @@ import { coverPage, stdFooter, baseHints } from './common.ts';
 
 const SpriteParams = z.object({
   spriteKind: z.enum([...SPRITE_KINDS, 'mixed']).default('creature'),
-  sprites: z.number().int().min(4).max(64).default(16),
+  sprites: z.number().int().min(4).max(16).default(16),
   /** PNG size: the 16 px art scaled up crisply by this much (Unity's pixels-per-unit follows). */
   pixelScale: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(8)]).default(4),
   sheetColumns: z.number().int().min(2).max(16).default(8),
   cover: z.boolean().default(true),
 });
 type SpriteP = z.infer<typeof SpriteParams>;
-const SpriteContent = z.object({ coverSubtitle: z.string().min(3).max(90), names: z.array(z.string().min(3).max(30)).min(4).max(64) });
+const SpriteContent = z.object({ coverSubtitle: z.string().min(3).max(90), names: z.array(z.string().min(3).max(30)).min(4).max(16) });
 type SpriteC = z.infer<typeof SpriteContent>;
 
 const PER_PAGE = 20;
