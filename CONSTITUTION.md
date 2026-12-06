@@ -326,7 +326,7 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
   - Hugging Face: pictures need prepaid credits. OpenAI images: out of credits (2026-11-04).
 - The owner's saved picture reader is still the retired NVIDIA model until they press Use this one in Settings → AI.
 - Untested live: the rest of the providers, and the new TIDY MY NOTES and suggestion modes, which have only run against a stand-in AI.
-- Gumroad direct posting (reading the account works; making a product has not been tried live: it needs the owner's yes for a hidden test draft that is deleted at once), the research digest email, Windows, hub mode and public access at `daf.promptpimps.com` have also never had a live run. Public access needs the owner's DNS move and Cloudflare set-up first.
+- Gumroad direct posting (checked live 2026-12-06 with a hidden "DAF TEST - do not buy" draft that was deleted at once: file upload, create as a draft, find by title, update and delete all worked; switching a product live and matching real sales were not tried), the research digest email, Windows, hub mode and public access at `daf.promptpimps.com` have also never had a live run. Public access needs the owner's DNS move and Cloudflare set-up first.
 
 **Data**
 - The Mac's `data/daf.sqlite` was replaced by an empty database on 2026-10-29, so product records were lost. The product folders survived.
@@ -341,7 +341,7 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 ## Article 9: What comes next, and what's undecided
 
 **Next, in order**
-0. **The 2026-12-05 list** (stages 1 to 5, pull requests #62 to #66): merge in order. Then in Settings → AI press **Check them now** and **Use this one** on the NVIDIA Nemotron picture reader; paste the Gemini and Together keys (Together is the first image AI); replace the OpenRouter key. Say yes to the hidden Gumroad test draft to prove making a product live. Still open from the list: the backup folder, and Cmd+Q on the app's Chrome so its cache can be cleared.
+0. **The 2026-12-05 list** (stages 1 to 5, pull requests #62 to #66): merge in order. Then in Settings → AI press **Check them now** and **Use this one** on the NVIDIA Nemotron picture reader; paste the Gemini and Together keys (Together is the first image AI); replace the OpenRouter key. The hidden Gumroad test draft was run on 2026-12-06 and passed. Still open from the list: the backup folder, and Cmd+Q on the app's Chrome so its cache can be cleared.
 1. **On the Mac:** `git pull`, `npm ci`, `npm run backup`, then `npm run restore-products` (dry run), then `-- --apply`. Then try `/arcade`. To get the Dock app, run `npm run make-mac-app`, drag `dist-mac/Asset Foundry.app` into Applications and keep it in the Dock.
 2. **Public access, if wanted** (owner request, 2026-11-06). After the pull request is reviewed and merged, follow `docs/PUBLIC_ACCESS.md`: move `promptpimps.com` DNS to Cloudflare (copying every IONOS record first), add the Cloudflare Access lock, enter `daf.promptpimps.com` in Settings → System, then start `cloudflared`. Try it from a phone on mobile data. The Mac must be awake with the app running.
 3. **Try the new AI help with the real NVIDIA key.** LET THE AI BUILD A WORLD already worked live on 2026-11-05. Still to try live:
