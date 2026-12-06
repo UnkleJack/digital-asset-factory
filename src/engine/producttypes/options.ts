@@ -39,6 +39,7 @@ const GROUP_OF: Record<string, keyof typeof GROUP_LABELS> = {
   // look and style
   detail: 'style', symmetry: 'style', motifSet: 'style', family: 'style', mode: 'style', density: 'style', invert: 'style', fit: 'style',
   // extras
+  spriteKind: 'content', sprites: 'size', pixelScale: 'style', sheetColumns: 'style',
   cover: 'extras', notesPanel: 'extras', monthTabs: 'extras', solutions: 'extras',
 };
 const GROUP_ORDER = ['content', 'size', 'dates', 'style', 'extras'];

@@ -221,7 +221,7 @@ export async function runDeliverableQa(app: AppContext, versionId: string): Prom
   add('provenance', 'hard', provOk && artNoProv.length === 0, provOk && !artNoProv.length ? `Provenance recorded for content and ${art.length} artwork file(s)` : 'Missing provenance metadata', { content: provOk, artwork: artNoProv });
 
   const aiImages = art.filter((a) => a.kind === 'artwork_png');
-  if (aiImages.length) {
+  if (aiImages.length && !def.colourArtwork) {
     const issues: string[] = [];
     for (const a of aiImages) {
       try {

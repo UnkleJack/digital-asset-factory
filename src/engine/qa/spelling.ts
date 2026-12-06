@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 const DICT_PATH = '/usr/share/dict/words';
 
 const MODERN = `email emails online website websites app apps wifi smartphone smartphones checklist checklists declutter decluttering decluttered
+pixel pixels sprite sprites spaceship spaceships unitypackage indie
 printable printables planner planners todo meal prep juneteenth selfcare self podcast podcasts laptop laptops internet subscription subscriptions
 screen screens microchip microchipped onesie onesies dishwasher dishwashers microwave microwaves smoothie smoothies skincare workout workouts
 login logins password passwords app's ok okay journaling journal's vs etc spreadsheet spreadsheets pdf pdfs csv xlsx zip svg png usa us

@@ -191,7 +191,7 @@ function ParamField({ k, value, defaults, fd, hint, choice, onChange }: { k: str
       </label>
     );
   }
-  if (fd.options) return <label className="f">{name} {help}<select value={String(v)} onChange={(e) => { const o = fd.options!.find((x) => String(x) === e.target.value); onChange({ ...value, [k]: o }); }}>{fd.options.map((o) => <option key={String(o)} value={String(o)}>{typeof o === 'string' ? label(o) : k === 'weekStart' ? (o === 0 ? 'Sunday' : 'Monday') : o}</option>)}</select></label>;
+  if (fd.options) return <label className="f">{name} {help}<select value={String(v)} onChange={(e) => { const o = fd.options!.find((x) => String(x) === e.target.value); onChange({ ...value, [k]: o }); }}>{fd.options.map((o) => <option key={String(o)} value={String(o)}>{typeof o === 'string' ? label(o) : k === 'weekStart' ? (o === 0 ? 'Sunday' : 'Monday') : k === 'pixelScale' ? `${o}× (${16 * Number(o)} px)` : o}</option>)}</select></label>;
   if (typeof d === 'boolean') return <label className="check"><input type="checkbox" checked={!!v} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} />{name} {help}</label>;
   if (typeof d === 'number') return <label className="f">{name} {help}<input type="number" min={fd.min} max={fd.max} value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>;
   if (typeof d === 'string') return <label className="f">{name} {help}<input value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value })} /></label>;

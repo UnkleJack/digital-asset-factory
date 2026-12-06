@@ -52,6 +52,7 @@ export const pixelSprites: ProductTypeDefinition<SpriteP, SpriteC> = {
   defaultTitle: (ctx) => `Pixel ${ctx.params.spriteKind === 'mixed' ? 'Game' : KIND_WORD[ctx.params.spriteKind].replace(/^./, (c) => c.toUpperCase())} Sprite Pack`,
   aiContent: false,
   artwork: 'procedural',
+  colourArtwork: true,
   variationAxes: ['spriteKind', 'seed'],
   deterministicContent: (ctx, rand) => {
     const p = ctx.params;
@@ -82,9 +83,9 @@ export const pixelSprites: ProductTypeDefinition<SpriteP, SpriteC> = {
   render(ctx, content, art) {
     const p = ctx.params;
     const sprites = art.filter((a) => !isSheet(a));
-    const svgOf = (a: ArtworkItem) => { const pr = a.provenance as SpriteProv; return svgDataUri(spriteSvg(generateSprite(pr.kind ?? 'creature', pr.seed ?? 0).image)); };
+    const svgOf = (a: ArtworkItem) => { const pr = a.provenance as unknown as SpriteProv; return svgDataUri(spriteSvg(generateSprite(pr.kind ?? 'creature', pr.seed ?? 0).image)); };
     const tile = (a: ArtworkItem, i: number) => html`<div class="sprite-tile"><div class="sprite-box"><img src="${svgOf(a)}" alt="${content.names[i] ?? ''}"></div><div class="small"><b>${content.names[i] ?? ''}</b></div><div class="tiny">${a.name}</div></div>`;
-    const style = html`<style>.sprite-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;flex:1}.sprite-tile{text-align:center}.sprite-box{aspect-ratio:1;border:0.3mm solid var(--line);border-radius:2mm;display:flex;align-items:center;justify-content:center;background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%),linear-gradient(-45deg,#eee 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eee 75%),linear-gradient(-45deg,transparent 75%,#eee 75%);background-size:4mm 4mm;background-position:0 0,0 2mm,2mm -2mm,-2mm 0}.sprite-box img{width:70%;image-rendering:pixelated}.tiny{font-size:6.5pt;color:var(--muted);word-break:break-all}.cover-sprites{display:grid;grid-template-columns:repeat(3,22mm);gap:3mm}.cover-sprites img{width:22mm;image-rendering:pixelated}</style>`;
+    const style = html`<style>.sprite-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:3mm 4mm;align-content:start;flex:1;min-height:0}.sprite-tile{text-align:center}.sprite-box{aspect-ratio:1;border:0.3mm solid var(--line);border-radius:2mm;display:flex;align-items:center;justify-content:center;background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%),linear-gradient(-45deg,#eee 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eee 75%),linear-gradient(-45deg,transparent 75%,#eee 75%);background-size:4mm 4mm;background-position:0 0,0 2mm,2mm -2mm,-2mm 0}.sprite-box img{width:70%;image-rendering:pixelated}.tiny{font-size:6.5pt;color:var(--muted);word-break:break-all}.cover-sprites{display:grid;grid-template-columns:repeat(3,22mm);gap:3mm}.cover-sprites img{width:22mm;image-rendering:pixelated}</style>`;
     const pages: SafeHtml[] = [];
     if (p.cover) pages.push(coverPage(ctx, ctx.title, content.coverSubtitle, html`${style}<div class="cover-sprites">${sprites.slice(0, 9).map((a) => html`<img src="${svgOf(a)}" alt="">`)}</div>`));
     for (let start = 0; start < sprites.length; start += PER_PAGE) {
@@ -99,7 +100,7 @@ export const pixelSprites: ProductTypeDefinition<SpriteP, SpriteC> = {
         <li>No package? Copy the PNG files together with their .meta files into your Assets folder; the settings come with them.</li>
       </ol></div>
       <div class="box" style="flex:none;margin-top:4mm"><div class="label">Other engines and art tools</div><div class="small" style="line-height:1.6">Every PNG has a transparent background. The sheet is ${p.sheetColumns} sprites wide, each cell ${ppu} × ${ppu} px, read left to right, top to bottom. Turn off smoothing (use "nearest" or "point" filtering) so the pixels stay sharp.</div></div>
-      ${stdFooter(ctx, 'How to use')}`));
+      <div style="flex:1"></div>${stdFooter(ctx, 'How to use')}`));
     // Unity: a .meta beside every PNG, and the same files in a .unitypackage.
     const folder = `Assets/${packName(ctx.title)}`;
     const key = (n: string) => `${slug(ctx.title)}:${ctx.seed}:${n}`;
