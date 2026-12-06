@@ -493,3 +493,9 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .sw-arc-clean { background: linear-gradient(135deg, #151517 60%, #f0f0d8 60%); }
 .sw-arc-contrast { background: linear-gradient(135deg, #000 60%, #ffe600 60%); }
 .sw-arc-synthwave { background: linear-gradient(135deg, #0d0221 50%, #ff2fd0 50%, #ff2fd0 75%, #29e3ff 75%); }
+
+/* ---------- Product settings: chips for pick-lists, a hint under each setting ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: calc(13px * var(--text-scale)); }
+.chip.on { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+.field-hint { display: block; font-weight: 400; }

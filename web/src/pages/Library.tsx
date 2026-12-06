@@ -3,7 +3,7 @@ import { IdeaButton, IdeaInbox } from '../ideas.tsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, useApi, usePagedApi, errorText } from '../api.ts';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, usePreview } from '../compact.tsx';
-import { AssetImg, Async, Empty, Modal, PageHead, Pill, useToast } from '../ui.tsx';
+import { AssetImg, Async, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { ago, label } from '../format.ts';
 import { PackBuilder } from './PackBuilder.tsx';
 import { SamplePanel, newSeed } from './SamplePanel.tsx';
@@ -96,25 +96,63 @@ function Spread({ types, onList }: { types: any[]; onList: () => void }) {
 }
 
 type ParamField = { options?: Array<string | number>; min?: number; max?: number };
+type ParamChoice = { values: string[]; multi: boolean; allowCustom: boolean; note?: string };
+type OptionGroup = { id: string; label: string; keys: string[] };
 
-export function ParamsEditor({ value, onChange, defaults, fields = {} }: { value: Record<string, any>; onChange: (v: Record<string, any>) => void; defaults: Record<string, any>; fields?: Record<string, ParamField> }) {
-  const keys = Object.keys(defaults).filter((k) => k !== 'members');
+/**
+ * A product type's own settings (owner, 2026-12-05): on tabs by what they change, each with a one-line hint, and
+ * pick-lists as chips where the type has a known list of ingredients. Only the chosen type's settings appear.
+ */
+export function ParamsEditor({ value, onChange, defaults, fields = {}, groups, hints = {}, choices = {} }: { value: Record<string, any>; onChange: (v: Record<string, any>) => void; defaults: Record<string, any>; fields?: Record<string, ParamField>; groups?: OptionGroup[]; hints?: Record<string, string>; choices?: Record<string, ParamChoice> }) {
+  const keys = [...new Set([...Object.keys(defaults), ...Object.keys(choices)])].filter((k) => k !== 'members');
+  const tabs = (groups ?? []).map((g) => ({ ...g, keys: g.keys.filter((k) => keys.includes(k)) })).filter((g) => g.keys.length);
+  const [tab, setTab] = useState(tabs[0]?.id ?? '');
   if (!keys.length) return <p className="muted small">This product type has no settings.</p>;
+  const current = tabs.find((t) => t.id === tab) ?? tabs[0];
+  const shown = current ? current.keys : keys;
   return (
-    <div className="form">
-      {keys.map((k) => {
-        const d = defaults[k];
-        const v = value[k] ?? d;
-        const name = label(k.replace(/([A-Z])/g, ' $1').toLowerCase());
-        const fd = fields[k] ?? {};
-        if (fd.options) return <label key={k} className="f">{name}<select value={String(v)} onChange={(e) => { const o = fd.options!.find((x) => String(x) === e.target.value); onChange({ ...value, [k]: o }); }}>{fd.options.map((o) => <option key={String(o)} value={String(o)}>{typeof o === 'string' ? label(o) : k === 'weekStart' ? (o === 0 ? 'Sunday' : 'Monday') : o}</option>)}</select></label>;
-        if (typeof d === 'boolean') return <label key={k} className="check"><input type="checkbox" checked={!!v} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} />{name}</label>;
-        if (typeof d === 'number') return <label key={k} className="f">{name}<input type="number" min={fd.min} max={fd.max} value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>;
-        if (typeof d === 'string') return <label key={k} className="f">{name}<input value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value })} /></label>;
-        return <label key={k} className="f">{name} (JSON)<input value={JSON.stringify(v)} onChange={(e) => { try { onChange({ ...value, [k]: JSON.parse(e.target.value) }); } catch { /* keep typing */ } }} /></label>;
-      })}
+    <div>
+      {tabs.length > 1 && <Tabs tabs={tabs.map((t) => ({ id: t.id, label: `${t.label} (${t.keys.length})` }))} value={current?.id ?? ''} onChange={setTab} />}
+      <div className="form">
+        {shown.map((k) => <ParamField key={k} k={k} value={value} defaults={defaults} fd={fields[k] ?? {}} hint={hints[k]} choice={choices[k]} onChange={onChange} />)}
+      </div>
     </div>
   );
+}
+
+function ParamField({ k, value, defaults, fd, hint, choice, onChange }: { k: string; value: Record<string, any>; defaults: Record<string, any>; fd: ParamField; hint?: string; choice?: ParamChoice; onChange: (v: Record<string, any>) => void }) {
+  const d = defaults[k];
+  const v = value[k] ?? d;
+  const name = label(k.replace(/([A-Z])/g, ' $1').toLowerCase());
+  const [custom, setCustom] = useState('');
+  const help = hint ? <span className="small muted field-hint">{hint}</span> : null;
+  if (choice?.multi) {
+    const picked: string[] = Array.isArray(v) ? v : [];
+    const all = [...choice.values, ...picked.filter((p) => !choice.values.includes(p))];
+    const toggle = (x: string) => onChange({ ...value, [k]: picked.includes(x) ? picked.filter((p) => p !== x) : [...picked, x] });
+    return (
+      <div className="f" style={{ gridColumn: '1 / -1' }}>
+        <span>{name} {help}</span>
+        <div className="chips">{all.map((x) => <button key={x} type="button" className={`chip${picked.includes(x) ? ' on' : ''}`} aria-pressed={picked.includes(x)} onClick={() => toggle(x)}>{x}</button>)}</div>
+        {choice.allowCustom && <div className="row" style={{ marginTop: 6 }}><input value={custom} placeholder="Add your own…" maxLength={30} onChange={(e) => setCustom(e.target.value)} /><button type="button" className="small" disabled={custom.trim().length < 2} onClick={() => { toggle(custom.trim()); setCustom(''); }}>Add</button></div>}
+        <span className="small muted">{picked.length ? `${picked.length} picked.` : 'None picked: the usual set is used.'} {choice.note ?? ''} {picked.length > 0 && <button type="button" className="linkish small" onClick={() => onChange({ ...value, [k]: undefined })}>Use the usual set</button>}</span>
+      </div>
+    );
+  }
+  if (choice) {
+    return (
+      <label className="f">{name} {help}
+        <input list={`choices-${k}`} value={v ?? ''} placeholder="Pick or type your own" onChange={(e) => onChange({ ...value, [k]: e.target.value === '' ? undefined : e.target.value })} />
+        <datalist id={`choices-${k}`}>{choice.values.map((x) => <option key={x} value={x} />)}</datalist>
+        {choice.note && <span className="small muted">{choice.note}</span>}
+      </label>
+    );
+  }
+  if (fd.options) return <label className="f">{name} {help}<select value={String(v)} onChange={(e) => { const o = fd.options!.find((x) => String(x) === e.target.value); onChange({ ...value, [k]: o }); }}>{fd.options.map((o) => <option key={String(o)} value={String(o)}>{typeof o === 'string' ? label(o) : k === 'weekStart' ? (o === 0 ? 'Sunday' : 'Monday') : o}</option>)}</select></label>;
+  if (typeof d === 'boolean') return <label className="check"><input type="checkbox" checked={!!v} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} />{name} {help}</label>;
+  if (typeof d === 'number') return <label className="f">{name} {help}<input type="number" min={fd.min} max={fd.max} value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>;
+  if (typeof d === 'string') return <label className="f">{name} {help}<input value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value })} /></label>;
+  return <label className="f">{name} (JSON) {help}<input value={JSON.stringify(v)} onChange={(e) => { try { onChange({ ...value, [k]: JSON.parse(e.target.value) }); } catch { /* keep typing */ } }} /></label>;
 }
 
 type Fonts = { heading: string; body: string; accent: string };
@@ -332,7 +370,7 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
                 {!fonts && <div className="small muted">These are the fonts of {baseDesign?.name ?? 'the template default design system'}.</div>}
               </div>}
               <h3>4. Settings for {type.name}</h3>
-              <ParamsEditor defaults={type.defaultParams} fields={type.paramFields} value={params} onChange={setParams} />
+              <ParamsEditor key={type.id} defaults={type.defaultParams} fields={type.paramFields} groups={type.optionGroups} hints={type.paramHints} choices={type.paramChoices} value={params} onChange={setParams} />
               <SamplePanel type={type} form={f} seed={seed} setSeed={setSeed} params={params} setParams={setParams} />
               {axes.length > 0 && <>
                 <h3>5. Also make variations (optional)</h3>
