@@ -45,7 +45,7 @@ export function Jobs() {
     <tr key={j.id} className="click" onClick={() => setOpen(j.id)}>
       <td style={inGroup ? { paddingLeft: 28 } : undefined}>{label(j.type)}</td>
       {!inGroup && <td>{j.product_id ? <Link to={`/products/${j.product_id}`} onClick={(e) => e.stopPropagation()}>{j.product_title ?? j.product_id}</Link> : <span className="muted">—</span>}</td>}
-      <td><Pill value={j.status} />{j.status === 'queued' && new Date(j.run_after) > new Date() && <div className="small muted">retry {ago(j.run_after)}</div>}</td>
+      <td><Pill value={j.status} />{j.status === 'queued' && new Date(j.run_after) > new Date() && <div className="small muted">retry {ago(j.run_after)}</div>}{j.status === 'queued' && typeof j.ahead === 'number' && <div className="small muted">{j.ahead === 0 ? 'next in line' : `${j.ahead} ahead of it`}</div>}</td>
       <td>{j.attempts}/{j.max_attempts}</td>
       <td className="small">{ago(j.created_at)}</td>
       <td className="small" style={{ color: j.status === 'failed' ? 'var(--bad)' : 'var(--muted)' }}><span className="one-line" title={j.last_error ?? ''}>{j.last_error ?? ''}</span></td>

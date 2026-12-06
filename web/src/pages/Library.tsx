@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { IdeaButton, IdeaInbox } from '../ideas.tsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, useApi, usePagedApi, errorText } from '../api.ts';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, usePreview } from '../compact.tsx';
@@ -26,7 +27,8 @@ export function Library() {
   const update = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('new'); n.delete('preset'); setSp(n); };
   return (
     <div className="page">
-      <PageHead title="Product library" sub="Every product and where it is in production." actions={<><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
+      <PageHead title="Product library" sub="Every product and where it is in production." actions={<><IdeaButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
+      <IdeaInbox />
       <div className="row" style={{ marginBottom: 14 }}>
         <span className="view-switch" role="group" aria-label="View">
           <button className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => update('view', 'gallery')}>Gallery</button>
@@ -222,14 +224,17 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
     try {
       const r = await api('/products', { body: { productType: typeId, title: f.title || undefined, params, designSystemId: f.designSystemId || undefined, audienceId: f.audienceId || null, themeId: f.themeId || null, paper: { size: f.size, orientation: f.orientation, grayscale: f.grayscale }, marketplaces: f.marketplaces, ...(f.brief.trim() && { brief: f.brief.trim() }), ...((f.customer.trim() || f.problem.trim() || f.differentiation.trim()) && { briefFields: { customer: f.customer.trim() || undefined, problem: f.problem.trim() || undefined, differentiation: f.differentiation.trim() || undefined } }), licenseTier: f.licenseTier, ...(fonts && { fonts }), seed } });
       const bodies = axis === 'seed' ? Array.from({ length: extraCount }, () => ({ newSeed: true })) : chosen.map((v) => v.body);
-      let made = 0;
-      const failures: string[] = [];
-      for (const body of bodies) {
-        try { await api(`/products/${r.productId}/variations`, { body: { ...body, marketplaces: f.marketplaces } }); made++; } catch (e) { failures.push(errorText(e)); }
-      }
-      toast(made ? `Production started for ${made + 1} products` : 'Production started');
-      if (failures.length) toast(`${failures.length} variation(s) could not be made: ${failures[0]}`);
+      // The product is saved and queued: go to it now. Variations are asked for in the background, so the form never
+      // holds you up while they are sent (owner, 2026-12-05: "don't lose ideas or steam").
+      toast(bodies.length ? `Production started. ${bodies.length} variation${bodies.length === 1 ? '' : 's'} on the way.` : 'Production started');
       nav(`/products/${r.productId}`);
+      if (bodies.length) {
+        void Promise.allSettled(bodies.map((body) => api(`/products/${r.productId}/variations`, { body: { ...body, marketplaces: f.marketplaces } }))).then((res) => {
+          const failed = res.filter((x): x is PromiseRejectedResult => x.status === 'rejected');
+          if (failed.length) toast(`${failed.length} variation(s) could not be made: ${errorText(failed[0].reason)}`, 'bad');
+          else toast(`All ${res.length} variation${res.length === 1 ? '' : 's'} queued`);
+        });
+      }
     } catch (e) {
       setErr(errorText(e));
     } finally {

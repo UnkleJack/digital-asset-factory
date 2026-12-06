@@ -11,6 +11,7 @@ import { registerProductRoutes } from './routes/products.ts';
 import { registerResearchRoutes } from './routes/research.ts';
 import { registerOperationsRoutes } from './routes/operations.ts';
 import { registerPublishingRoutes } from './routes/publishing.ts';
+import { registerIdeaRoutes } from './routes/ideas.ts';
 import { registerSettingsRoutes } from './routes/settings.ts';
 import { registerAnalyticsRoutes } from './routes/analytics.ts';
 import { registerDigestRoutes } from './routes/digest.ts';
@@ -110,6 +111,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   registerResearchRoutes(server, deps);
   registerOperationsRoutes(server, deps);
   registerPublishingRoutes(server, deps);
+  registerIdeaRoutes(server, deps);
   registerSettingsRoutes(server, deps);
   registerAnalyticsRoutes(server, deps);
   registerDigestRoutes(server, deps);
