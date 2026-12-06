@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, useApi, usePagedApi, errorText } from '../api.ts';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, usePreview } from '../compact.tsx';
 import { AssetImg, Async, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
+import { DrawPackButton } from '../spriteStudio.tsx';
 import { ago, label } from '../format.ts';
 import { PackBuilder } from './PackBuilder.tsx';
 import { resumeDraftFor, usePackResume } from '../packDraft.tsx';
@@ -32,7 +33,7 @@ export function Library() {
   const update = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('new'); n.delete('preset'); setSp(n); };
   return (
     <div className="page">
-      <PageHead title="Product library" sub="Every product and where it is in production." actions={<><IdeaButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
+      <PageHead title="Product library" sub="Every product and where it is in production." actions={<><IdeaButton /><DrawPackButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
       <IdeaInbox />
       <Sections types={types.data ?? []} status={status} value={type} onPick={(t) => update('type', t)} />
       <div className="row" style={{ marginBottom: 14 }}>

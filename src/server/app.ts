@@ -19,6 +19,7 @@ import { registerTournamentRoutes } from './routes/tournaments.ts';
 import { registerPackingRoutes } from './routes/packing.ts';
 import { registerReferenceRoutes } from './routes/references.ts';
 import { registerArcadeRoutes } from './routes/arcade.ts';
+import { registerSpriteRoutes } from './routes/sprites.ts';
 import { RemoteGate, registerRemoteRoutes, requestHostName } from './remote.ts';
 import { SUITE_NAME } from '../core/brand.ts';
 
@@ -119,6 +120,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   registerPackingRoutes(server, deps);
   registerReferenceRoutes(server, deps);
   registerArcadeRoutes(server, deps);
+  registerSpriteRoutes(server, deps);
 
   server.all('/api/*', async (_req, reply) => reply.code(404).send({ error: { code: 'not_found', message: 'Unknown API endpoint' } }));
 

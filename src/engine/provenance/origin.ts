@@ -1,6 +1,7 @@
 // Who made a product (owner, 2026-12-05: "distinguish AI vs human-made or imported"). Four labels:
 //   ai     — an AI wrote the text on its pages or drew its artwork (the same rule as the Etsy AI disclosure)
-//   human  — built from the owner's own pictures brought in through Imports (no AI prompt recorded on them)
+//   human  — built from the owner's own pictures brought in through Imports (no AI prompt recorded on them), or
+//            sprites the owner drew from a blank grid in the pixel editor
 //   app    — the built-in content library or the app's own drawing code (procedural art, puzzles, grids)
 //   reference — an item on the Imports shelf itself; never a product, so never returned here
 // Worked out from the provenance the factory already records on every version and file, so it is never a guess:
@@ -27,6 +28,9 @@ export function normalizeProvenance(p: unknown, depth = 0): Record<string, unkno
 function chainHasImportedWithoutPrompt(p: Record<string, unknown> | null, depth = 0): boolean {
   if (!p || depth > 10) return false;
   if (p.generator === 'imported' && !(typeof p.prompt === 'string' && p.prompt.trim())) return true;
+  // A sprite drawn from a blank grid in the pixel editor (owner, 2026-12-06: "make custom brand new ones").
+  // An app-drawn sprite that was only edited keeps its maker, like any other edit.
+  if (p.generator === 'hand-drawn@1') return true;
   return chainHasImportedWithoutPrompt(p.previous as Record<string, unknown> | null, depth + 1);
 }
 

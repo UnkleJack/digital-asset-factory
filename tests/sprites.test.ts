@@ -5,7 +5,12 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { blank, blit, decodePng, encodePng, scaleNearest } from '../src/engine/generation/png.ts';
-import { SPRITE_CELL, SPRITE_KINDS, generateSprite } from '../src/engine/generation/sprites.ts';
+import { SPRITE_CELL, SPRITE_KINDS, RETRO_PALETTE, generateSprite } from '../src/engine/generation/sprites.ts';
+import { colourCount, decodePixels, encodePixels, isPixelError } from '../src/engine/generation/pixels.ts';
+import { POSES, makePose } from '../src/engine/generation/poses.ts';
+import { createDrawnPack, previewPoses, previewRedraw, readSpritePack } from '../src/engine/sprites/studio.ts';
+import { editVersion } from '../src/engine/approval/service.ts';
+import { madeBy } from '../src/engine/provenance/origin.ts';
 import { sheetMeta, spriteMeta, tar, unityGuid, unityPackage } from '../src/engine/packaging/unity.ts';
 import { unknownWords } from '../src/engine/qa/spelling.ts';
 import { SPRITE_NAMES } from '../src/engine/producttypes/library.ts';
@@ -131,6 +136,57 @@ test("the sprite sheet's .meta slices every cell, counting rows from the bottom 
   assert.deepEqual(rect('bottom-left'), [0, 0, 64, 64]);
 });
 
+test('sprite pixels as text round-trip exactly, and bad text says what is wrong', () => {
+  for (const style of ['8-bit', '16-bit'] as const) {
+    const img = generateSprite('robot', 5, style).image;
+    const text = encodePixels(img);
+    const back = decodePixels(text);
+    assert.ok(!isPixelError(back));
+    assert.deepEqual([...(back as typeof img).data], [...img.data], style);
+  }
+  const ok = decodePixels('2x1;ff0000;0.');
+  assert.ok(!isPixelError(ok) && ok.data[3] === 255 && ok.data[7] === 0);
+  assert.match((decodePixels('2x2;ff0000;0.') as { error: string }).error, /2 pixels for a 2 × 2 sprite \(needs 4\)/);
+  assert.match((decodePixels('1x1;ff0000;1') as { error: string }).error, /only 1 colour/);
+  assert.match((decodePixels('nonsense') as { error: string }).error, /format/);
+});
+
+test('8-bit sprites are 16 × 16 in exactly 3 colours from the shared palette; 16-bit are 32 × 32 within 15', () => {
+  for (const kind of SPRITE_KINDS) for (const seed of [1, 2, 3]) {
+    const a = generateSprite(kind, seed, '8-bit');
+    assert.equal(a.image.width, 16);
+    assert.equal(colourCount(a.image), 3, `${kind} ${seed}`);
+    for (let i = 0; i < 256; i++) {
+      if (!a.image.data[i * 4 + 3]) continue;
+      const hex = [...a.image.data.subarray(i * 4, i * 4 + 3)].map((v) => v.toString(16).padStart(2, '0')).join('');
+      assert.ok(RETRO_PALETTE.includes(hex), `${hex} is in the retro palette`);
+    }
+    const b = generateSprite(kind, seed, '16-bit');
+    assert.equal(b.image.width, 32);
+    assert.ok(colourCount(b.image) <= 15 && colourCount(b.image) >= 5, `${kind} ${seed}: ${colourCount(b.image)} colours`);
+    for (const [x, y] of [[0, 0], [31, 0], [0, 31], [31, 31]]) assert.equal(b.image.data[(y * 32 + x) * 4 + 3], 0);
+  }
+});
+
+test('poses move the sprite\'s own pixels: the right number of frames, same size, no new colours', () => {
+  const counts = { idle: 2, walk: 4, jump: 3, hurt: 2, attack: 3 }; // each pose is a whole loop
+  for (const style of ['8-bit', '16-bit'] as const) {
+    const img = generateSprite('creature', 77, style).image;
+    const own = new Set<string>();
+    for (let i = 0; i < img.width * img.height; i++) if (img.data[i * 4 + 3]) own.add([...img.data.subarray(i * 4, i * 4 + 3)].join());
+    for (const pose of POSES) {
+      const frames = makePose(img, pose);
+      assert.equal(frames.length, counts[pose], `${style} ${pose}`);
+      for (const f of frames) {
+        assert.equal(f.width, img.width);
+        assert.ok(colourCount(f) > 0, `${style} ${pose}: a frame is not empty`);
+        for (let i = 0; i < f.width * f.height; i++) if (f.data[i * 4 + 3]) assert.ok(own.has([...f.data.subarray(i * 4, i * 4 + 3)].join()), `${style} ${pose}: only the sprite's own colours`);
+      }
+    }
+  }
+  assert.equal(previewPoses(encodePixels(generateSprite('gem', 1).image)).length, POSES.length);
+});
+
 describeFactory();
 function describeFactory() {
   let app: App;
@@ -163,5 +219,61 @@ function describeFactory() {
     assert.equal(names.filter((n) => /^sprite-\d\d-.*\.png\.meta$/.test(n)).length, 10, 'a .meta beside each');
     assert.ok(names.includes('sprite-sheet.png') && names.includes('sprite-sheet.png.meta'));
     assert.equal(names.filter((n) => n.endsWith('.unitypackage')).length, 1);
+  });
+
+  test('the studio: a redraw, a hand edit and poses on a 16-bit pack become a new version that passes QA and ships the strips', async () => {
+    const made = createProduct(app, { productType: 'pixel-sprites', params: { style: '16-bit', spriteKind: 'robot', sprites: 4, pixelScale: 2, sheetColumns: 4 } });
+    startPipeline(app, made.version.id, { marketplaces: ['etsy'] });
+    await idle(app);
+    const pack = readSpritePack(app, made.version.id);
+    assert.equal(pack.cell, 32);
+    assert.equal(pack.sprites.length, 4);
+    assert.deepEqual(pack.sprites.map((x) => x.from), ['app', 'app', 'app', 'app']);
+    const fresh = generateSprite('robot', 0, '16-bit'); // not the pack's: just a check the px really is the drawn PNG
+    assert.notEqual(pack.sprites[0].px, encodePixels(fresh.image));
+    const r1 = previewRedraw(app, made.version.id, 1, 1);
+    assert.equal(r1.px, previewRedraw(app, made.version.id, 1, 1).px, 'a redraw is repeatable');
+    assert.notEqual(r1.px, pack.sprites[1].px, 'and different from before');
+    // Edit sprite 0 by hand: blank its top-left 4 × 4 corner area into one colour block.
+    const g = decodePixels(pack.sprites[0].px) as ReturnType<typeof generateSprite>['image'];
+    for (let y = 12; y < 16; y++) for (let x = 12; x < 16; x++) g.data.set([255, 0, 0, 255], (y * 32 + x) * 4);
+    const edited = encodePixels(g);
+    const walk = previewPoses(pack.sprites[2].px, ['walk'])[0];
+    const content = { ...pack.content, art: [{ px: edited, from: 'edited' }, null, null, null], reroll: [null, 1, null, null], animations: [{ sprite: 2, pose: 'walk', name: 'walk', frames: walk.frames }] };
+    const { newVersionId } = editVersion(app, made.version.id, { content, note: 'studio' });
+    await idle(app);
+    const v = getVersion(app.db, newVersionId);
+    assert.notEqual(v.status, 'failed', v.error ?? '');
+    const failed = app.db.all<{ check_code: string; message: string }>("SELECT r.check_code, r.message FROM qa_results r JOIN qa_runs q ON q.id = r.qa_run_id WHERE q.version_id = ? AND r.passed = 0 AND r.severity = 'hard'", newVersionId);
+    assert.deepEqual(failed, []);
+    const after = readSpritePack(app, newVersionId);
+    assert.equal(after.sprites[0].px, edited, 'the hand edit is what was drawn');
+    assert.equal(after.sprites[0].from, 'edited');
+    assert.equal(after.sprites[1].px, r1.px, 'the redraw is what was drawn');
+    const names = app.db.all<{ rel_path: string }>('SELECT rel_path FROM assets WHERE version_id = ?', newVersionId).map((f) => f.rel_path.split('/').pop()!);
+    assert.ok(names.some((n) => /^anim-01-.*-walk\.png$/.test(n)), 'the walk strip');
+    assert.ok(names.some((n) => /^anim-01-.*-walk\.png\.meta$/.test(n)), 'with its Unity slicing');
+    const strip = app.db.get<{ width_px: number; height_px: number }>("SELECT width_px, height_px FROM assets WHERE version_id = ? AND rel_path LIKE '%anim-01-%' AND rel_path LIKE '%.png'", newVersionId)!;
+    assert.deepEqual({ ...strip }, { width_px: 4 * 64, height_px: 64 });
+    const prov = app.db.all<{ role: string; provenance: string }>('SELECT role, provenance FROM assets WHERE version_id = ?', newVersionId);
+    assert.equal(madeBy(v.content_provenance, prov), 'app', 'editing an app-drawn sprite keeps its maker');
+  });
+
+  test('a pack drawn from blank grids is Human-made, drawn exactly as given, and passes QA', async () => {
+    const one = '16x16;222222,ffcc00;' + '.'.repeat(16 * 4) + ('....' + '0'.repeat(8) + '....').repeat(8) + ('....' + '1'.repeat(8) + '....').repeat(4);
+    assert.ok(!isPixelError(decodePixels(one)));
+    assert.throws(() => createDrawnPack(app, { style: '16-bit', sprites: [{ name: 'Gold Box', px: one }] }), /16 × 16; 16-bit sprites are 32 × 32/);
+    const r = createDrawnPack(app, { style: '8-bit', title: 'My Boxes', sprites: [{ name: 'Gold Box', px: one }, { name: 'Gold Box Two', px: one }] });
+    await idle(app);
+    const v = getVersion(app.db, r.versionId);
+    assert.notEqual(v.status, 'failed', v.error ?? '');
+    const failed = app.db.all<{ check_code: string; message: string }>("SELECT r.check_code, r.message FROM qa_results r JOIN qa_runs q ON q.id = r.qa_run_id WHERE q.version_id = ? AND r.passed = 0 AND r.severity = 'hard'", r.versionId);
+    assert.deepEqual(failed, []);
+    const pack = readSpritePack(app, r.versionId);
+    assert.equal(pack.sprites.length, 2);
+    assert.deepEqual(pack.sprites.map((x) => x.from), ['drawn', 'drawn']);
+    assert.equal(pack.sprites[0].px, one);
+    const prov = app.db.all<{ role: string; provenance: string }>('SELECT role, provenance FROM assets WHERE version_id = ?', r.versionId);
+    assert.equal(madeBy(v.content_provenance, prov), 'human');
   });
 }
