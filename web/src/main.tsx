@@ -34,6 +34,7 @@ import { Imports } from './pages/Imports.tsx';
 import { Arcade } from './arcade/Arcade.tsx';
 import { MissionsPage, ScreenInstructions } from './pages/Missions.tsx';
 import { Nav } from './nav.tsx';
+import { PackReturnBar } from './packDraft.tsx';
 
 function NotFound() {
   return <div className="page"><h1>Page not found</h1><p className="muted">That page does not exist. Use the menu on the left, or the ⌂ Dashboard button at the top of it.</p></div>;
@@ -64,6 +65,7 @@ function BackOffice() {
       <Nav />
       <main className="main">
         <ScreenInstructions />
+        <PackReturnBar />
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/calendar" element={<CalendarPage />} />
