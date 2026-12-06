@@ -8,6 +8,7 @@ import { ActionButton, AssetImg, Async, Card, CheckList, Empty, Modal, PageHead,
 import { ago, bytes, fmtDate, generatorLabel, label, money, usd } from '../format.ts';
 import { ParamsEditor } from './Library.tsx';
 import { PackBuilder } from './PackBuilder.tsx';
+import { resumeDraftFor, usePackResume } from '../packDraft.tsx';
 import { ProductTags } from './Packing.tsx';
 import { CompactList, PreviewButton } from '../compact.tsx';
 import { ProfitLine } from '../profit.tsx';
@@ -21,7 +22,9 @@ export function ProductDetail() {
   const [tab, setTab] = useState('overview');
   const [sp, setSp] = useSearchParams();
   const asked = sp.get('open');
-  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle'>(asked === 'content' || asked === 'design' || asked === 'variation' ? asked : null);
+  // A link from the Rework workbench (?open=…) opens that window; otherwise an unfinished pack resumes its window.
+  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle'>(() => (asked === 'content' || asked === 'design' || asked === 'variation' ? asked : resumeDraftFor(window.location.pathname) ? 'bundle' : null));
+  usePackResume(() => setModal('bundle'));
   const nav = useNavigate();
   useEffect(() => setVersionId(null), [id]);
   // Opened from the Rework workbench with ?open=…: the window is open; drop the word from the address.
