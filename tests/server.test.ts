@@ -88,6 +88,13 @@ test('API-driven lifecycle: create → review → approve → export → record;
   assert.equal(batch.batch.status, 'ready_for_review', JSON.stringify({ v: batch.items[0]?.version?.status, err: batch.items[0]?.version?.error, jobs: app.db.all("SELECT type, status, last_error FROM jobs WHERE version_id = ?", created.versionId) }));
   const item = batch.items[0];
   assert.equal(item.version.status, 'ready');
+  // Library sections and the made-by label (owner, 2026-12-05): an offline word search is app-made.
+  const sections = (await call('GET', '/api/products/sections')).json();
+  assert.deepEqual(sections.find((x: { type: string }) => x.type === 'word-search'), { type: 'word-search', total: 1, ai: 0, app: 1, human: 0 });
+  const listed = (await call('GET', '/api/products?type=word-search')).json();
+  assert.equal(listed.items[0].made_by, 'app');
+  assert.equal((await call('GET', '/api/products?madeBy=ai')).json().total, 0);
+  assert.equal((await call('GET', '/api/products?madeBy=app&type=word-search')).json().total, 1);
   const pdf = item.files.find((f: { kind: string }) => f.kind === 'pdf');
   const file = await call('GET', `/api/assets/${pdf.id}/file`);
   assert.equal(file.statusCode, 200);

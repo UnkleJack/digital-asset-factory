@@ -1,4 +1,5 @@
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { madeByForVersions } from '../../engine/provenance/origin.ts';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
@@ -75,13 +76,41 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     if (q.tag) { where.push('EXISTS (SELECT 1 FROM product_tags t WHERE t.product_id = p.id AND t.tag = ?)'); args.push(q.tag); }
     if (q.q) { where.push('(p.title LIKE ? OR p.slug LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`); }
     const sql = `FROM products p LEFT JOIN product_versions v ON v.id = p.current_version_id LEFT JOIN categories c ON c.id = p.category_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`;
-    const total = app.db.value<number>(`SELECT count(*) ${sql}`, ...args) ?? 0;
-    const rows = app.db.all<Record<string, unknown>>(`SELECT p.id, p.title, p.slug, p.product_type, p.status, p.updated_at, c.name AS category, v.id AS version_id, v.version_no, v.status AS version_status, v.stage, v.qa_status,
+    const select = `SELECT p.id, p.title, p.slug, p.product_type, p.status, p.updated_at, c.name AS category, v.id AS version_id, v.version_no, v.status AS version_status, v.stage, v.qa_status,
       (SELECT a.id FROM assets a WHERE a.version_id = v.id AND a.role = 'preview' ORDER BY a.page_index LIMIT 1) AS thumb,
       (SELECT count(*) FROM listings l WHERE l.product_id = p.id) AS listings,
       (SELECT count(*) FROM external_listings e JOIN listings l2 ON l2.id = e.listing_id WHERE l2.product_id = p.id) AS published
-      ${sql} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`, ...args, int(q.limit, 50, 1, LIST_MAX), int(q.offset, 0, 0, 1_000_000));
-    return { total, items: rows };
+      ${sql} ORDER BY p.updated_at DESC`;
+    const limit = int(q.limit, 50, 1, LIST_MAX);
+    const offset = int(q.offset, 0, 0, 1_000_000);
+    const label = (rows: Record<string, unknown>[]) => {
+      const made = madeByForVersions(app.db, rows.map((r) => r.version_id).filter((x): x is string => typeof x === 'string'));
+      return rows.map((r) => ({ ...r, made_by: (r.version_id && made.get(r.version_id as string)) || 'app' }));
+    };
+    // "Made by" is worked out from provenance, not stored, so that filter is applied here, after the label.
+    if (q.madeBy && ['ai', 'app', 'human'].includes(q.madeBy)) {
+      const all = label(app.db.all<Record<string, unknown>>(select, ...args)).filter((r) => r.made_by === q.madeBy);
+      return { total: all.length, items: all.slice(offset, offset + limit) };
+    }
+    const total = app.db.value<number>(`SELECT count(*) ${sql}`, ...args) ?? 0;
+    return { total, items: label(app.db.all<Record<string, unknown>>(`${select} LIMIT ? OFFSET ?`, ...args, limit, offset)) };
+  });
+
+  // The library's sections (owner, 2026-12-05: "sections per product type, including new types"): every product
+  // type with how many products it has (by status) and how many of them are AI-, app- and human-made.
+  s.get('/api/products/sections', async (req) => {
+    const q = req.query as Q;
+    const status = q.status ?? 'active';
+    const rows = app.db.all<{ product_type: string; version_id: string | null }>(`SELECT p.product_type, p.current_version_id AS version_id FROM products p ${status ? 'WHERE p.status = ?' : ''}`, ...(status ? [status] : []));
+    const made = madeByForVersions(app.db, rows.map((r) => r.version_id).filter((x): x is string => !!x));
+    const counts = new Map<string, { type: string; total: number; ai: number; app: number; human: number }>();
+    for (const r of rows) {
+      const c = counts.get(r.product_type) ?? { type: r.product_type, total: 0, ai: 0, app: 0, human: 0 };
+      c.total++;
+      c[(r.version_id && made.get(r.version_id)) || 'app']++;
+      counts.set(r.product_type, c);
+    }
+    return [...counts.values()].sort((a, b) => b.total - a.total);
   });
 
   // The library's gallery: the last few product types that had something approved, a few of the newest approved items of each.

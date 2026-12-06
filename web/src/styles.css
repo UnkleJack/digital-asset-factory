@@ -559,3 +559,16 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .sidebar.collapsed .nav a .ico, .sidebar.collapsed a .ico { font-size: calc(19px * var(--text-scale)); width: auto; }
 .sidebar.collapsed .nav-group { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
 .sidebar.collapsed a { margin: 0 8px; }
+
+/* Who made it (#12): a symbol and words on every badge, with a quiet outline per kind. */
+.made-by { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; font-size: calc(12px * var(--text-scale)); border: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+.made-by.mb-ai { border-color: var(--series-1); }
+.made-by.mb-human { border-color: var(--series-3); }
+.made-by.mb-reference { border-style: dashed; }
+/* Library sections (#8): one chip per product type, with its count. */
+.sections { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+.sections .chip { display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; }
+.sections .chip .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sections .chip.on .n { color: inherit; }
+.sections details { display: inline-block; }
+.sections details summary { cursor: pointer; color: var(--muted); font-size: calc(13px * var(--text-scale)); list-style: none; padding: 5px 8px; }

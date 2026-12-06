@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { MADE_BY, MadeByBadge } from '../madeBy.tsx';
 import { IdeaButton, IdeaInbox } from '../ideas.tsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, useApi, usePagedApi, errorText } from '../api.ts';
@@ -14,9 +15,10 @@ export function Library() {
   const type = sp.get('type') ?? '';
   const versionStatus = sp.get('versionStatus') ?? '';
   const status = sp.get('status') ?? 'active';
-  const qs = new URLSearchParams({ ...(type && { type }), ...(versionStatus && { versionStatus }), ...(status && { status }), ...(sp.get('q') && { q: sp.get('q')! }) });
+  const madeBy = sp.get('madeBy') ?? '';
+  const qs = new URLSearchParams({ ...(type && { type }), ...(versionStatus && { versionStatus }), ...(status && { status }), ...(madeBy && { madeBy }), ...(sp.get('q') && { q: sp.get('q')! }) });
   // Gallery unless the address asks for a list or carries a filter (links from the Dashboard do).
-  const filtered = !!(type || versionStatus || sp.get('q') || (sp.get('status') && sp.get('status') !== 'active'));
+  const filtered = !!(type || versionStatus || madeBy || sp.get('q') || (sp.get('status') && sp.get('status') !== 'active'));
   const view = sp.get('view') === 'gallery' ? 'gallery' : sp.get('view') === 'list' || filtered ? 'list' : 'gallery';
   const state = usePagedApi<any>(view === 'list' ? `/products?${qs}` : null, { poll: 8000 });
   const preview = usePreview();
@@ -29,6 +31,7 @@ export function Library() {
     <div className="page">
       <PageHead title="Product library" sub="Every product and where it is in production." actions={<><IdeaButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
       <IdeaInbox />
+      <Sections types={types.data ?? []} status={status} value={type} onPick={(t) => update('type', t)} />
       <div className="row" style={{ marginBottom: 14 }}>
         <span className="view-switch" role="group" aria-label="View">
           <button className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => update('view', 'gallery')}>Gallery</button>
@@ -38,8 +41,8 @@ export function Library() {
       {view === 'gallery' ? <Spread types={types.data ?? []} onList={() => update('view', 'list')} /> : (<>
       <div className="row" style={{ marginBottom: 14 }}>
         <form onSubmit={(e) => { e.preventDefault(); update('q', q); }} className="row"><input placeholder="Search titles…" value={q} onChange={(e) => setQ(e.target.value)} /><button>Search</button></form>
-        <select value={type} onChange={(e) => update('type', e.target.value)} aria-label="Product type"><option value="">All types</option>{types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         <select value={versionStatus} onChange={(e) => update('versionStatus', e.target.value)} aria-label="Version status"><option value="">Any production status</option>{['in_progress', 'ready', 'approved', 'qa_failed', 'failed', 'rejected'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
+        <select value={madeBy} onChange={(e) => update('madeBy', e.target.value)} aria-label="Made by" title="Who made it: worked out from what made its text and artwork"><option value="">Made by anyone</option>{(['ai', 'app', 'human'] as const).map((m) => <option key={m} value={m}>{MADE_BY[m].icon} {MADE_BY[m].label}</option>)}</select>
         <select value={status} onChange={(e) => update('status', e.target.value)} aria-label="Product status"><option value="active">Active</option><option value="archived">Archived</option><option value="retired">Retired</option><option value="">All</option></select>
       </div>
       <Async state={state}>{(d) => d.items.length === 0 ? (
@@ -51,7 +54,7 @@ export function Library() {
               <CompactRow key={p.id}
                 main={<Link to={`/products/${p.id}`}><b>{p.title}</b></Link>}
                 sub={<>{types.data?.find((t) => t.id === p.product_type)?.name ?? p.product_type} · v{p.version_no}{p.category ? ` · ${p.category}` : ''} · updated {ago(p.updated_at)}</>}
-                actions={<><Pill value={p.version_status} />{p.qa_status !== 'pending' && <Pill value={p.qa_status} text={`QA ${label(p.qa_status)}`} />}{p.published > 0 && <Pill value="published_manual" text="Published" />}<PreviewButton open={preview.open === p.id} disabled={!p.thumb} onClick={() => preview.toggle(p.id)} /></>}>
+                actions={<><MadeByBadge value={p.made_by} /><Pill value={p.version_status} />{p.qa_status !== 'pending' && <Pill value={p.qa_status} text={`QA ${label(p.qa_status)}`} />}{p.published > 0 && <Pill value="published_manual" text="Published" />}<PreviewButton open={preview.open === p.id} disabled={!p.thumb} onClick={() => preview.toggle(p.id)} /></>}>
                 {preview.open === p.id && <PreviewPane assets={[p.thumb]} alt={`${p.title} preview`} />}
               </CompactRow>
             ))}
@@ -61,6 +64,38 @@ export function Library() {
       </>)}
       {packing && <PackBuilder onClose={() => setPacking(false)} onDone={(id) => { setPacking(false); nav(`/products/${id}`); }} />}
       {creating && <NewProductModal startPreset={sp.get('preset') ?? ''} onClose={() => { setCreating(false); update('new', ''); }} />}
+    </div>
+  );
+}
+
+/**
+ * Sections (owner, 2026-12-05: "product library sections per product type, including new types"): one chip per
+ * product type that has products, biggest first, with its count. Types with nothing yet (a new one included) sit
+ * behind "+ N more", so a type you just added is never missing from the list.
+ */
+function Sections({ types, status, value, onPick }: { types: any[]; status: string; value: string; onPick: (type: string) => void }) {
+  const st = useApi<any[]>(`/products/sections?status=${encodeURIComponent(status)}`, { poll: 30000 });
+  const rows = st.data ?? [];
+  const name = (id: string) => types.find((t) => t.id === id)?.name ?? label(id);
+  const total = rows.reduce((a, r) => a + r.total, 0);
+  const empty = types.filter((t) => !rows.some((r) => r.type === t.id));
+  return (
+    <div className="sections" role="group" aria-label="Product type sections">
+      <button type="button" className={`chip${value ? '' : ' on'}`} aria-pressed={!value} onClick={() => onPick('')}>All types <span className="n">{total}</span></button>
+      {rows.map((r) => (
+        <button key={r.type} type="button" className={`chip${value === r.type ? ' on' : ''}`} aria-pressed={value === r.type} onClick={() => onPick(r.type)}
+          title={`${r.total} ${name(r.type)}: ${r.ai} AI-made, ${r.app} app-made, ${r.human} human-made`}>
+          {name(r.type)} <span className="n">{r.total}</span>
+        </button>
+      ))}
+      {empty.length > 0 && (
+        <details>
+          <summary>+ {empty.length} type{empty.length === 1 ? '' : 's'} with nothing yet</summary>
+          <div className="sections" style={{ marginTop: 6 }}>
+            {empty.map((t) => <button key={t.id} type="button" className={`chip${value === t.id ? ' on' : ''}`} onClick={() => onPick(t.id)}>{t.name} <span className="n">0</span></button>)}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
