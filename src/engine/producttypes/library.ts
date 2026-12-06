@@ -177,7 +177,7 @@ export const WORD_LISTS: Record<string, string[]> = {
   garden: ['FLOWER', 'SHOVEL', 'SEED', 'ROSE', 'DAISY', 'SPROUT', 'SOIL', 'WORM', 'BEE', 'LADYBUG', 'WATERING', 'HOSE', 'RAKE', 'TOMATO', 'CARROT', 'SUNFLOWER'],
   school: ['PENCIL', 'ERASER', 'TEACHER', 'RULER', 'BACKPACK', 'LUNCHBOX', 'LIBRARY', 'CRAYON', 'NOTEBOOK', 'RECESS', 'SCISSORS', 'CHALK', 'DESK', 'LESSON', 'GLUE', 'MARKER'],
   music: ['GUITAR', 'PIANO', 'DRUM', 'VIOLIN', 'FLUTE', 'TRUMPET', 'MELODY', 'RHYTHM', 'SONG', 'CHORUS', 'BANJO', 'HARP', 'NOTE', 'TEMPO', 'CONCERT', 'SINGER'],
-  travel: ['SUITCASE', 'PASSPORT', 'TICKET', 'AIRPLANE', 'TRAIN', 'MAP', 'HOTEL', 'BEACH', 'CAMERA', 'JOURNEY', 'COMPASS', 'LUGGAGE', 'CRUISE', 'ROADTRIP', 'POSTCARD', 'SOUVENIR'],
+  travel: ['SUITCASE', 'PASSPORT', 'TICKET', 'AIRPLANE', 'TRAIN', 'MAP', 'HOTEL', 'BEACH', 'CAMERA', 'JOURNEY', 'COMPASS', 'LUGGAGE', 'CRUISE', 'VOYAGE', 'POSTCARD', 'SOUVENIR'],
 };
 
 export function wordListKey(themeName: string | undefined, topic: string | undefined): string {

@@ -13,6 +13,7 @@ import { resolvePaths } from '../src/config/paths.ts';
 import { Db } from '../src/db/sqlite.ts';
 import type { Worker } from '../src/jobs/worker.ts';
 import { tempDir, idle } from './helpers.ts';
+import { openWarnings } from '../src/engine/approval/warnings.ts';
 
 const PORT = 4399;
 const H = { host: `127.0.0.1:${PORT}`, 'x-daf-client': '1', 'content-type': 'application/json' };
@@ -104,7 +105,7 @@ test('API-driven lifecycle: create → review → approve → export → record;
   const listing = item.listings[0];
   assert.equal((await call('POST', `/api/listings/${listing.id}/export`, {})).statusCode, 403, 'export before approval is refused');
   const decision = await call('POST', `/api/batch-items/${item.item.id}/decision`, { decision: 'approved' });
-  assert.equal(decision.statusCode, 200, decision.body);
+  assert.equal(decision.statusCode, 200, `${decision.body} ${JSON.stringify(openWarnings(app, item.version.id))}`);
   const exp = await call('POST', `/api/listings/${listing.id}/export`, {});
   assert.equal(exp.statusCode, 200);
   const pub = await call('POST', `/api/listings/${listing.id}/publish`, {});
