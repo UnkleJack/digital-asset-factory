@@ -18,6 +18,8 @@ An **approved** listing. Without one the row says **Needs approval**.
 
 ## 5. Understand the interface
 
+**New on 2026-12-06:** **What the buttons on each listing do** explains Export package (a ZIP; press Download to save it), Publish directly (Gumroad only; every reason it is greyed out) and Record publication (a manual address, never checked).
+
 **Marketplace cards** at the top say how each marketplace works:
 - **Etsy:** *Export package + manual publishing.* Direct Etsy publishing is not built (it needs an approved Etsy Open API app, OAuth and a real-shop check). The two Etsy keys in Settings are marked "not used yet".
 - **Gumroad:** *Direct publishing available. Turn on in Settings → Integrations.* Posts through Gumroad's API with your token. Cover images cannot be set through the API; add one in Gumroad. **Not yet confirmed against a live account.**

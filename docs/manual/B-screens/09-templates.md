@@ -18,6 +18,8 @@ Nothing. Built-in items are seeded: 21 product types, 7 design systems, 8 audien
 
 ## 5. Understand the interface
 
+**New on 2026-12-06:** **Start here** guide (hide or show; remembered). The **design studio**: a live sample page while editing; colours from one colour (five moods) or from a picture (never uploaded); font pairs; mix two designs; remix. Nothing is saved until Create or Save.
+
 **Product types tab.** One card per type: description, category, *AI content (local fallback)* (text is AI-written when a key works, else from the built-in library), how pictures are made, **variation axes** (what you may vary), default design and template revision. **Edit defaults** sets the default design system and default settings for new products of that type.
 
 **Design systems tab.** A design system is a bundle of colours, fonts and layout rules. Seeded: Bold Modern, Botanical Sage, Kids Bright, Large Print High Contrast, Minimal Mono, Soft Pastel, Warm Neutral.

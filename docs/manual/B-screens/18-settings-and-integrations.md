@@ -18,6 +18,8 @@ Know which keys you have. A key is a password for one service. Never paste one i
 
 ## 5. Understand the interface
 
+**New on 2026-12-06:** **What would I keep?** (Selling): what each marketplace takes from one sale at a price you type, and what is left (published fees only). Rendering, QA, Packing and fee fields each have a plain one-line hint. **License text** has Read buttons for the three licenses.
+
 **The 8 tabs** (since 2026-12-06; there were 16): **General**; **AI** (AI providers, Generation); **Integrations**; **Making** (Rendering, Packing, Scheduler); **Quality & rules** (QA, Scoring, Compliance); **Selling** (Marketplaces and fees, License text, New editions, Analytics); **Backups**; **System**. A tab with several parts lists them at the top; click one to jump to it. An old link such as `/settings?tab=qa` opens the tab that holds that part and scrolls to it. (The Arcade tab moved into the arcade as its **OPTIONS** button, and Logs & audit became two buttons on System, on 2026-12-05.)
 
 The table below lists each part, in the order of the tabs.

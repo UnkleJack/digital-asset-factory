@@ -151,6 +151,8 @@ Below the start screen, under **Factory status**:
 
 **What it's for:** daily production plans, what ran, what was missed and what's coming up.
 
+**At the top:** a line says whether the scheduler is on, when it last checked, and whether it noticed a gap (the computer was asleep). Each plan has **What would it make?**, which lists the ideas the next run would pick, chosen exactly as a real run chooses, without making anything. A run whose production job stopped is now closed as failed with the reason, so **Run now** always works again. **Due for a new edition** always shows, with a short explanation even when nothing is due.
+
 ![Production calendar](images/02-calendar.png)
 
 **The blue banner** is a reminder that plans only run while the app is open. If the computer is off or asleep at the set time, the run is recorded as missed, and the most recent missed run is caught up when the app starts again.
@@ -237,6 +239,8 @@ At the bottom: **Save plan**, **Cancel**, and on an existing plan **Delete**. De
 
 **What it's for:** ideas worth making, the evidence behind them and a score that shows its working. Nothing here is invented, and missing data stays "unknown".
 
+**How to use it, in three steps** (shown above the list): add ideas (by hand, **Suggest ideas with AI**, or from the Research digest); each gets a score out of 100 and a verdict; open one to see why, make a free sample, or **Produce now**. The verdicts are **Worth making**, **Weak idea**, **Needs more evidence** and **Blocked**; hover one for the reason. The columns are Score /100, How sure, Verdict and Came from.
+
 ![Research & opportunities](images/04-research.png)
 
 **Top right**
@@ -285,6 +289,10 @@ This tab explains the maths. Each factor is a 0–10 value. The score is the wei
 
 **What it's for:** every product you have, its current version and where it is in production.
 
+**Sections:** a row of chips, one per product type with how many products it has, biggest first. Click one to list that type. Types with nothing yet (a new type included) sit behind **+ N types with nothing yet**.
+
+**Who made it:** every product has a badge. **✦ AI-made** means an AI wrote the words or drew the artwork. **⚙ App-made** means the app's built-in library or drawing code, with no AI. **✋ Human-made** means it was built from your own pictures brought in through Imports. The **Made by** menu filters the list. An edit keeps the original maker.
+
 ### Idea inbox
 
 **💡 Idea** opens a small box: write the idea the way it comes to you, pick a product type or leave it on "Let the AI pick", and **Save**. It's written down at once, however busy the factory is. **Save and add another** (or Cmd+Enter) keeps the box open for the next one. A background step then makes each idea into a product. With no AI to pick the type, it waits in the **Idea inbox** card as **Needs a type**: pick one and press **Make it**. **Discard** drops an idea you changed your mind about; **Open product** goes to what was made.
@@ -310,6 +318,8 @@ This tab explains the maths. Each factor is a 0–10 value. The score is the wei
 ### Making a new product
 
 **New product** opens a step-by-step window. Each step appears once you've answered the one before.
+
+**Holidays** (monthly calendar, weekly planner, daily planner): pick any mix of regions, under three headings: National holidays (US, UK, Ireland, Canada, Australia, New Zealand, Germany, France, Spain, Italy, Netherlands, Mexico, Brazil), Observances (US observances and awareness days) and Religious and cultural (Western Christian, Orthodox, Jewish, Lunar New Year, Diwali). Nothing picked prints no holidays. Every date is calculated or taken from a published table for the years it covers. Islamic holidays are not printed, because they begin with the sighting of the new moon. **Read it** next to License shows the license a buyer gets.
 
 ![New product](images/05c-new-product.png)
 
@@ -361,6 +371,8 @@ Press **Create pack (N)**. The pack becomes its own product, with its own review
 
 Click any product title anywhere in the app to open its page.
 
+**Edit content** opens the visual editor: every line of words is a box, and every list can grow, shrink and be reordered. The first pages are redrawn from your edits a moment after each change. A box the product type doesn't allow turns red with the reason, and text that would be cut off is flagged before you save. **Save as new version** replaces this product's words; **Save as a variation** leaves it alone and makes a new product with your words. Raw JSON is still under **Advanced**. **Read it** beside the license opens the exact license a buyer gets.
+
 ![Product page](images/05e-product-detail.png)
 
 **The line under the title** shows the type, category, audience, theme and status. The product page also shows the **License** and the **Brief** answers, and, for a dated product, a **new edition** banner with the dates it covers. If the product came from an idea, a link to that idea sits underneath.
@@ -403,6 +415,8 @@ Click any product title anywhere in the app to open its page.
 
 **What it's for:** bringing in things you made with other tools. Images become coloring-page products. Text you like becomes style examples for the AI. Exact duplicates are skipped automatically.
 
+Every item here carries **📎 Reference**: it is on its own shelf, not a product. A picture brought in with the AI prompt it was made with also carries **✦ AI-made**.
+
 ![Imports](images/06-imports.png)
 
 **Add images card**
@@ -438,6 +452,8 @@ When the AI writes, it sees up to 8 recent examples of the kind that fits the jo
 
 **What it's for:** turning approved products into packs automatically. Every product you approve goes onto a cart with other products that share its tags. When a cart is full it becomes a pack, which goes to review like any other product. Anything that doesn't fit a cart waits in the backlog until the next break.
 
+**In plain words:** a cart is a **pack in progress**, the backlog is **waiting to be packed**, and "on the conveyor" is **still being made**. **How the factory floor works** at the top explains it in four steps, with your own numbers: you approve a product; it joins a pack in progress with products that share its tags; a full pack becomes one bundle product in Batch approval; a product that fits no pack waits and is tried again when nothing is being made. The buttons are **↻ Pack from best sellers**, **☕ Sort the waiting ones now** and **New pack**.
+
 ![Factory floor](images/07-factory-floor.png)
 
 **The gate.** Only products you approved in batch review get onto the floor, and only once any QA warnings have been accepted. Nothing unapproved gets past.
@@ -467,6 +483,10 @@ When the AI writes, it sees up to 8 recent examples of the kind that fits the jo
 ## 9. Templates
 
 **What it's for:** the reusable parts that products are made from. The tabs are Product types, Design systems, Audiences, Themes and Categories.
+
+**Start here** (at the top until you hide it): the four building blocks, what each changes in a product, one thing to try for each, and a button to go there. **Show the guide** brings it back.
+
+**The design studio.** Editing or making a design system shows a **live sample page** beside the form, redrawn a moment after each change. **Studio tools**: **Colours from one colour** (pick a colour and a mood: calm, bright, playful, earthy, one colour), **Colours from a picture** (read on your computer, never uploaded), **Font pair** (pick, or **Surprise me**), **Mix two designs** (colours from one, fonts and layout from the other) and **Remix** (new colours, fonts and ornament; press again for another). Nothing is saved until **Create** or **Save**; **Cancel** throws it away. Generated colours always read on paper, and a warning shows if ink on paper gets too faint.
 
 ![Templates](images/08-templates.png)
 
@@ -517,6 +537,8 @@ Jobs that fail for a passing reason retry by themselves, waiting a little longer
 ## 11. QA results
 
 **What it's for:** the automatic checks on every version. A failed hard check blocks approval and publishing. Warnings are shown to you at review. What QA does and doesn't test for each kind of product, and what you still need to look at yourself, is in [What to check before you approve](CHECKING_PRODUCTS.md).
+
+**What each check means** lists every automatic check with a plain name, whether it **blocks** approval or only **warns**, what it checks and how to fix it. Hover a check anywhere in the app for the same words.
 
 ![QA results](images/10-qa.png)
 
@@ -593,7 +615,9 @@ Every note you write here is kept on [Notes for the AI](#14-notes-for-the-ai), a
 
 ## 13. Rework
 
-**What it's for:** everything that was rejected or failed, in one place to work through. An item stays here until you press **Mark fixed**. Nothing is deleted.
+**What it's for:** everything that was rejected or failed, in one place to work through. An item stays here until you press **Mark fixed**, or until a newer version of that product is approved (then it leaves by itself). Nothing is deleted.
+
+**Fix it** on an item opens the workbench: the pages (click one to see it big) and your notes and boxes on the left; on the right a box for what should change and one-click fixes: **Regenerate with these notes** (or **Regenerate (fresh try)** when the box is empty), **Edit the words**, **Change design or paper**, **Make a variation** and **Discard** (archived, not deleted). The new version goes to Batch approval. **When you approve it, the item leaves Rework by itself**; **Mark fixed** is still there for anything else.
 
 ![Rework](images/12-rework.png)
 
@@ -658,6 +682,8 @@ Listings are drafted automatically once a product is packaged.
 
 **What it's for:** export packages, publications you've recorded, and sorting out publish attempts with an unknown result. Every action here needs an approval for that exact version and listing.
 
+**What the buttons on each listing do** (open it at the top): **Export package** makes a ZIP for you to upload yourself, and **Download** saves it. **Publish directly** posts for you (Gumroad only today); it is greyed out when publishing is locked, the marketplace has no posting code, Gumroad posting is off, the listing isn't approved, or it's already published. **Record publication** marks something you posted by hand; it never contacts the marketplace.
+
 ![Publishing status](images/15-publishing.png)
 
 **Marketplace cards** at the top show each marketplace's mode:
@@ -678,6 +704,8 @@ Listings are drafted automatically once a product is packaged.
 ## 17. Analytics
 
 **What it's for:** evidence about production and sales. Sales from different sources are reported separately and never added together.
+
+**What are these, and what do Accept and Dismiss do?** (under Recommendations) explains that they are suggestions only; Accept and Dismiss record your choice and change nothing else; a dismissed one can come back at a later refresh if its reason still holds.
 
 ![Analytics](images/16-analytics.png)
 
@@ -716,7 +744,9 @@ There are eight tabs. Where a tab holds several parts, a line at the top lists t
 
 An old link to a part (for example `/settings?tab=qa`) opens the tab that now holds it and scrolls to it.
 
-Each part is explained below.
+Each part is explained below. Many fields have a one-line plain explanation under them (Rendering, QA, Packing and the fees).
+
+**What would I keep?** (top of **Selling**): type a price to see what Etsy, Gumroad and your own web shop take from one sale and what is left. It is after the marketplace's published fees only: advertising, tax, refunds and what the product cost to make are not included. **License text** has **Read** buttons for the three licenses, filled in as a buyer sees them.
 
 ### General
 

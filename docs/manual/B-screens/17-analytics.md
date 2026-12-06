@@ -17,6 +17,8 @@ Weekly. Sales do not arrive by themselves except Gumroad (pulled every 6 hours w
 A published listing (recorded in Publishing status) to attach numbers to.
 
 ## 5. Understand the interface
+
+**New on 2026-12-06:** **What are these, and what do Accept and Dismiss do?** under Recommendations: suggestions only; Accept and Dismiss record a choice and change nothing else; a dismissed one can return at a later refresh if its reason still holds.
 - **Refresh recommendations:** looks for suggestions in your QA history, review decisions, recorded publications and sales. Each has kind, title, reasoning, evidence and confidence; **Accept** or **Dismiss** records your choice. They are suggestions only. Live, with no sales: "No recommendations yet. They need evidence."
 - **Last 12 weeks** (charts, added 2026-12-06; weeks run Monday to Sunday). Hover a week for its numbers, or open **Show as a table** under a chart.
   - **Products made and approved, per week:** bars for versions made, approved and rejected.
