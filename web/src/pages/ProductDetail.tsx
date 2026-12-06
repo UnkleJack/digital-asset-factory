@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LicenseButton } from '../license.tsx';
 import { ContentEditor } from '../contentEditor.tsx';
+import { SpriteStudio } from '../spriteStudio.tsx';
 import { assetPreview, DownloadButton, FileLink, usePreviews } from '../previews.tsx';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, assetUrl, errorText, useApi } from '../api.ts';
@@ -62,7 +63,8 @@ export function ProductDetail() {
                   {v.version.status === 'qa_failed' && <> · Fix it with <b>Edit content</b> or <b>Change design</b>, or regenerate from batch review.</>}
                 </div>
               )}
-              <Tabs value={tab} onChange={setTab} tabs={[{ id: 'overview', label: 'Overview' }, { id: 'qa', label: `QA (${label(v.version.qa_status)})` }, { id: 'listings', label: `Listings (${v.listings.length})` }, { id: 'provenance', label: 'Provenance & cost' }, { id: 'history', label: 'History & related' }]} />
+              <Tabs value={tab} onChange={setTab} tabs={[...(p.product.product_type === 'pixel-sprites' ? [{ id: 'sprites', label: 'Sprite studio' }] : []), { id: 'overview', label: 'Overview' }, { id: 'qa', label: `QA (${label(v.version.qa_status)})` }, { id: 'listings', label: `Listings (${v.listings.length})` }, { id: 'provenance', label: 'Provenance & cost' }, { id: 'history', label: 'History & related' }]} />
+              {tab === 'sprites' && p.product.product_type === 'pixel-sprites' && <SpriteStudio versionId={v.version.id} isCurrent={v.version.id === p.product.current_version_id} onSaved={(nid) => { setVersionId(nid); prod.reload(); }} />}
               {tab === 'overview' && <Overview v={v} />}
               {tab === 'qa' && <QaTab v={v} />}
               {tab === 'listings' && <ListingsTab v={v} />}

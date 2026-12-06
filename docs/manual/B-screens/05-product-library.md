@@ -18,6 +18,8 @@ For New product, nothing. For a pack you need at least **two approved** products
 
 ## 5. Understand the interface
 
+**New on 2026-12-06 (stage 5):** **Draw a sprite pack** (top of the page) starts a pack of 8-bit or 16-bit sprites from blank grids, drawn by you (labelled ✋ Human-made). A sprite pack's page opens on the **Sprite studio** tab: Edit pixels, Redraw this one, Add poses (idle, walk, jump, hurt, attack), Draw a new sprite, and animation strips that play; **Save as new version** keeps the changes.
+
 **New on 2026-12-06:** **Sections:** a chip per product type with its count; types with nothing yet are behind **+ N more**. **Who made it:** each product shows **✦ AI-made**, **⚙ App-made** or **✋ Human-made** (worked out from what made its words and artwork; any AI wins; edits keep the original maker), and **Made by** filters the list. The visual editor (Edit content) and **Read it** (license) are on the product page.
 
 **Top right:** **Build a pack**, **New product**.

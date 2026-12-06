@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, useApi, usePagedApi, errorText } from '../api.ts';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, usePreview } from '../compact.tsx';
 import { AssetImg, Async, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
+import { DrawPackButton } from '../spriteStudio.tsx';
 import { ago, label } from '../format.ts';
 import { PackBuilder } from './PackBuilder.tsx';
 import { resumeDraftFor, usePackResume } from '../packDraft.tsx';
@@ -25,14 +26,14 @@ export function Library() {
   const state = usePagedApi<any>(view === 'list' ? `/products?${qs}` : null, { poll: 8000 });
   const preview = usePreview();
   const types = useApi<any[]>('/product-types');
-  const [creating, setCreating] = useState(sp.get('new') === '1');
+  const [creating, setCreating] = useState(!!sp.get('new'));
   const [packing, setPacking] = useState(sp.get('pack') === '1' || !!resumeDraftFor('/library'));
   usePackResume(() => setPacking(true));
   const nav = useNavigate();
   const update = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('new'); n.delete('preset'); setSp(n); };
   return (
     <div className="page">
-      <PageHead title="Product library" sub="Every product and where it is in production." actions={<><IdeaButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
+      <PageHead title="Product library" sub="Every product and where it is in production." actions={<><IdeaButton /><DrawPackButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
       <IdeaInbox />
       <Sections types={types.data ?? []} status={status} value={type} onPick={(t) => update('type', t)} />
       <div className="row" style={{ marginBottom: 14 }}>
@@ -66,7 +67,7 @@ export function Library() {
       )}</Async>
       </>)}
       {packing && <PackBuilder onClose={() => setPacking(false)} onDone={(id) => { setPacking(false); nav(`/products/${id}`); }} />}
-      {creating && <NewProductModal startPreset={sp.get('preset') ?? ''} onClose={() => { setCreating(false); update('new', ''); }} />}
+      {creating && <NewProductModal startPreset={sp.get('preset') ?? ''} startType={sp.get('new') !== '1' ? sp.get('new') ?? '' : ''} onClose={() => { setCreating(false); update('new', ''); }} />}
     </div>
   );
 }
@@ -191,7 +192,7 @@ function ParamField({ k, value, defaults, fd, hint, choice, onChange }: { k: str
       </label>
     );
   }
-  if (fd.options) return <label className="f">{name} {help}<select value={String(v)} onChange={(e) => { const o = fd.options!.find((x) => String(x) === e.target.value); onChange({ ...value, [k]: o }); }}>{fd.options.map((o) => <option key={String(o)} value={String(o)}>{typeof o === 'string' ? label(o) : k === 'weekStart' ? (o === 0 ? 'Sunday' : 'Monday') : o}</option>)}</select></label>;
+  if (fd.options) return <label className="f">{name} {help}<select value={String(v)} onChange={(e) => { const o = fd.options!.find((x) => String(x) === e.target.value); onChange({ ...value, [k]: o }); }}>{fd.options.map((o) => <option key={String(o)} value={String(o)}>{typeof o === 'string' ? label(o) : k === 'weekStart' ? (o === 0 ? 'Sunday' : 'Monday') : k === 'pixelScale' ? `${o}× (${16 * Number(o)} px)` : o}</option>)}</select></label>;
   if (typeof d === 'boolean') return <label className="check"><input type="checkbox" checked={!!v} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} />{name} {help}</label>;
   if (typeof d === 'number') return <label className="f">{name} {help}<input type="number" min={fd.min} max={fd.max} value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>;
   if (typeof d === 'string') return <label className="f">{name} {help}<input value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value })} /></label>;
@@ -212,7 +213,7 @@ export function fontPreview(id: string, fallback = 'sans-serif') {
 
 const ARTWORK_NOTE: Record<string, string> = { none: 'Layout only, no artwork', procedural: 'Pattern artwork made by the app, no AI needed', 'ai-image': 'AI-drawn pictures, needs an image key', imported: 'Your imported images (make these from Imports)' };
 
-function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; startPreset?: string }) {
+function NewProductModal({ onClose, startPreset = '', startType = '' }: { onClose: () => void; startPreset?: string; startType?: string }) {
   const types = useApi<any[]>('/product-types');
   const designs = useApi<any[]>('/design-systems');
   const audiences = useApi<any[]>('/audiences');
@@ -224,7 +225,9 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
   const nav = useNavigate();
   const toast = useToast();
   const [category, setCategory] = useState('');
-  const [typeId, setTypeId] = useState('');
+  const [typeId, setTypeId] = useState(startType);
+  // Opened from Templates → Your product types → Make one: that type, in its category.
+  useEffect(() => { const t = startType && types.data?.find((x) => x.id === startType); if (t) setCategory(t.category); }, [types.data, startType]);
   const [params, setParams] = useState<Record<string, any>>({});
   const [f, setF] = useState({ title: '', designSystemId: '', audienceId: '', themeId: '', size: 'letter', orientation: 'portrait', grayscale: false, marketplaces: ['etsy'] as string[], brief: '', customer: '', problem: '', differentiation: '', licenseTier: 'personal' });
   // Start from the defaults in Settings → General → New product defaults (owner, 2026-12-05), once, before any choice is made.

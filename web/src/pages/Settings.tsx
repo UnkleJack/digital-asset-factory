@@ -287,6 +287,7 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
   const settings = useApi<any>('/settings');
   const [tests, setTests] = useState<Record<string, any>>({});
   return (
+    <>
     <div className="grid g2">
       <Card title="AI keys">
         <p className="small muted" style={{ marginTop: 0 }}>Add as many free providers as you like. Every AI task tries your chosen provider first, then the others in <b>Generation → Fallback order</b>, so one that is rate-limited or out of credit doesn't stop the work. Free limits change on the providers' side; check their pages when you sign up.</p>
@@ -315,6 +316,40 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
         <p className="small muted">Change the first choice, backup order and models under the Generation tab. The picture-reading AI is under Generation → Vision: pick a provider and type a model that can read pictures.</p>
       </Card>
     </div>
+    <FreeAiCheck vision={settings.data?.settings?.generation?.vision} onChanged={() => { settings.reload(); onChanged(); }} />
+    </>
+  );
+}
+
+/** "Check the free AIs" (items 30, 31): one real call to each free image AI and picture-reading model, and when each last worked. */
+function FreeAiCheck({ vision, onChanged }: { vision?: { provider: string; model: string }; onChanged: () => void }) {
+  const checks = useApi<any[]>('/ai/checks');
+  const toast = useToast();
+  const rows = checks.data ?? [];
+  const section = (kind: 'image' | 'vision', title: string) => {
+    const list = rows.filter((r) => r.kind === kind);
+    if (!list.length) return null;
+    return <>
+      <h3 style={{ margin: '12px 0 6px' }}>{title}</h3>
+      <table className="t"><thead><tr><th>AI</th><th>Model</th><th>Last check</th><th>What happened</th><th>Last worked</th>{kind === 'vision' && <th></th>}</tr></thead>
+        <tbody>{list.map((r) => {
+          const chosen = kind === 'vision' && vision?.provider === r.provider && vision?.model === r.model;
+          return <tr key={`${r.provider}:${r.model}`}>
+            <td>{r.label}</td>
+            <td className="small mono">{r.model || '—'}</td>
+            <td><Pill value={r.outcome === 'ok' ? 'passed' : r.outcome === 'skipped' ? 'pending' : 'failed'} text={r.outcome === 'ok' ? 'Working' : r.outcome === 'skipped' ? 'No key' : 'Failed'} /></td>
+            <td className="small">{r.detail}</td>
+            <td className="small">{r.last_ok_at ? fmtDate(r.last_ok_at) : 'never'}</td>
+            {kind === 'vision' && <td>{chosen ? <span className="small muted">In use</span> : r.ok ? <ActionButton className="small" onClick={async () => { await api('/settings/generation', { method: 'PATCH', body: { vision: { provider: r.provider, model: r.model } } }); toast(`Picture-reading AI is now ${r.label} · ${r.model}`); onChanged(); }}>Use this one</ActionButton> : null}</td>}
+          </tr>;
+        })}</tbody></table>
+    </>;
+  };
+  return (
+    <Card title="Check the free AIs" actions={<ActionButton className="primary small" onClick={async () => { await api('/ai/checks', { body: {} }); checks.reload(); }}>Check them now</ActionButton>}>
+      <p className="small muted" style={{ marginTop: 0 }}>Makes <b>one real call</b> to each free picture-making AI (asking for a simple cat outline) and to each picture-reading model (showing it a red square), then keeps the result. Free services change without notice, so check again when pictures or review boxes stop working. An AI with no key saved is listed but not called. Takes up to two minutes.</p>
+      <Async state={checks}>{() => rows.length ? <>{section('image', 'Making pictures')}{section('vision', 'Reading pictures (review boxes)')}</> : <Empty title="Not checked yet">Press <b>Check them now</b>.</Empty>}</Async>
+    </Card>
   );
 }
 
@@ -335,12 +370,13 @@ function Integrations({ onChanged }: { onChanged: () => void }) {
           {gum && <div className="stack">
             <label className="check"><input type="checkbox" checked={gum.autoPublishEnabled} onChange={(e) => setGum({ ...gum, autoPublishEnabled: e.target.checked })} />Allow posting products to Gumroad from this app</label>
             <label className="check"><input type="checkbox" checked={gum.autoPublishOnApproval} disabled={!gum.autoPublishEnabled} onChange={(e) => setGum({ ...gum, autoPublishOnApproval: e.target.checked })} />Post automatically when I approve a batch item</label>
-            <label className="check"><input type="checkbox" checked={gum.publishLive} onChange={(e) => setGum({ ...gum, publishLive: e.target.checked })} />Publish immediately (off = create as a draft I switch on in Gumroad)</label>
+            <label className="check"><input type="checkbox" checked={gum.publishLive} onChange={(e) => setGum({ ...gum, publishLive: e.target.checked })} />Publish immediately (off = create as a hidden draft that I switch on in Gumroad)</label>
             <p className="small muted" style={{ margin: 0 }}>Direct posting is new and has not yet been confirmed against a live Gumroad account. Try it on one product first and check it in your Gumroad dashboard. Cover images can't be set through Gumroad's API; add one there if you want it.</p>
             <div className="row">
               <ActionButton className="primary small" onClick={async () => { await api('/settings/marketplaces', { method: 'PATCH', body: { gumroad: gum } }); toast('Saved'); settings.reload(); }}>Save</ActionButton>
               <ActionButton className="small" onClick={async () => setTests({ ...tests, gumroad: await api('/integrations/gumroad/test', { body: {} }) })}>Test token</ActionButton>
               <ActionButton className="small" onClick={async () => { const r = await api('/integrations/gumroad/sync-sales', { body: {} }); toast(`Sales checked: ${r.imported} new, ${r.seen} seen${r.unmatched ? `, ${r.unmatched} not from this app` : ''}`); }}>Pull sales now</ActionButton>
+              <ActionButton className="small" title="Reads back whether each product the app put on Gumroad is live, a draft, or deleted there. Changes nothing on Gumroad." onClick={async () => { const r = await api('/integrations/gumroad/refresh', { body: {} }); toast(r.locked ? 'Publishing is locked, so Gumroad was not contacted.' : `Checked ${r.checked} listing${r.checked === 1 ? '' : 's'} on Gumroad: ${r.changed} changed${r.removed ? `, ${r.removed} deleted there` : ''}`); }}>Check listings on Gumroad</ActionButton>
             </div>
             <TestResult r={tests.gumroad} />
           </div>}

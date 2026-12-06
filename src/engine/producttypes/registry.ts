@@ -10,32 +10,45 @@ import { bundleType } from './bundle.ts';
 import { importedColoring } from './imported.ts';
 import { geometricPatternArt } from './patterns.ts';
 import { assignmentTracker, timetable, readingLog } from './students.ts';
+import { pixelSprites } from './sprites.ts';
 
 const ALL: ProductTypeDefinition[] = [
   monthlyCalendar, weeklyPlanner, dailyPlanner, habitTracker, todoChecklist, cleaningSchedule, homeInventory,
   budgetPlanner, invoiceTemplate, guidedJournal, goalPlanner, mandalaColoring, mazeActivity, wordSearch, illustratedColoring, importedColoring, bundleType,
-  geometricPatternArt, assignmentTracker, timetable, readingLog,
+  geometricPatternArt, assignmentTracker, timetable, readingLog, pixelSprites,
 ];
 
 const BY_ID = new Map(ALL.map((t) => [t.id, t]));
 
-export function productTypes(): ProductTypeDefinition[] {
-  return ALL;
+// Types built in the app (Templates → Your product types), loaded from the database at start and after each save.
+// Archived ones still resolve, so products made from them keep working, but are not offered for new products.
+let CUSTOM = new Map<string, ProductTypeDefinition>();
+let HIDDEN = new Set<string>();
+
+export function setCustomTypes(defs: ProductTypeDefinition[], archivedIds: string[] = []): void {
+  CUSTOM = new Map(defs.filter((d) => !BY_ID.has(d.id)).map((d) => [d.id, d]));
+  HIDDEN = new Set(archivedIds);
 }
 
-/** Types the app may pick on its own (ideas, schedules, suggestions): everything except bundles and import-only types. */
+export const isCustomType = (id: string) => CUSTOM.has(id);
+
+export function productTypes(): ProductTypeDefinition[] {
+  return [...ALL, ...[...CUSTOM.values()].filter((t) => !HIDDEN.has(t.id))];
+}
+
+/** Types the app may pick on its own (ideas, schedules, suggestions): built-in ones except bundles and import-only types. Your own types are only made when you ask. */
 export function plannableTypes(): ProductTypeDefinition[] {
   return ALL.filter((t) => t.id !== 'bundle' && !t.importOnly);
 }
 
 export function productType(id: string): ProductTypeDefinition {
-  const t = BY_ID.get(id);
+  const t = BY_ID.get(id) ?? CUSTOM.get(id);
   if (!t) throw notFound('Product type', id);
   return t;
 }
 
 export function hasProductType(id: string): boolean {
-  return BY_ID.has(id);
+  return BY_ID.has(id) || CUSTOM.has(id);
 }
 
 export function describeType(t: ProductTypeDefinition) {

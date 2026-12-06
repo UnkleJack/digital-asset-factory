@@ -85,6 +85,8 @@ export interface ProductTypeDefinition<P = any, C = any> {
   defaultTitle(ctx: Omit<TypeContext<P>, 'title'>): string;
   aiContent: boolean;
   artwork: ArtworkMode;
+  /** The artwork is meant to be in colour (game sprites), so the black-and-white line-art check does not apply. */
+  colourArtwork?: boolean;
   contentPrompt?(ctx: TypeContext<P>): ContentPrompt;
   deterministicContent(ctx: TypeContext<P>, rand: () => number): C;
   generateArtwork?(ctx: TypeContext<P>, content: C, rand: () => number, imageGen: ImageGenerator | null): Promise<ArtworkItem[]>;

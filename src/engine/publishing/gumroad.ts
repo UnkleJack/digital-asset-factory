@@ -4,7 +4,7 @@ import type { AppContext } from '../../app/context.ts';
 import { AppError } from '../../core/errors.ts';
 import { newId } from '../../core/ids.ts';
 import { publishingLocked } from './lock.ts';
-import { adapterFor, gumroadAdapter, OutcomeUnknownError, type AdapterInput, type MarketplaceAdapter, type PublishResult } from './adapters.ts';
+import { adapterFor, gumroadAdapter, OutcomeUnknownError, type AdapterInput, type MarketplaceAdapter, type PublishResult, type ReconcileResult } from './adapters.ts';
 
 /*
  * Gumroad API v2 client. Endpoints, payload shapes and the upload flow follow Gumroad's own
@@ -18,6 +18,14 @@ import { adapterFor, gumroadAdapter, OutcomeUnknownError, type AdapterInput, typ
  *   - POST /products (JSON) with name, native_type, price (cents), description (HTML), tags,
  *            files[{id, url, display_name}] and rich_content embedding those files → {product:{id,...}}
  *   - PUT /products/:id/enable publishes; GET /products/:id → {product:{short_url, published,...}}
+ *   Checked again against the CLI's main branch (commit ecf4bd48, 2026-11-30) on 2026-12-06:
+ *   - POST /products publishes AT ONCE unless "draft" is sent, so every create sends draft: true and
+ *     publishing is a separate PUT /products/:id/enable (this was missing before: "create as a draft"
+ *     would have published anyway)
+ *   - PUT /products/:id (form): name, price, price_currency_type, description, custom_summary, tags[] (replaces all)
+ *   - PUT /products/:id/disable unpublishes; DELETE /products/:id deletes
+ *   - GET /products (page_key) → {products:[{id, name, published}], next_page_key}
+ *   Field names confirmed on the owner's account the same day (GET /products, read only).
  *   - GET /sales?after=YYYY-MM-DD&page_key=... → {sales:[...], next_page_key}
  * Cover images are not settable through this API (the CLI has no option for them either),
  * so they are added in Gumroad by hand if wanted.
@@ -64,7 +72,7 @@ export class GumroadClient {
    * the connection drops after sending, Gumroad may have acted, so the caller gets an
    * OutcomeUnknownError instead of an ordinary failure.
    */
-  async call<T>(method: string, path: string, opts: { form?: Record<string, string>; json?: unknown; query?: Record<string, string>; ambiguous?: boolean } = {}): Promise<T> {
+  async call<T>(method: string, path: string, opts: { form?: Record<string, string> | URLSearchParams; json?: unknown; query?: Record<string, string>; ambiguous?: boolean } = {}): Promise<T> {
     const token = await this.getToken();
     if (!token) throw new GumroadError(401, 'no access token is saved (Settings → Integrations → Gumroad).');
     const cfg = this.cfg();
@@ -134,6 +142,8 @@ export class GumroadClient {
     const body: Record<string, unknown> = {
       name: input.name,
       native_type: 'digital',
+      // Without this Gumroad publishes the moment the product is made (see the note at the top).
+      draft: true,
       price: String(input.priceCents),
       price_currency_type: input.currency.toLowerCase(),
       description: input.descriptionHtml,
@@ -149,6 +159,39 @@ export class GumroadClient {
 
   async enableProduct(id: string): Promise<void> {
     await this.call('PUT', `/products/${encodeURIComponent(id)}/enable`);
+  }
+
+  async disableProduct(id: string): Promise<void> {
+    await this.call('PUT', `/products/${encodeURIComponent(id)}/disable`);
+  }
+
+  async deleteProduct(id: string): Promise<void> {
+    await this.call('DELETE', `/products/${encodeURIComponent(id)}`);
+  }
+
+  /** Changes the words, price and tags of a product already on Gumroad (files are left alone). */
+  async updateProduct(id: string, input: { name: string; priceCents: number; currency: string; descriptionHtml: string; summary?: string; tags: string[] }): Promise<void> {
+    const form = new URLSearchParams();
+    form.set('name', input.name);
+    form.set('price', String(input.priceCents));
+    form.set('price_currency_type', input.currency.toLowerCase());
+    form.set('description', input.descriptionHtml);
+    if (input.summary) form.set('custom_summary', input.summary);
+    for (const t of input.tags) form.append('tags[]', t);
+    await this.call('PUT', `/products/${encodeURIComponent(id)}`, { form });
+  }
+
+  /** Every product on the account (id, name, published), following Gumroad's pages. */
+  async listProducts(): Promise<{ id: string; name: string; published: boolean; shortUrl: string | null }[]> {
+    const out: { id: string; name: string; published: boolean; shortUrl: string | null }[] = [];
+    let pageKey: string | undefined;
+    for (let page = 0; page < 100; page++) {
+      const res = await this.call<{ products?: { id: string; name?: string; published?: boolean; short_url?: string }[]; next_page_key?: string }>('GET', '/products', { query: pageKey ? { page_key: pageKey } : {} });
+      for (const p of res.products ?? []) out.push({ id: p.id, name: p.name ?? '', published: !!p.published, shortUrl: p.short_url ?? null });
+      if (!res.next_page_key) break;
+      pageKey = res.next_page_key;
+    }
+    return out;
   }
 
   async getProduct(id: string): Promise<{ id: string; shortUrl: string | null; published: boolean }> {
@@ -209,8 +252,8 @@ export function boundGumroadAdapter(app: AppContext): MarketplaceAdapter {
   return {
     ...gumroadAdapter,
     verification: 'unverified',
-    capabilities: { manualExport: true, connect: true, publish: true, update: false, reconcile: false },
-    notes: 'Direct publishing uses the Gumroad API with your access token: files are uploaded, the product is created with your title, price, tags and description, then published (or left as a draft). Cover images are not settable through the API; add one in Gumroad if you want it. Not yet confirmed against a live account.',
+    capabilities: { manualExport: true, connect: true, publish: true, update: true, reconcile: true },
+    notes: 'Direct publishing uses the Gumroad API with your access token: files are uploaded, the product is created as a draft with your title, price, tags and description, then published if "Publish immediately" is on. Changes to the words, price or tags can be sent to Gumroad later, and "Check listings on Gumroad" reads back whether each one is live, a draft or gone. Cover images are not settable through the API; add one in Gumroad if you want it. Reading from your account was checked live on 2026-12-06; making a product has not been tried on a live account yet.',
     async publish(input: AdapterInput): Promise<PublishResult> {
       const files: { url: string; name: string }[] = [];
       for (const f of input.files) files.push({ url: await client.uploadFile(basename(f.rel_path), app.assets.read(f)), name: basename(f.rel_path) });
@@ -221,6 +264,19 @@ export function boundGumroadAdapter(app: AppContext): MarketplaceAdapter {
       let url = created.shortUrl;
       if (!url) url = (await client.getProduct(created.id).catch(() => null))?.shortUrl ?? null;
       return { externalId: created.id, externalUrl: url, state: live ? 'active' : 'draft' };
+    },
+    async update(input: AdapterInput, externalId: string): Promise<PublishResult> {
+      const l = input.listing;
+      await client.updateProduct(externalId, { name: l.title, priceCents: l.price_cents, currency: l.currency, descriptionHtml: descriptionHtml(l.description), tags: l.tags });
+      const now = await client.getProduct(externalId);
+      return { externalId, externalUrl: now.shortUrl, state: now.published ? 'active' : 'draft' };
+    },
+    /** After a create whose answer was lost: Gumroad has no request id, so look for a product with exactly this title. */
+    async reconcile(input: AdapterInput): Promise<ReconcileResult> {
+      const matches = (await client.listProducts()).filter((p) => p.name === input.listing.title);
+      if (matches.length !== 1) return { found: false };
+      const m = matches[0];
+      return { found: true, externalId: m.id, externalUrl: m.shortUrl, state: m.published ? 'active' : 'draft' };
     },
   };
 }
@@ -264,4 +320,32 @@ export async function syncGumroadSales(app: AppContext, opts: { sinceDays?: numb
     imported++;
   }
   return { seen, imported, unmatched };
+}
+
+/**
+ * Reads back every Gumroad product the app published: live, draft, or gone (deleted on Gumroad). Read only; it
+ * changes nothing on Gumroad. Stopped by the Publishing lock, like the sales pull.
+ */
+export async function refreshGumroadListings(app: AppContext): Promise<{ checked: number; changed: number; removed: number; locked?: true }> {
+  if (publishingLocked(app)) return { checked: 0, changed: 0, removed: 0, locked: true };
+  const client = gumroadClientFor(app);
+  const rows = app.db.all<{ id: string; external_id: string; state: string }>("SELECT id, external_id, state FROM external_listings WHERE marketplace = 'gumroad' AND external_id IS NOT NULL");
+  let changed = 0, removed = 0;
+  const now = app.clock.now().toISOString();
+  for (const r of rows) {
+    let state: 'active' | 'draft' | 'removed';
+    let url: string | null = null;
+    try {
+      const p = await client.getProduct(r.external_id);
+      state = p.published ? 'active' : 'draft';
+      url = p.shortUrl;
+    } catch (err) {
+      if (err instanceof GumroadError && err.status === 404) state = 'removed';
+      else throw err;
+    }
+    if (state !== r.state) changed++;
+    if (state === 'removed') removed++;
+    app.db.run('UPDATE external_listings SET state = ?, external_url = coalesce(?, external_url), last_reconciled_at = ?, updated_at = ? WHERE id = ?', state, url, now, now, r.id);
+  }
+  return { checked: rows.length, changed, removed };
 }

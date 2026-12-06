@@ -39,6 +39,7 @@ const GROUP_OF: Record<string, keyof typeof GROUP_LABELS> = {
   // look and style
   detail: 'style', symmetry: 'style', motifSet: 'style', family: 'style', mode: 'style', density: 'style', invert: 'style', fit: 'style',
   // extras
+  copies: 'size', spriteKind: 'content', style: 'style', sprites: 'size', pixelScale: 'style', sheetColumns: 'style',
   cover: 'extras', notesPanel: 'extras', monthTabs: 'extras', solutions: 'extras',
 };
 const GROUP_ORDER = ['content', 'size', 'dates', 'style', 'extras'];
@@ -82,6 +83,11 @@ export const PARAM_HINTS: Record<string, string> = {
   endHour: 'Last hour on the daily schedule.',
   hour12: '12-hour times (1 PM) instead of 24-hour (13:00).',
   dated: 'Print real dates on each page, or leave the date blank.',
+  spriteKind: 'What the sprites are: creatures, spaceships, potions, robots, gems, or a mix.',
+  style: '8-bit: 16 × 16 pixels, 3 colours each from one shared retro palette. 16-bit: 32 × 32 pixels, rounder and shaded, up to 15 colours.',
+  sprites: 'How many different sprites in the pack (4 to 16).',
+  pixelScale: 'How big each PNG is: the 16-pixel art scaled up crisply (4 gives 64 × 64 px).',
+  sheetColumns: 'How many sprites across the sprite sheet.',
   holidays: 'Which holidays are printed on the dates. Pick any mix of countries, observances and faiths.',
   startTime: 'When the first lesson starts.',
   periodMinutes: 'Length of each lesson.',
@@ -97,6 +103,7 @@ export const PARAM_HINTS: Record<string, string> = {
   invert: 'Light lines on a dark background.',
   fit: 'Fill the page edge to edge, or keep the picture sharp with a margin.',
   cover: 'Adds a cover page.',
+  copies: 'How many times the whole set of pages repeats (for example 12 for a year of monthly sets).',
   notesPanel: 'Adds a notes box on each month.',
   monthTabs: 'Clickable month tabs on each page (for tablets).',
   solutions: 'Adds answer pages at the back.',

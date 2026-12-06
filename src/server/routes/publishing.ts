@@ -7,7 +7,7 @@ import { updateListing, prepareListings, isMarketplace, withProfit } from '../..
 import { prepareExport, publishListing, recordManualPublication, reconcileListing, publicationStatus, activeApproval } from '../../engine/publishing/service.ts';
 import { adapters } from '../../engine/publishing/adapters.ts';
 import { publishingLocked } from '../../engine/publishing/lock.ts';
-import { adapterForApp, gumroadClientFor, syncGumroadSales } from '../../engine/publishing/gumroad.ts';
+import { adapterForApp, gumroadClientFor, syncGumroadSales, refreshGumroadListings } from '../../engine/publishing/gumroad.ts';
 import { runReleaseQa } from '../../engine/qa/service.ts';
 import { validation, errorMessage } from '../../core/errors.ts';
 import { int, parse, type Q, type P, LIST_MAX, totalHeader } from './util.ts';
@@ -31,6 +31,7 @@ export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps
     }
   });
   s.post('/api/integrations/gumroad/sync-sales', async () => syncGumroadSales(app, { sinceDays: 90 }));
+  s.post('/api/integrations/gumroad/refresh', async () => refreshGumroadListings(app));
 
   // "What would I keep?" for any price (owner, 2026-12-05: "fees and profit clarity"): the same calculation as the
   // line on each listing, from the fee numbers in Settings. USD only, like the listing line.

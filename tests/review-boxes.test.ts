@@ -193,7 +193,7 @@ test('the picture-reading AI is off until a model is typed, and sends pictures a
   servers.push(srv);
   let g = app.settings.get('generation');
   assert.equal(g.vision.provider, 'nvidia', "owner's pick");
-  assert.equal(g.vision.model, 'meta/llama-3.2-90b-vision-instruct');
+  assert.equal(g.vision.model, 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'the model that passed the live check (the first one was retired)');
   const v = new SettingsVisionProvider(() => g, secrets);
   assert.match((await v.status() as { why: string }).why, /No NVIDIA NIM key/);
   app.settings.update('generation', { vision: { provider: 'nvidia', model: '' }, nvidia: { ...g.nvidia, baseUrl: srv.url } });
@@ -207,6 +207,7 @@ test('the picture-reading AI is off until a model is typed, and sends pictures a
   assert.equal(r.text, 'Red.');
   const body = srv.calls[0]!.body;
   assert.equal(body.model, 'meta/llama-3.2-90b-vision-instruct');
+  assert.equal(body.max_tokens, 1024, 'room to think, even for a short answer');
   const parts = body.messages[1].content;
   assert.equal(parts[0].type, 'text');
   assert.equal(parts[1].type, 'image_url');
