@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { estimateProfit } from '../../engine/listing/profit.ts';
 import type { FastifyInstance } from 'fastify';
 import type { ServerDeps } from '../app.ts';
 import { getListing, mapListing } from '../../db/repos.ts';
@@ -31,6 +32,12 @@ export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps
   });
   s.post('/api/integrations/gumroad/sync-sales', async () => syncGumroadSales(app, { sinceDays: 90 }));
 
+  // "What would I keep?" for any price (owner, 2026-12-05: "fees and profit clarity"): the same calculation as the
+  // line on each listing, from the fee numbers in Settings. USD only, like the listing line.
+  s.get('/api/fees/estimate', async (req) => {
+    const cents = int((req.query as Q).price, 500, 0, 10_000_000);
+    return ['etsy', 'gumroad', 'generic'].map((marketplace) => ({ marketplace, ...estimateProfit(app, { marketplace, price_cents: cents, currency: 'USD' }) }));
+  });
   s.get('/api/listings', async (req, reply) => {
     const q = req.query as Q;
     const where: string[] = [];

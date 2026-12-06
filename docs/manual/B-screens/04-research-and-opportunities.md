@@ -20,6 +20,8 @@ Nothing. An empty list says "No opportunities".
 
 ## 5. Understand the interface
 
+**New on 2026-12-06:** A three-step how-to sits above the list. Columns: Score /100, How sure, Verdict, Came from. Verdicts in plain words: **Worth making**, **Weak idea**, **Needs more evidence**, **Blocked** (hover for the reason).
+
 **Top right**
 - **Suggest ideas with AI:** set **How many** (1 to 10) and an optional focus. Needs a text AI key. Ideas are labelled **AI idea** and carry *no demand numbers* (the AI is told not to invent any).
 - **Add opportunity:** Title, Product type, Audience, Theme, Search keywords (comma separated), Description, "What would make it different?", and **Peak season months** (leave unticked for evergreen).

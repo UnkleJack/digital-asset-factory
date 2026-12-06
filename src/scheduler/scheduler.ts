@@ -178,8 +178,56 @@ export function nextSlot(plan: SlotPlan, now: Date, tz: string): Date | null {
 
 // ---------------------------------------------------------------- tick
 
+/**
+ * Plan runs whose production job has stopped for good (failed, cancelled or gone) are marked failed with the reason
+ * (owner, 2026-12-05: "scheduler more robust"). Before this, such a run stayed "pending" or "running" forever, and
+ * "Run now" refused with "already has a run in progress". A run that made a batch is left to its products' own
+ * outcome (refreshPlanRun), so this never overrides real work.
+ */
+export function reconcileStuckRuns(app: AppContext): number {
+  const now = app.clock.now();
+  const graceIso = new Date(now.getTime() - 10 * 60_000).toISOString();
+  const stuck = app.db.all<{ id: string; created_at: string; job_status: string | null; job_error: string | null }>(`
+    SELECT r.id, r.created_at,
+      (SELECT j.status FROM jobs j WHERE j.plan_run_id = r.id AND j.type = 'run_production_plan' ORDER BY j.created_at DESC LIMIT 1) AS job_status,
+      (SELECT j.last_error FROM jobs j WHERE j.plan_run_id = r.id AND j.type = 'run_production_plan' ORDER BY j.created_at DESC LIMIT 1) AS job_error
+    FROM plan_runs r WHERE r.status IN ('pending','running') AND r.batch_id IS NULL`);
+  let fixed = 0;
+  for (const r of stuck) {
+    const dead = r.job_status === 'failed' || r.job_status === 'cancelled' || (r.job_status === null && r.created_at < graceIso);
+    if (!dead) continue;
+    const why = r.job_status === null ? 'its production job is missing' : `its production job ${r.job_status}${r.job_error ? `: ${r.job_error}` : ''}`;
+    addPlanRunNote(app, r.id, `This run stopped because ${why}. Nothing was made. Press Run now to try again.`);
+    app.db.update('plan_runs', r.id, { status: 'failed', finished_at: now.toISOString() });
+    audit(app.db, 'scheduler', 'plan.run_reconciled', 'plan_run', r.id, { job: r.job_status });
+    fixed++;
+  }
+  return fixed;
+}
+
+/** What the Production calendar shows about the scheduler itself: on or off, when it last looked, and any sleep gap. */
+export interface SchedulerHealth { enabled: boolean; tickSeconds: number; lastTickAt: string | null; lastGapMinutes: number | null; lastWakeAt: string | null }
+const health: { lastTickAt: string | null; lastGapMinutes: number | null; lastWakeAt: string | null } = { lastTickAt: null, lastGapMinutes: null, lastWakeAt: null };
+
+export function schedulerHealth(app: AppContext): SchedulerHealth {
+  const s = app.settings.get('scheduler');
+  return { enabled: s.enabled, tickSeconds: s.tickSeconds, ...health };
+}
+
 export function tick(app: AppContext): { started: string[]; missed: number } {
   const s = app.settings.all();
+  // A gap much longer than the tick means the computer slept or the app was paused: say so, and catch up below.
+  const nowMs = app.clock.now().getTime();
+  if (health.lastTickAt) {
+    const gapMin = (nowMs - Date.parse(health.lastTickAt)) / 60_000;
+    if (gapMin * 60 > s.scheduler.tickSeconds * 3 + 60) {
+      health.lastGapMinutes = Math.round(gapMin);
+      health.lastWakeAt = new Date(nowMs).toISOString();
+      app.log.info('Scheduler: woke after a gap (computer asleep or app paused); catching up', { minutes: health.lastGapMinutes });
+    }
+  }
+  health.lastTickAt = new Date(nowMs).toISOString();
+  reconcileStuckRuns(app);
   if (!s.scheduler.enabled) return { started: [], missed: 0 };
   const now = app.clock.now();
   const tz = s.general.timezone;

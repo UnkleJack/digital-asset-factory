@@ -22,6 +22,8 @@ Know the two kinds of result:
 A run is **Deliverable** (checks the files) or **Release** (checks the package and listings).
 
 ## 5. Understand the interface
+
+**New on 2026-12-06:** **What each check means:** every check with a plain name, whether it blocks or warns, what it checks and how to fix it. Hover any check in the app for the same words.
 - **Checks that fail most often:** check name, severity, **failed / run**. Live: "Dated requires start, Hard, 1 / 3" and "Listing spelling (etsy), Warning, 1 / 22".
 - **What is checked:** the plain-English list (files and checksums; PDF page count and paper size; clipped or overflowing text; print margins; embedded fonts; no outside requests; product-specific checks such as dates, solvable mazes, word placement; placeholder text; blocked trademark terms; spelling; duplicates; file validity; provenance; line art and resolution; bundle completeness; the ZIP and license; marketplace listing rules).
 - **Recent QA runs:** failed by default. The dropdown switches to Passed with warnings, Passed or All. Each row: product, version, kind, result and counts. **Click a row** to open every check with its message.

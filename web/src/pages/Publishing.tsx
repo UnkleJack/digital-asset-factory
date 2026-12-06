@@ -18,6 +18,14 @@ export function Publishing() {
     <div className="page">
       <PageHead title="Publishing status" sub="Export, post and record what you published. Everything needs an approval first." />
       <PublishingLockBanner lock={lock} onChange={() => { markets.reload(); st.reload(); }} />
+      <details className="how-it-works">
+        <summary><b>What the buttons on each listing do</b></summary>
+        <ul>
+          <li><b>Export package</b> makes a ZIP with the product files and the listing text, ready for you to upload to the marketplace yourself. It doesn't download by itself: press <b>Download</b> next to it to save the ZIP to your Downloads folder. Etsy and your own web shop are export-only, because the app has no posting code for them yet.</li>
+          <li><b>Publish directly</b> posts the listing for you. Only Gumroad can do this today. It is greyed out when: Publishing is locked (top of the page); the marketplace has no posting code (Etsy, your own shop); Gumroad posting is switched off in Settings → Integrations; the listing isn't approved; or it is already published. Hover the button to see which.</li>
+          <li><b>Record publication</b> is for something you posted by hand: paste the address of the live listing, and the app marks it published (manual, not verified). It never contacts the marketplace and doesn't check the address.</li>
+        </ul>
+      </details>
       <Async state={markets}>{(list) => (
         <div className="grid g3" style={{ marginBottom: 14 }}>{list.map((m) => (
           <Card key={m.id} title={m.name}>

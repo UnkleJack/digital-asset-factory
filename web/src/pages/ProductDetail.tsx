@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { LicenseButton } from '../license.tsx';
+import { ContentEditor } from '../contentEditor.tsx';
 import { assetPreview, DownloadButton, FileLink, usePreviews } from '../previews.tsx';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, assetUrl, errorText, useApi } from '../api.ts';
 import { ActionButton, AssetImg, Async, Card, CheckList, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { ago, bytes, fmtDate, generatorLabel, label, money, usd } from '../format.ts';
@@ -18,10 +20,15 @@ export function ProductDetail() {
   const vid = versionId ?? prod.data?.product.current_version_id ?? null;
   const ver = useApi<any>(vid ? `/versions/${vid}` : null, { poll: 4000 });
   const [tab, setTab] = useState('overview');
-  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle'>(() => (resumeDraftFor(window.location.pathname) ? 'bundle' : null));
+  const [sp, setSp] = useSearchParams();
+  const asked = sp.get('open');
+  // A link from the Rework workbench (?open=…) opens that window; otherwise an unfinished pack resumes its window.
+  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle'>(() => (asked === 'content' || asked === 'design' || asked === 'variation' ? asked : resumeDraftFor(window.location.pathname) ? 'bundle' : null));
   usePackResume(() => setModal('bundle'));
   const nav = useNavigate();
   useEffect(() => setVersionId(null), [id]);
+  // Opened from the Rework workbench with ?open=…: the window is open; drop the word from the address.
+  useEffect(() => { if (asked) { const n = new URLSearchParams(sp); n.delete('open'); setSp(n, { replace: true }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="page">
       <Async state={prod}>{(p) => (
@@ -61,7 +68,7 @@ export function ProductDetail() {
               {tab === 'listings' && <ListingsTab v={v} />}
               {tab === 'provenance' && <ProvenanceTab v={v} />}
               {tab === 'history' && <HistoryTab p={p} />}
-              {modal === 'content' && <ContentEditor version={v.version} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
+              {modal === 'content' && <ContentEditor version={v.version} product={p.product} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} onVariation={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
               {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
               {modal === 'variation' && <VariationEditor product={p.product} spec={v.spec} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
               {modal === 'bundle' && <PackBuilder initial={[p.product.id]} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
@@ -127,7 +134,7 @@ function Overview({ v }: { v: any }) {
       <div className="grid g2" style={{ marginTop: 14 }}>
         <Card title="Files">
           {files.length ? <table className="t"><tbody>{files.map((a: any) => <tr key={a.id}><td><FileLink item={assetPreview({ id: a.id, name: a.name, mime: a.mime })}>{a.name}</FileLink><div className="small muted">{label(a.kind)}{a.pages ? ` · ${a.pages} pages` : ''}</div></td><td className="right small">{bytes(a.bytes)}</td><td className="right"><DownloadButton url={assetUrl(a.id, true)} fileName={a.name} /></td></tr>)}</tbody></table> : <p className="muted">No files yet.</p>}
-          <div className="kv" style={{ marginTop: 12 }}><span>Design</span><span>{v.spec.designSystem}</span><span>Paper</span><span>{label(v.spec.paper.size)} · {v.spec.paper.orientation}{v.spec.paper.grayscale ? ' · grayscale' : ''}</span><span>Seed</span><span className="mono">{v.spec.seed}</span><span>License</span><span>{label(v.spec.license_tier ?? 'personal')} use</span>{(v.spec.brief_fields?.customer || v.spec.brief_fields?.problem || v.spec.brief_fields?.differentiation) && <><span>Brief</span><span className="small">{[['Who it is for', v.spec.brief_fields.customer], ['Problem it solves', v.spec.brief_fields.problem], ['What makes it different', v.spec.brief_fields.differentiation]].filter(([, x]) => x).map(([k, x]) => <div key={k as string}><b>{k}:</b> {x}</div>)}</span></>}</div>
+          <div className="kv" style={{ marginTop: 12 }}><span>Design</span><span>{v.spec.designSystem}</span><span>Paper</span><span>{label(v.spec.paper.size)} · {v.spec.paper.orientation}{v.spec.paper.grayscale ? ' · grayscale' : ''}</span><span>Seed</span><span className="mono">{v.spec.seed}</span><span>License</span><span>{label(v.spec.license_tier ?? 'personal')} use <LicenseButton tier={v.spec.license_tier ?? 'personal'}>Read it</LicenseButton></span>{(v.spec.brief_fields?.customer || v.spec.brief_fields?.problem || v.spec.brief_fields?.differentiation) && <><span>Brief</span><span className="small">{[['Who it is for', v.spec.brief_fields.customer], ['Problem it solves', v.spec.brief_fields.problem], ['What makes it different', v.spec.brief_fields.differentiation]].filter(([, x]) => x).map(([k, x]) => <div key={k as string}><b>{k}:</b> {x}</div>)}</span></>}</div>
         </Card>
         <Card title="Production steps">
           <table className="t"><tbody>{v.jobs.map((j: any) => <tr key={j.id}><td>{label(j.type)}</td><td><Pill value={j.status} /></td><td className="small muted">attempt {j.attempts}/{j.max_attempts}{j.last_error ? <div style={{ color: 'var(--bad)' }}>{j.last_error}</div> : null}</td></tr>)}</tbody></table>
@@ -202,27 +209,6 @@ function HistoryTab({ p }: { p: any }) {
         {p.batches.map((b: any) => <div key={b.id} className="small"><Link to={`/batches/${b.id}`}>{b.name}</Link> <Pill value={b.status} /></div>)}
       </Card>
     </div>
-  );
-}
-
-function ContentEditor({ version, onClose, onDone }: { version: any; onClose: () => void; onDone: (id: string) => void }) {
-  const [text, setText] = useState(JSON.stringify(version.content, null, 2));
-  const [note, setNote] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <Modal title="Edit content" wide onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><button className="primary" disabled={busy} onClick={async () => {
-      setErr(null);
-      let content: unknown;
-      try { content = JSON.parse(text); } catch { setErr('This is not valid JSON.'); return; }
-      setBusy(true);
-      try { const r = await api(`/versions/${version.id}/edit`, { body: { content, note: note || 'Content edited' } }); onDone(r.newVersionId); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
-    }}>Save as new version</button></>}>
-      <p className="small muted" style={{ marginTop: 0 }}>Saving creates a new version, re-renders it and runs QA again. Any approval of the current version is withdrawn.</p>
-      <textarea rows={20} value={text} onChange={(e) => setText(e.target.value)} className="mono" spellCheck={false} />
-      <label className="f" style={{ marginTop: 8 }}>Change note<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
-    </Modal>
   );
 }
 

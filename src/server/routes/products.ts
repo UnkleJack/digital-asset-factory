@@ -1,4 +1,5 @@
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { madeByForVersions } from '../../engine/provenance/origin.ts';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
@@ -21,6 +22,10 @@ import { seededRandom } from '../../core/hash.ts';
 import { newId } from '../../core/ids.ts';
 import { makeThumbnail } from '../../storage/thumbnail.ts';
 import { validation, notFound, conflict } from '../../core/errors.ts';
+import { SettingsSchema } from '../../config/settings.ts';
+import { sha256 } from '../../core/hash.ts';
+import { licenseTextFor } from '../../engine/packaging/service.ts';
+import { previewEdit } from '../../engine/specification/editPreview.ts';
 import { audit } from '../../logging/logger.ts';
 import { PRESETS } from '../../engine/templates/presets.ts';
 import { BRIEF_MAX, BRIEF_FIELD_MAX } from '../../engine/producttypes/types.ts';
@@ -75,13 +80,41 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     if (q.tag) { where.push('EXISTS (SELECT 1 FROM product_tags t WHERE t.product_id = p.id AND t.tag = ?)'); args.push(q.tag); }
     if (q.q) { where.push('(p.title LIKE ? OR p.slug LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`); }
     const sql = `FROM products p LEFT JOIN product_versions v ON v.id = p.current_version_id LEFT JOIN categories c ON c.id = p.category_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`;
-    const total = app.db.value<number>(`SELECT count(*) ${sql}`, ...args) ?? 0;
-    const rows = app.db.all<Record<string, unknown>>(`SELECT p.id, p.title, p.slug, p.product_type, p.status, p.updated_at, c.name AS category, v.id AS version_id, v.version_no, v.status AS version_status, v.stage, v.qa_status,
+    const select = `SELECT p.id, p.title, p.slug, p.product_type, p.status, p.updated_at, c.name AS category, v.id AS version_id, v.version_no, v.status AS version_status, v.stage, v.qa_status,
       (SELECT a.id FROM assets a WHERE a.version_id = v.id AND a.role = 'preview' ORDER BY a.page_index LIMIT 1) AS thumb,
       (SELECT count(*) FROM listings l WHERE l.product_id = p.id) AS listings,
       (SELECT count(*) FROM external_listings e JOIN listings l2 ON l2.id = e.listing_id WHERE l2.product_id = p.id) AS published
-      ${sql} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`, ...args, int(q.limit, 50, 1, LIST_MAX), int(q.offset, 0, 0, 1_000_000));
-    return { total, items: rows };
+      ${sql} ORDER BY p.updated_at DESC`;
+    const limit = int(q.limit, 50, 1, LIST_MAX);
+    const offset = int(q.offset, 0, 0, 1_000_000);
+    const label = (rows: Record<string, unknown>[]) => {
+      const made = madeByForVersions(app.db, rows.map((r) => r.version_id).filter((x): x is string => typeof x === 'string'));
+      return rows.map((r) => ({ ...r, made_by: (r.version_id && made.get(r.version_id as string)) || 'app' }));
+    };
+    // "Made by" is worked out from provenance, not stored, so that filter is applied here, after the label.
+    if (q.madeBy && ['ai', 'app', 'human'].includes(q.madeBy)) {
+      const all = label(app.db.all<Record<string, unknown>>(select, ...args)).filter((r) => r.made_by === q.madeBy);
+      return { total: all.length, items: all.slice(offset, offset + limit) };
+    }
+    const total = app.db.value<number>(`SELECT count(*) ${sql}`, ...args) ?? 0;
+    return { total, items: label(app.db.all<Record<string, unknown>>(`${select} LIMIT ? OFFSET ?`, ...args, limit, offset)) };
+  });
+
+  // The library's sections (owner, 2026-12-05: "sections per product type, including new types"): every product
+  // type with how many products it has (by status) and how many of them are AI-, app- and human-made.
+  s.get('/api/products/sections', async (req) => {
+    const q = req.query as Q;
+    const status = q.status ?? 'active';
+    const rows = app.db.all<{ product_type: string; version_id: string | null }>(`SELECT p.product_type, p.current_version_id AS version_id FROM products p ${status ? 'WHERE p.status = ?' : ''}`, ...(status ? [status] : []));
+    const made = madeByForVersions(app.db, rows.map((r) => r.version_id).filter((x): x is string => !!x));
+    const counts = new Map<string, { type: string; total: number; ai: number; app: number; human: number }>();
+    for (const r of rows) {
+      const c = counts.get(r.product_type) ?? { type: r.product_type, total: 0, ai: 0, app: 0, human: 0 };
+      c.total++;
+      c[(r.version_id && made.get(r.version_id)) || 'app']++;
+      counts.set(r.product_type, c);
+    }
+    return [...counts.values()].sort((a, b) => b.total - a.total);
   });
 
   // The library's gallery: the last few product types that had something approved, a few of the newest approved items of each.
@@ -126,6 +159,15 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     audit(app.db, 'user', 'version.repackaged', 'version', versionId, { reason: NEEDS_REPACKAGING });
     return versionId;
   };
+  // The license a buyer gets, filled in (shop name, year), for the "Read it" pop-up (owner, 2026-12-05: license info as a popup).
+  s.get('/api/license/text', async (req) => {
+    const tier = String((req.query as Q).tier ?? 'personal');
+    if (!['personal', 'classroom', 'commercial'].includes(tier)) throw validation('tier must be personal, classroom or commercial');
+    const l = app.settings.get('licensing');
+    const raw = tier === 'classroom' ? l.classroomLicenseText : tier === 'commercial' ? l.commercialLicenseText : l.licenseText;
+    const draft = (SettingsSchema.parse({}).licensing as Record<string, string>)[tier === 'classroom' ? 'classroomLicenseText' : tier === 'commercial' ? 'commercialLicenseText' : 'licenseText'];
+    return { tier, text: licenseTextFor(app, tier as 'personal' | 'classroom' | 'commercial').text, unreviewedDraft: tier !== 'personal' && raw === draft };
+  });
   s.get('/api/license/needs-repackaging', async () => ({ label: NEEDS_REPACKAGING, items: versionsNeedingRepackaging(app) }));
   s.get('/api/versions/:id/license', async (req) => ({ label: NEEDS_REPACKAGING, ...licenseStatus(app, (req.params as P).id) }));
   s.post('/api/versions/:id/repackage', async (req) => ({ versionId: repackage((req.params as P).id) }));
@@ -163,8 +205,8 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
   s.get('/api/products/:id/related', async (req) => relatedProducts(app, (req.params as P).id));
 
   s.post('/api/products/:id/variations', async (req) => {
-    const b = parse(z.object({ title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional() }), req.body, 'variation');
-    const r = createVariation(app, (req.params as P).id, { title: b.title, marketplaces: b.marketplaces, fonts: b.fonts, axes: { designSystemId: b.designSystemId, audienceId: b.audienceId, themeId: b.themeId, paper: b.paper, params: b.params, newSeed: b.newSeed, licenseTier: b.licenseTier } });
+    const b = parse(z.object({ content: z.unknown().optional(), title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional() }), req.body, 'variation');
+    const r = createVariation(app, (req.params as P).id, { content: b.content, title: b.title, marketplaces: b.marketplaces, fonts: b.fonts, axes: { designSystemId: b.designSystemId, audienceId: b.audienceId, themeId: b.themeId, paper: b.paper, params: b.params, newSeed: b.newSeed, licenseTier: b.licenseTier } });
     const batch = createBatch(app, `Variation — ${getProduct(app.db, r.productId).title}`.slice(0, 120), 'manual');
     addToBatch(app, batch, r.versionId);
     return { ...r, batchId: batch };
@@ -213,6 +255,11 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     };
   });
 
+  // The visual editor's live preview: the first pages with the edited words, nothing saved (owner, 2026-12-05).
+  s.post('/api/versions/:id/edit-preview', async (req) => {
+    const b = parse(z.object({ content: z.unknown(), pages: z.number().int().min(1).max(6).optional() }), req.body, 'edit preview');
+    return previewEdit(app, (req.params as P).id, b.content, b.pages);
+  });
   s.post('/api/versions/:id/edit', async (req) => {
     const b = parse(z.object({ content: z.unknown().optional(), params: z.record(z.string(), z.unknown()).optional(), paper: PaperSchema.partial().optional(), designSystemId: z.string().optional(), note: z.string().max(500).optional() }), req.body, 'edit');
     return editVersion(app, (req.params as P).id, b);
@@ -322,6 +369,16 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     return { ok: true };
   });
 
+  // One sample page (a habit tracker) drawn with a design system's tokens: the design cards and the live studio preview.
+  const drawSample = async (tokensIn: unknown): Promise<Buffer> => {
+      const def = productType('habit-tracker');
+      const tokens = DesignTokensSchema.parse(tokensIn);
+      const base = { params: def.paramsSchema.parse({ year: new Date().getUTCFullYear(), months: 1 }), paper: { size: 'letter' as const, orientation: 'portrait' as const, grayscale: false }, tokens, audience: null, theme: null, shopName: app.settings.get('general').shopName, seed: 1, revisionNotes: '' };
+      const ctx = { ...base, title: def.defaultTitle(base) };
+      const out = await renderProduct(def, ctx, def.contentSchema.parse(def.deterministicContent(ctx, seededRandom(1))), [], app.renderer, { fontsDir: app.paths.fontsDir, previewPages: 1, previewDpi: 60 });
+      return out.doc.previews[0];
+  };
+
   s.get('/api/design-systems/:id/preview.png', async (req, reply) => {
     const id = (req.params as P).id;
     const d = app.db.get<{ tokens: string; updated_at: string }>('SELECT tokens, updated_at FROM design_systems WHERE id = ?', id);
@@ -329,12 +386,22 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     const key = `${id}:${d.updated_at}`;
     let png = previewCache.get(key);
     if (!png) {
-      const def = productType('habit-tracker');
-      const tokens = DesignTokensSchema.parse(JSON.parse(d.tokens));
-      const base = { params: def.paramsSchema.parse({ year: new Date().getUTCFullYear(), months: 1 }), paper: { size: 'letter' as const, orientation: 'portrait' as const, grayscale: false }, tokens, audience: null, theme: null, shopName: app.settings.get('general').shopName, seed: 1, revisionNotes: '' };
-      const ctx = { ...base, title: def.defaultTitle(base) };
-      const out = await renderProduct(def, ctx, def.contentSchema.parse(def.deterministicContent(ctx, seededRandom(1))), [], app.renderer, { fontsDir: app.paths.fontsDir, previewPages: 1, previewDpi: 60 });
-      png = out.doc.previews[0];
+      png = await drawSample(JSON.parse(d.tokens));
+      previewCache.set(key, png);
+    }
+    reply.header('Content-Type', 'image/png');
+    return reply.send(png);
+  });
+
+  // The design studio's live sample (owner, 2026-12-05: "design systems interactive"): the same page, drawn from tokens
+  // that are not saved yet. Nothing is stored. Invalid tokens get the usual 422 with the field that is wrong.
+  s.post('/api/design-systems/preview', async (req, reply) => {
+    const b = parse(z.object({ tokens: DesignTokensSchema }), req.body, 'design preview');
+    const key = `live:${sha256(JSON.stringify(b.tokens))}`;
+    let png = previewCache.get(key);
+    if (!png) {
+      png = await drawSample(b.tokens);
+      if (previewCache.size > 200) previewCache.clear();
       previewCache.set(key, png);
     }
     reply.header('Content-Type', 'image/png');

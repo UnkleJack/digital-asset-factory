@@ -18,6 +18,8 @@ Check each tool's terms before selling what it made. Foundry never trains a mode
 
 ## 5. Understand the interface
 
+**New on 2026-12-06:** Every item carries **📎 Reference** (its own shelf, not a product); a picture with a recorded AI prompt also carries **✦ AI-made**.
+
 **Add images**
 - **Made with:** Not sure, Grok Imagine, ChatGPT images, Gemini (Nano Banana), arena.ai, Flux, Venice AI, Midjourney, Canva, Something else.
 - **What are they?** A word like "mandala". It names the files.

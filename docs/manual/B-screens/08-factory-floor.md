@@ -17,6 +17,8 @@ Glance at it after you approve products. Use **Build a pack** on the Product lib
 Only **approved** products get in, and only once any QA warnings are accepted. Nothing unapproved passes the gate. Defaults (Settings → Making → Packing): 6 carts open at once, pack size 8, at least 4, full carts pack themselves.
 
 ## 5. Understand the interface
+
+**New on 2026-12-06:** Plain words: **pack in progress** (was cart), **waiting to be packed** (was backlog), **still being made** (was on the conveyor). **How the factory floor works** explains the four steps with your numbers. Buttons: **↻ Pack from best sellers**, **☕ Sort the waiting ones now**, **New pack**.
 - **Status strip:** "N on the conveyor" (still being made), "N of 6 carts in use", "N waiting in the backlog", and the pack settings with a **change** link.
 - **Top buttons:** **Remix winners** (opens a cart around a tag your best sellers share but have never been packed under), **Take a break now** (re-sorts the backlog now; normally only when nothing is being made), **New cart** (name optional, up to 6 tag chips).
 - **Each cart:** slot number, origin (Conveyor, Backlog, Variety, Remix, Manual), name, tags, a fill bar "1 / 8 (needs 4 to pack)". Each product links to its page; **x** takes it out.

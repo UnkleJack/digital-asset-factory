@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, useApi } from '../api.ts';
 import { IMAGES_IMPORTED, NO_PICTURE, fromFiles, importPictures, linksIn, picturesIn, type ImportResult, type Pending } from '../imageImport.ts';
+import { MadeByBadge } from '../madeBy.tsx';
 import { ActionButton, Async, Card, ClearViewControls, Empty, PageHead, Pill, useClearView, useToast } from '../ui.tsx';
 import { fmtDate } from '../format.ts';
 
@@ -319,7 +320,7 @@ function ImageLibrary({ state, known }: { state: any; known: string[] }) {
                       <span className="ref-n">{n >= 0 ? n + 1 : ''}</span>
                     </label>
                     <div className="ref-name">
-                      <b>{name}</b>
+                      <b>{name}</b> <MadeByBadge value="reference" />{r.prompt ? <> <MadeByBadge value="ai" /></> : null}
                       <div className="small muted">{r.source_tool || 'tool not recorded'} · {r.width_px}×{r.height_px} · {fmtDate(r.made_at)}</div>
                       <TagList tags={r.tags} />
                       {r.usedBy.length > 0 && <div className="small">In {r.usedBy.map((u: any, i: number) => <span key={u.id}>{i ? ', ' : ''}<Link to={`/products/${u.id}`}>{u.title}</Link></span>)}</div>}

@@ -18,6 +18,8 @@ For New product, nothing. For a pack you need at least **two approved** products
 
 ## 5. Understand the interface
 
+**New on 2026-12-06:** **Sections:** a chip per product type with its count; types with nothing yet are behind **+ N more**. **Who made it:** each product shows **✦ AI-made**, **⚙ App-made** or **✋ Human-made** (worked out from what made its words and artwork; any AI wins; edits keep the original maker), and **Made by** filters the list. The visual editor (Edit content) and **Read it** (license) are on the product page.
+
 **Top right:** **Build a pack**, **New product**.
 
 **Gallery and List**

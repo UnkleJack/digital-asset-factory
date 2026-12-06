@@ -564,3 +564,67 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .sidebar.collapsed .nav a .ico, .sidebar.collapsed a .ico { font-size: calc(19px * var(--text-scale)); width: auto; }
 .sidebar.collapsed .nav-group { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
 .sidebar.collapsed a { margin: 0 8px; }
+
+/* Who made it (#12): a symbol and words on every badge, with a quiet outline per kind. */
+.made-by { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; font-size: calc(12px * var(--text-scale)); border: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+.made-by.mb-ai { border-color: var(--series-1); }
+.made-by.mb-human { border-color: var(--series-3); }
+.made-by.mb-reference { border-style: dashed; }
+/* Library sections (#8): one chip per product type, with its count. */
+.sections { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+.sections .chip { display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; }
+.sections .chip .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sections .chip.on .n { color: inherit; }
+.sections details { display: inline-block; }
+.sections details summary { cursor: pointer; color: var(--muted); font-size: calc(13px * var(--text-scale)); list-style: none; padding: 5px 8px; }
+
+/* Factory floor (#24): the plain-words "how it works" panel. */
+.how-it-works { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; margin-bottom: 14px; }
+.how-it-works summary { cursor: pointer; }
+.how-it-works ol { margin: 10px 0 4px; padding-left: 22px; line-height: 1.55; }
+.how-it-works li { margin-bottom: 4px; }
+.how-inline { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: calc(13.5px * var(--text-scale)); line-height: 1.5; }
+.field-with-hint { display: flex; flex-direction: column; gap: 4px; }
+.field-with-hint.wide { grid-column: 1 / -1; }
+.field-with-hint > .f, .field-with-hint > .check { margin: 0; }
+.fee-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+.fee-keep { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; font-weight: 600; }
+.field-with-hint .field-hint { font-size: calc(12.5px * var(--text-scale)); color: var(--muted); line-height: 1.4; }
+.license-text { white-space: pre-wrap; max-height: 55vh; overflow: auto; font-family: inherit; font-size: calc(14px * var(--text-scale)); line-height: 1.55; }
+.how-it-works ul { margin: 10px 0 4px; padding-left: 20px; line-height: 1.55; }
+
+/* Rework workbench (#39): pages and notes on the left, one-click fixes on the right. */
+.workbench { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; margin-top: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.wb-pages { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+.wb-page { padding: 0; border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: zoom-in; width: 150px; }
+.wb-page img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.wb-actions { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 900px) { .workbench { grid-template-columns: 1fr; } }
+
+/* Design studio (#42): the form and tools on the left, the live sample page on the right. */
+.studio { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
+.studio-sample { position: sticky; top: 0; }
+.studio-sample img { width: 100%; border: 1px solid var(--border); border-radius: 6px; background: #fff; transition: opacity .2s; }
+.studio-sample img.stale { opacity: .55; }
+.sample-empty { aspect-ratio: 8.5 / 11; border: 1px dashed var(--border); border-radius: 6px; display: grid; place-items: center; }
+.studio-tools { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 12px; background: var(--surface-2); }
+.studio-tools summary { cursor: pointer; }
+.st-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.st-label { min-width: 170px; font-weight: 600; font-size: calc(13.5px * var(--text-scale)); }
+@media (max-width: 980px) { .studio { grid-template-columns: 1fr; } .studio-sample { position: static; } }
+.guide-step { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+
+/* Visual editor (#38): the words as a form on the left, the pages redrawn on the right. */
+.ce { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
+.ce-form { max-height: 68vh; overflow: auto; padding-right: 6px; }
+.ce-preview { position: sticky; top: 0; max-height: 68vh; overflow: auto; }
+.ce-preview img { width: 100%; border: 1px solid var(--border); border-radius: 6px; background: #fff; margin-bottom: 10px; transition: opacity .2s; }
+.ce-preview img.stale { opacity: .55; }
+.ce-group { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.ce-group legend { padding: 0 6px; font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.ce-field { margin: 4px 0; }
+.ce-item { display: flex; gap: 6px; align-items: flex-start; }
+.ce-item-body { flex: 1; min-width: 0; }
+.ce-item-tools { display: flex; gap: 2px; padding-top: 22px; }
+.ce-err { color: var(--bad); font-size: calc(12.5px * var(--text-scale)); }
+@media (max-width: 980px) { .ce { grid-template-columns: 1fr; } .ce-preview { position: static; } }

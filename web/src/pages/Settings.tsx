@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ARCADE_THEMES, OFFICE_THEMES, TEXT_SIZES, currentAppearance, onAppearanceChange, saveAppearance, type Appearance } from '../appearance.ts';
 import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
+import { FIELD_HINTS } from '../explain.ts';
+import { LicenseButton } from '../license.tsx';
 import { Link, useSearchParams } from 'react-router';
 import { api, errorText, setDefaultPageSize, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
@@ -96,8 +98,44 @@ function Part({ part, st }: { part: string; st: any }) {
   if (part === 'backups') return <Backups />;
   if (part === 'system') return <><System /><div style={{ marginTop: 14 }}><LogButtons /></div><div style={{ marginTop: 14 }}><RemoteAccess /></div></>;
   const editor = <Async state={st}>{(d: any) => <SectionEditor key={part} section={part} value={d.settings[part]} onSaved={st.reload} />}</Async>;
-  if (part === 'licensing') return <><LicenseRepackaging /><div style={{ marginTop: 14 }}>{editor}</div></>;
+  if (part === 'licensing') return <><div className="row" style={{ marginBottom: 10 }}><span className="small muted">What a buyer gets, filled in:</span>{['personal', 'classroom', 'commercial'].map((t) => <LicenseButton key={t} tier={t} />)}</div><LicenseRepackaging /><div style={{ marginTop: 14 }}>{editor}</div></>;
+  if (part === 'marketplaces') return <><FeeCalculator /><div style={{ marginTop: 14 }}>{editor}</div></>;
   return editor;
+}
+
+/**
+ * "What would I keep?" in plain words (owner, 2026-12-05: "fees and profit clarity"). Type a price; it shows what each
+ * marketplace takes and what is left, from the fee numbers below, the same calculation as the line on each listing.
+ */
+function FeeCalculator() {
+  const [price, setPrice] = useState('5.00');
+  const cents = Math.max(0, Math.round(Number(price || 0) * 100));
+  const st = useApi<any[]>(`/fees/estimate?price=${Number.isFinite(cents) ? cents : 0}`);
+  const dollars = (c: number) => `$${(c / 100).toFixed(2)}`;
+  return (
+    <Card title="What would I keep?">
+      <p className="small muted" style={{ marginTop: 0 }}>Type a price to see what each marketplace takes from one sale and what is left for you. This is <b>after the marketplace's published fees only</b>: advertising, sales tax, currency conversion, refunds and what the product cost you to make are not included, so it is not your profit. The fee numbers are the ones in the form below.</p>
+      <label className="f" style={{ maxWidth: 200 }}>Sale price (US dollars)<input type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+      <Async state={st}>{(list) => (
+        <div className="grid g3" style={{ marginTop: 12 }}>
+          {list.map((m: any) => (
+            <div key={m.marketplace} className="fee-box">
+              <b>{m.marketplace === 'generic' ? 'Your own web shop' : label(m.marketplace)}</b>
+              {!m.available ? <p className="small muted">{m.reason}</p> : m.scenarios.map((sc: any) => (
+                <div key={sc.label} className="small" style={{ marginTop: 6 }}>
+                  <div className="muted">{sc.label}</div>
+                  {sc.breakdown.map((b: any) => <div key={b.label} className="spread"><span>{b.label}</span><span>−{dollars(b.cents)}</span></div>)}
+                  <div className="spread fee-keep"><span>You keep</span><span>{dollars(sc.netCents)}{sc.netShare != null ? ` (${Math.round(sc.netShare * 100)}%)` : ''}</span></div>
+                </div>
+              ))}
+              {m.available && m.oneTimeCents > 0 && <div className="small muted" style={{ marginTop: 6 }}>Plus {dollars(m.oneTimeCents)} once per listing (not per sale).</div>}
+              {m.available && m.notes?.map((n: string) => <div key={n} className="small muted" style={{ marginTop: 4 }}>{n}</div>)}
+            </div>
+          ))}
+        </div>
+      )}</Async>
+    </Card>
+  );
 }
 
 function SectionEditor({ section, value, onSaved }: { section: string; value: any; onSaved: () => void }) {
@@ -111,7 +149,7 @@ function SectionEditor({ section, value, onSaved }: { section: string; value: an
       <button className="primary small" onClick={async () => { setErr(null); try { await api(`/settings/${section}`, { method: 'PATCH', body: draft }); toast('Saved'); onSaved(); } catch (e) { setErr(errorText(e)); } }}>Save</button>
     </>}>
       {HELP[section] && <p className="small muted" style={{ marginTop: 0 }}>{HELP[section]}</p>}
-      <ObjectFields value={draft} onChange={setDraft} path={[]} />
+      <ObjectFields value={draft} onChange={setDraft} path={[section]} />
       {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
     </Card>
   );
@@ -131,7 +169,7 @@ function ObjectFields({ value, onChange, path }: { value: any; onChange: (v: any
   const set = (k: string, v: any) => onChange({ ...value, [k]: v });
   return (
     <div className="stack">
-      {prims.length > 0 && <div className="form">{prims.map(([k, v]) => <Field key={k} name={k} value={v} onChange={(nv) => set(k, nv)} long={/licenseText$/i.test(k)} />)}</div>}
+      {prims.length > 0 && <div className="form">{prims.map(([k, v]) => <Field key={k} name={k} value={v} onChange={(nv) => set(k, nv)} long={/licenseText$/i.test(k)} hint={FIELD_HINTS[[...path, k].join('.')]} />)}</div>}
       {jsons.map(([k, v]) => <JsonField key={k} name={k} value={v} onChange={(nv) => set(k, nv)} />)}
       {nested.map(([k, v]) => <fieldset key={k} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 12 }}><legend className="small muted" style={{ padding: '0 6px' }}>{label(k.replace(/([A-Z])/g, ' $1').toLowerCase())}</legend><ObjectFields value={v} onChange={(nv) => set(k, nv)} path={[...path, k]} /></fieldset>)}
       {advanced.length > 0 && <details className="advanced"><summary className="small">Advanced: AI price table</summary><p className="small muted">Only used to estimate what paid AI calls cost and to enforce the budget limit. Free models are listed at 0, so you can leave this alone.</p>{advanced.map(([k, v]) => <JsonField key={k} name={k} value={v} onChange={(nv) => set(k, nv)} />)}</details>}
@@ -166,7 +204,14 @@ const OPTION_LABELS: Record<string, string> = {
   off: 'Off (boxes are saved, nobody looks at them)',
 };
 
-function Field({ name, value, onChange, long }: { name: string; value: any; onChange: (v: any) => void; long?: boolean }) {
+function Field({ name, value, onChange, long, hint }: { name: string; value: any; onChange: (v: any) => void; long?: boolean; hint?: string }) {
+  const el = FieldInput({ name, value, onChange, long });
+  if (!hint) return el;
+  // A plain-English line under the field (owner, 2026-12-05: "QA and rendering clarity", "fees clarity").
+  return <div className={`field-with-hint${Array.isArray(value) || long ? ' wide' : ''}`}>{el}<span className="field-hint">{hint}</span></div>;
+}
+
+function FieldInput({ name, value, onChange, long }: { name: string; value: any; onChange: (v: any) => void; long?: boolean }) {
   const text = label(name.replace(/([A-Z])/g, ' $1').toLowerCase());
   if (typeof value === 'boolean') return <label className="check"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
   if (typeof value === 'number') return <label className="f">{text}<input type="number" step="any" value={value} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} /></label>;

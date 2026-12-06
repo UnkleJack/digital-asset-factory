@@ -11,7 +11,8 @@ export const SCREEN_SUMMARIES: Record<string, string[]> = {
   ],
   calendar: [
     'Production plans make products by themselves each day, while the app is running.',
-    'New production plan: pick the days, the time, how many, and which product types.',
+    'New production plan: pick the days, the time, how many, and which product types. "What would it make?" shows the next run\'s picks first.',
+    'The line at the top says whether the scheduler is on, when it last checked, and if the computer was asleep.',
     '"Due for a new edition" lists dated products (calendars, planners) close to their end date.',
   ],
   digest: [
@@ -20,7 +21,7 @@ export const SCREEN_SUMMARIES: Record<string, string[]> = {
     'Needs search keys and Gmail set up in Settings, Integrations.',
   ],
   research: [
-    'A list of product ideas, each with its evidence and a score out of 100.',
+    'A list of product ideas, each with its evidence, a score out of 100 and a verdict: Worth making, Weak idea, Needs more evidence or Blocked.',
     'Open an idea to see why it scored that way, or Make preview to see a free sample.',
     'Produce now turns an idea into a real product.',
   ],
@@ -35,9 +36,9 @@ export const SCREEN_SUMMARIES: Record<string, string[]> = {
     'Pictures can become coloring-page products; text you like guides the AI\'s style.',
   ],
   'factory-floor': [
-    'Approved products are sorted into packs (carts) by what they have in common.',
-    'A full cart becomes a pack and goes to Batch approval.',
-    'Products that fit no cart wait and are sorted again at the next break.',
+    'Turns approved products into bundles (packs) of similar items, to sell together.',
+    'Each approved product joins a pack in progress that shares its tags. A full pack becomes one bundle product and goes to Batch approval.',
+    'Products that fit no pack are "waiting to be packed" and are tried again when nothing is being made.',
   ],
   templates: [
     'The building blocks every product reuses: product types, design systems, audiences and themes.',
