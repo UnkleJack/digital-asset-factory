@@ -421,6 +421,8 @@ Click any product title anywhere in the app to open its page.
 
 **What it's for:** bringing in things you made with other tools. Images become coloring-page products. Text you like becomes style examples for the AI. Exact duplicates are skipped automatically.
 
+**3D models** (bottom of the page): import a .glb, .gltf, .obj or .fbx (up to 15 MB each), with an optional picture of it made in your own 3D tool. The app reads each file for what is inside (triangles, materials, animations, size; for FBX only its version) and refuses one it can't read, with the reason. Tick some and press **Make a pack**: you get a PDF contact sheet of facts read from the files, the models exactly as you imported them, and a Unity package. The app doesn't draw or convert 3D.
+
 Every item here carries **📎 Reference**: it is on its own shelf, not a product. A picture brought in with the AI prompt it was made with also carries **✦ AI-made**.
 
 ![Imports](images/06-imports.png)

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { html, type SafeHtml } from '../rendering/html.ts';
 import { page, svgDataUri } from '../rendering/components.ts';
-import { COLOUR_LIMIT, SPRITE_KINDS, SPRITE_STYLES, cellOf, generateSprite, spriteSvg, type SpriteKind, type SpriteStyle } from '../generation/sprites.ts';
+import { SPRITE_KINDS, SPRITE_STYLES, cellOf, colourLimitFor, generateSprite, spriteSvg, type SpriteKind, type SpriteStyle } from '../generation/sprites.ts';
 import { blank, blit, decodePng, encodePng, scaleNearest, type Rgba } from '../generation/png.ts';
 import { PIXELS_RE, colourCount, decodePixels, isPixelError, shrinkNearest } from '../generation/pixels.ts';
 import { POSES, POSE_LABEL } from '../generation/poses.ts';
@@ -25,8 +25,10 @@ import { coverPage, stdFooter, baseHints } from './common.ts';
  */
 
 const SpriteParams = z.object({
-  /** 8-bit: 16 × 16, 3 colours from one shared retro palette. 16-bit: 32 × 32, up to 15 colours, shaded. */
+  /** 8-bit: 16 × 16 from one shared retro palette. 16-bit: 32 × 32, rounder and shaded. */
   style: z.enum(SPRITE_STYLES).default('8-bit'),
+  /** The most colours one sprite may use before QA warns (3 to 15). Empty: 8 for 8-bit, 15 for 16-bit. */
+  colourLimit: z.number().int().min(3).max(15).optional(),
   spriteKind: z.enum([...SPRITE_KINDS, 'mixed']).default('creature'),
   sprites: z.number().int().min(4).max(16).default(16),
   /** PNG size: the pixel art scaled up crisply by this much (Unity's pixels-per-unit follows). */
@@ -83,7 +85,7 @@ export const pixelSprites: ProductTypeDefinition<SpriteP, SpriteC> = {
   name: '2D pixel sprites (Unity-ready)',
   family: 'activity',
   category: 'Game Assets',
-  description: 'Packs of retro game sprites in 8-bit (16 × 16, 3 colours) or 16-bit (32 × 32, shaded) style: creatures, spaceships, potions, robots and gems, or your own drawings, with optional animation poses. Transparent PNGs, a sprite sheet and a Unity package with pixel-perfect import settings.',
+  description: 'Packs of retro game sprites in 8-bit (16 × 16, shared palette) or 16-bit (32 × 32, shaded) style: creatures, spaceships, potions, robots and gems, or your own drawings, with optional animation poses. Transparent PNGs, a sprite sheet and a Unity package with pixel-perfect import settings.',
   paramsSchema: SpriteParams,
   contentSchema: SpriteContent,
   defaultParams: () => SpriteParams.parse({}),
@@ -208,7 +210,7 @@ export const pixelSprites: ProductTypeDefinition<SpriteP, SpriteC> = {
     const p = ctx.params;
     const px = cellOf(p.style) * p.pixelScale;
     return baseHints(ctx, ['pixel art sprites', `${p.style} sprites`, 'retro game art', 'unity sprite pack', '2d game assets', 'sprite sheet', 'indie game art', `pixel ${p.spriteKind === 'mixed' ? 'characters' : KIND_WORD[p.spriteKind]}`],
-      [`${p.sprites} original ${p.style} pixel sprites`, p.style === '8-bit' ? '3 colors per sprite from one shared retro palette' : 'Shaded 32 × 32 art with up to 15 colors', `Transparent PNGs, ${px} × ${px} px each`, 'A sprite sheet, already sliced for Unity', 'Unity package with pixel-perfect import settings'],
+      [`${p.sprites} original ${p.style} pixel sprites`, p.style === '8-bit' ? `Up to ${colourLimitFor(p.style, p.colourLimit)} colors per sprite from one shared retro palette` : `Shaded 32 × 32 art with up to ${colourLimitFor(p.style, p.colourLimit)} colors per sprite`, `Transparent PNGs, ${px} × ${px} px each`, 'A sprite sheet, already sliced for Unity', 'Unity package with pixel-perfect import settings'],
       [`${p.sprites} PNG sprites with Unity .meta files`, '1 sprite sheet (PNG + .meta)', '1 .unitypackage', '1 PDF contact sheet'],
       'In Unity: Assets → Import Package → Custom Package, and pick the .unitypackage. Or copy the PNG and .meta files into your Assets folder. In other engines, use the PNGs or the sheet and turn smoothing off.');
   },
@@ -223,7 +225,7 @@ export function spriteChecks(ctx: TypeContext<SpriteP>, c: SpriteC, art: Artwork
   const sprites = art.filter(isSprite);
   const anims = art.filter((a) => a.kind === 'png' && isAnim(a));
   const sheet = art.find(isSheet);
-  const limit = COLOUR_LIMIT[p.style as SpriteStyle];
+  const limit = colourLimitFor(p.style as SpriteStyle, p.colourLimit);
   const bad: string[] = [];
   const tooColourful: string[] = [];
   sprites.forEach((a, i) => {

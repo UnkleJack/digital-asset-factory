@@ -1,3 +1,4 @@
+import { ModelShelf } from '../modelShelf.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, useApi } from '../api.ts';
@@ -118,7 +119,7 @@ export function Imports() {
   const known = useMemo(() => tagCounts([...(images.data ?? []), ...(texts.data ?? [])]).map((c) => c.tag), [images.data, texts.data]);
   return (
     <div className="page">
-      <PageHead title="Imports" sub="Pictures and text you made elsewhere. Tag them to keep like things together." />
+      <PageHead title="Imports" sub="Pictures, text and 3D models you made elsewhere. Tag pictures and text to keep like things together." />
       <datalist id="daf-known-tags">{known.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="grid g2">
         <ImageUpload known={known} />
@@ -126,6 +127,7 @@ export function Imports() {
       </div>
       <ImageLibrary state={images} known={known} />
       <TextLibrary state={texts} known={known} />
+      <ModelShelf />
     </div>
   );
 }

@@ -75,7 +75,7 @@ export function SpriteStudio({ versionId, isCurrent, onSaved }: { versionId: str
           </>}>
             {!isCurrent && <div className="banner info">This is an older version. Open the current version to change its sprites.</div>}
             {p.status === 'in_progress' && <div className="banner info"><span className="spinner" /> This version is still being made. The studio opens for changes when it's done.</div>}
-            <p className="small muted" style={{ marginTop: 0 }}>{p.style === '8-bit' ? `8-bit: ${p.cell} × ${p.cell} pixels, up to ${p.colourLimit} colours each from the pack's shared retro palette.` : `16-bit: ${p.cell} × ${p.cell} pixels, up to ${p.colourLimit} colours each.`} Changes wait here until you press <b>Save as new version</b>.</p>
+            <p className="small muted" style={{ marginTop: 0 }}>{p.style === '8-bit' ? `8-bit: ${p.cell} × ${p.cell} pixels, up to ${p.colourLimit} colours each from the pack's shared retro palette.` : `16-bit: ${p.cell} × ${p.cell} pixels, up to ${p.colourLimit} colours each.`} The limit is a warning, not a wall: set it in the pack's settings (Colours per sprite). Changes wait here until you press <b>Save as new version</b>.</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
               {d.names.map((name, i) => {
                 const from = d.art[i]?.from ?? 'app';
@@ -194,7 +194,7 @@ function DrawPack({ onClose }: { onClose: () => void }) {
     <Modal title="Draw a sprite pack" onClose={onClose} wide>
       <p className="small muted" style={{ marginTop: 0 }}>Draw each sprite yourself, from a blank grid. The pack is made from your drawings exactly, labelled <b>✋ Human-made</b>, and goes to Batch approval like any product. You can add poses and more sprites afterwards in its sprite studio.</p>
       <div className="row" style={{ gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
-        <label className="f">Style <select value={style} disabled={sprites.length > 0} onChange={(e) => setStyle(e.target.value as '8-bit' | '16-bit')} title={sprites.length ? 'The style is fixed once you have drawn a sprite' : undefined}><option value="8-bit">8-bit (16 × 16, 3 colours)</option><option value="16-bit">16-bit (32 × 32, up to 15 colours)</option></select></label>
+        <label className="f">Style <select value={style} disabled={sprites.length > 0} onChange={(e) => setStyle(e.target.value as '8-bit' | '16-bit')} title={sprites.length ? 'The style is fixed once you have drawn a sprite' : undefined}><option value="8-bit">8-bit (16 × 16, shared palette)</option><option value="16-bit">16-bit (32 × 32, up to 15 colours)</option></select></label>
         <label className="f" style={{ flex: 1 }}>Pack title <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${style} Pixel Sprite Pack`} /></label>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 10, marginBottom: 10 }}>
@@ -215,7 +215,7 @@ function DrawPack({ onClose }: { onClose: () => void }) {
         }}>Make the pack ({sprites.length} sprite{sprites.length === 1 ? '' : 's'})</ActionButton>
         <button onClick={onClose}>Cancel</button>
       </div>
-      {editing !== null && sprites[editing] && <PixelEditor title={`Draw: ${sprites[editing].name}`} px={sprites[editing].px} limit={style === '8-bit' ? 3 : 15}
+      {editing !== null && sprites[editing] && <PixelEditor title={`Draw: ${sprites[editing].name}`} px={sprites[editing].px} limit={style === '8-bit' ? 8 : 15}
         palette={style === '8-bit' ? ramps.data?.palette ?? null : null} ramps={style === '8-bit' ? ramps.data?.ramps ?? null : null}
         saveHint={<>Nothing is made until you press <b>Make the pack</b>.</>}
         onClose={() => setEditing(null)} onSave={(px) => { setSprites(sprites.map((x, k) => (k === editing ? { ...x, px } : x))); setEditing(null); }} />}

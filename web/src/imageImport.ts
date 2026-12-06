@@ -21,7 +21,7 @@ export const IMAGES_IMPORTED = 'daf:images-imported';
 
 export const NO_PICTURE = 'No picture found in what was dropped. Try dragging the picture itself, not its page.';
 
-function readBase64(file: Blob): Promise<string> {
+export function readBase64(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).slice(String(r.result).indexOf(',') + 1));

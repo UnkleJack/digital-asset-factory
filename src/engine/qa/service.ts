@@ -1,3 +1,4 @@
+import { modelFileProblem } from '../producttypes/models.ts';
 import { basename } from 'node:path';
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString, PDFHexString } from 'pdf-lib';
 import { licenseStatus, NEEDS_REPACKAGING } from '../packaging/licenseCheck.ts';
@@ -208,6 +209,9 @@ export async function runDeliverableQa(app: AppContext, versionId: string): Prom
       } else if (a.kind === 'artwork_svg') {
         const t = buf.toString('utf8');
         if (!/^<svg[\s>]/.test(t) || !t.trimEnd().endsWith('</svg>') || !/viewBox="[\d.\s-]+"/.test(t) || /<script|on\w+=|href="(?!#)/i.test(t)) formatProblems.push(`${a.rel_path}: not a clean SVG`);
+      } else if (a.kind === 'model') {
+        const problem = modelFileProblem(buf, basename(a.rel_path));
+        if (problem) formatProblems.push(problem);
       } else if (a.mime === 'image/png' && !pngSize(buf)) formatProblems.push(`${a.rel_path}: not a valid PNG`);
     } catch (err) {
       formatProblems.push(`${a.rel_path}: ${errorMessage(err)}`);

@@ -120,10 +120,10 @@ export function tar(entries: { name: string; data?: Buffer | string }[]): Buffer
 }
 
 /** A .unitypackage holding files at their Assets/… paths, each with its .meta. */
-export function unityPackage(files: { path: string; guid: string; data: Buffer; meta: string }[]): Buffer {
+export function unityPackage(files: { path: string; guid: string; data: Buffer; meta?: string }[]): Buffer {
   const entries: { name: string; data?: Buffer | string }[] = [];
   for (const f of files) {
-    entries.push({ name: `${f.guid}/` }, { name: `${f.guid}/asset`, data: f.data }, { name: `${f.guid}/asset.meta`, data: f.meta }, { name: `${f.guid}/pathname`, data: f.path });
+    entries.push({ name: `${f.guid}/` }, { name: `${f.guid}/asset`, data: f.data }, ...(f.meta === undefined ? [] : [{ name: `${f.guid}/asset.meta`, data: f.meta }]), { name: `${f.guid}/pathname`, data: f.path });
   }
   return gzipSync(tar(entries), { level: 9 });
 }

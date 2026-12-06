@@ -24,6 +24,8 @@ export interface TypeContext<P> {
   /** Which license this product ships with. Missing means personal. */
   licenseTier?: LicenseTier;
   /** Reads an image from the reference library as PNG (set by the app; absent in isolated tests). */
+  /** Reads an imported 3D model from the models shelf (set by the app). */
+  loadModel?: (id: string) => Promise<import('../models/service.ts').LoadedModel>;
   loadReferenceImage?: (id: string) => Promise<{ png: Buffer; widthPx: number; heightPx: number; provenance: Record<string, unknown> }>;
 }
 
@@ -43,6 +45,8 @@ export interface ExtraFile {
   mime: string;
   data: Buffer | string;
   role: 'deliverable' | 'source';
+  /** Where the file came from, when it is not made by the app's own writers (an imported model, for example). */
+  provenance?: Record<string, unknown>;
 }
 
 export interface RenderPlan {
