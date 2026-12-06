@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { imagePreview, usePreviews } from './previews.tsx';
 import { assetUrl } from './api.ts';
 
 /*
@@ -60,11 +61,12 @@ export function PreviewButton({ open, onClick, disabled, label = 'Preview' }: { 
 
 /** The picture under a row. Pass asset ids (page previews) or plain URLs. Only rendered while open. */
 export function PreviewPane({ assets = [], urls = [], alt }: { assets?: (string | null | undefined)[]; urls?: string[]; alt: string }) {
+  const { openPreview } = usePreviews();
   const srcs = [...assets.filter(Boolean).map((id) => assetUrl(id as string)), ...urls];
   if (!srcs.length) return <div className="cpreview"><span className="small muted">No preview yet.</span></div>;
   return (
     <div className="cpreview">
-      {srcs.map((src, i) => <a key={src} href={src} target="_blank" rel="noreferrer"><img src={src} alt={srcs.length > 1 ? `${alt}, page ${i + 1}` : alt} /></a>)}
+      {srcs.map((src, i) => { const name = srcs.length > 1 ? `${alt}, page ${i + 1}` : alt; return <button type="button" key={src} className="thumb-btn" title={`Open ${name} in a preview tab`} onClick={() => openPreview(imagePreview(src, name))}><img src={src} alt={name} /></button>; })}
     </div>
   );
 }

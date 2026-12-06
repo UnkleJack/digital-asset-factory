@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { imagePreview, usePreviews } from '../previews.tsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, errorText, readFileText, useApi, usePagedApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
@@ -88,16 +89,17 @@ function MakePreviewsButton({ list, onDone }: { list: any[]; onDone: () => void 
 }
 
 function OpportunityPreview({ o, onChange }: { o: any; onChange: () => void }) {
+  const { openPreview } = usePreviews();
   const p = o.preview;
   const typeName = label(o.product_type);
   if (o.previewBlocker && !p) return <p className="small muted" style={{ margin: 0 }}>No sample preview: {o.previewBlocker}</p>;
   return (
     <div className="opp-preview">
       {p ? p.pages.map((url: string, i: number) => (
-        <a key={url} className={`frame${p.stale ? ' stale' : ''}`} href={url} target="_blank" rel="noreferrer" title={`Page ${i + 1}: open full size`}>
+        <button type="button" key={url} className={`frame thumb-btn${p.stale ? ' stale' : ''}`} title={`Page ${i + 1}: open full size in a preview tab`} onClick={() => openPreview(imagePreview(url, `Sample: ${o.title}, page ${i + 1}`))}>
           <img src={url} alt={`Sample preview, page ${i + 1} of a ${typeName} titled ${o.title}`} />
           <span className="banner">SAMPLE · PAGE {i + 1}</span>
-        </a>
+        </button>
       )) : <div className="frame none small">No preview yet</div>}
       <div className="about">
         <div className="small"><b>Sample preview, not the final product.</b> {p ? (p.pages.length > 1 ? 'These are the first pages' : 'This is page 1') : 'Make preview draws the first pages'} of a {typeName} with this idea's title, audience and theme, using the factory's built-in sample content. It's made offline, so it's free and needs no AI key.</div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DownloadButton } from '../previews.tsx';
 import { Link } from 'react-router';
 import { api, assetUrl, errorText, useApi, usePagedApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
@@ -39,8 +40,8 @@ export function Publishing() {
                 <td className="small">{lastAttempt ? <>{label(lastAttempt.operation)} · <Pill value={lastAttempt.status} /> {ago(lastAttempt.started_at)}{lastAttempt.error && <div style={{ color: 'var(--bad)' }}>{lastAttempt.error}</div>}</> : '—'}</td>
                 <td className="right"><div className="row" style={{ justifyContent: 'flex-end' }}>
                   {l.status === 'needs_reconciliation' && <button className="small primary" onClick={() => setReconciling(l)}>Reconcile</button>}
-                  <ActionButton className="small" disabled={lock.locked || !approval || l.status === 'needs_reconciliation'} title={lock.locked ? 'Publishing is locked. Unlock it at the top of this page.' : !approval ? 'Approve this listing first' : ''} onClick={async () => { const r = await api(`/listings/${l.id}/export`, { body: {} }); toast(r.reused ? 'Export package already existed for this approval' : 'Export package ready'); st.reload(); window.location.href = assetUrl(r.exportAssetId, true); }}>Export package</ActionButton>
-                  {exportAssetId && <a className="btn small" href={assetUrl(exportAssetId, true)}>Download</a>}
+                  <ActionButton className="small" disabled={lock.locked || !approval || l.status === 'needs_reconciliation'} title={lock.locked ? 'Publishing is locked. Unlock it at the top of this page.' : !approval ? 'Approve this listing first' : ''} onClick={async () => { const r = await api(`/listings/${l.id}/export`, { body: {} }); toast(r.reused ? 'Export package already existed for this approval. Press Download to save it.' : 'Export package ready. Press Download to save it.'); st.reload(); }}>Export package</ActionButton>
+                  {exportAssetId && <DownloadButton url={assetUrl(exportAssetId, true)} fileName={`${l.product_title.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80)}-${l.marketplace}-export.zip`} />}
                   {!external.length && <button className="small" disabled={!approval || l.status === 'needs_reconciliation'} onClick={() => setRecording(l)}>Record publication</button>}
                   <ActionButton className="small" disabled={lock.locked || !adapter.directPublishOn || !approval || ['published_verified', 'published_manual'].includes(l.status)} title={lock.locked ? 'Publishing is locked. Unlock it at the top of this page.' : !adapter.directPublishOn ? (adapter.capabilities.publish ? 'Turn on direct posting in Settings → Integrations' : 'Direct publishing is not built for this marketplace yet') : !approval ? 'Approve this listing first' : ['published_verified', 'published_manual'].includes(l.status) ? 'This listing is already published' : ''} onClick={async () => { const r = await api(`/listings/${l.id}/publish`, { body: {} }); toast(r.externalUrl ? `Posted: ${r.externalUrl}` : 'Posted'); st.reload(); }}>Publish directly</ActionButton>
                 </div></td>

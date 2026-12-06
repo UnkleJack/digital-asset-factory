@@ -10,6 +10,7 @@ import '@fontsource/cinzel/700.css';
 import '@fontsource/press-start-2p/400.css';
 import './styles.css';
 import { ToastProvider } from './ui.tsx';
+import { PreviewProvider } from './previews.tsx';
 import { ImageCatcher } from './imageCatcher.tsx';
 import { useApi } from './api.ts';
 import { Dashboard } from './pages/Dashboard.tsx';
@@ -132,6 +133,7 @@ function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
+        <PreviewProvider>
         <Routes>
           {/* The arcade has its own full-screen cabinet; everything else keeps the back-office layout. */}
           <Route path="/arcade/*" element={<Arcade />} />
@@ -139,6 +141,7 @@ function App() {
         </Routes>
         {/* Drop a picture on any page, back office or arcade, to add it to the image library. */}
         <ImageCatcher />
+        </PreviewProvider>
       </ToastProvider>
     </BrowserRouter>
   );

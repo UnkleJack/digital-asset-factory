@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
+import { imagePreview, usePreviews } from './previews.tsx';
 import { assetUrl } from './api.ts';
 
 /** A box being drawn, as shares of the page (0 to 1). */
@@ -82,6 +83,7 @@ const pictureUrl = (id: string, kind: 'crop' | 'page') => `/api/review-boxes/${i
 /** Boxes saved with a decision: the cut-out (pressing it opens the page with the box outlined) and what the AI saw. */
 export function SavedBoxes({ boxes }: { boxes?: SavedBox[] }) {
   const [show, setShow] = useState(false);
+  const { openPreview } = usePreviews();
   if (!boxes?.length) return null;
   return (
     <div className="small" style={{ marginTop: 4 }}>
@@ -90,7 +92,7 @@ export function SavedBoxes({ boxes }: { boxes?: SavedBox[] }) {
         <div className="stack" style={{ gap: 6, marginTop: 6 }}>
           {boxes.map((b) => (
             <div key={b.id} className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
-              {b.hasPictures && <a href={pictureUrl(b.id, 'page')} target="_blank" rel="noreferrer" title="Open the page with the box outlined"><img src={pictureUrl(b.id, 'crop')} alt={`Boxed area, page ${b.page}`} style={{ maxWidth: 120, maxHeight: 120, border: '2px solid #dc1e1e' }} /></a>}
+              {b.hasPictures && <button type="button" className="thumb-btn" title="Open the page with the box outlined in a preview tab" onClick={() => openPreview(imagePreview(pictureUrl(b.id, 'page'), `Page ${b.page} with your box`))}><img src={pictureUrl(b.id, 'crop')} alt={`Boxed area, page ${b.page}`} style={{ maxWidth: 120, maxHeight: 120, border: '2px solid #dc1e1e' }} /></button>}
               <span>
                 <b>Page {b.page}, {b.where}.</b>{' '}
                 {b.visionStatus === 'described' ? <>AI saw: {b.description} <span className="muted">({b.visionModel})</span></>

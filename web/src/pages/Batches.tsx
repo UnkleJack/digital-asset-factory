@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { assetPreview, FileLink } from '../previews.tsx';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api, assetUrl, useApi, usePagedApi } from '../api.ts';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, ShowDone, usePreview, useReveal } from '../compact.tsx';
@@ -212,7 +213,7 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
             <span>Content by</span><span>{it.provenance ? generatorLabel(it.provenance.generator, it.provenance.model) : '—'}</span>
             <span>Opportunity score</span><span>{it.score ? <>{it.score.score ?? '—'} <Pill value={it.score.outcome} /> <span className="small muted">evidence confidence {pct(it.score.confidence)}</span></> : <span className="muted">No linked opportunity</span>}</span>
             <span>Estimated AI cost</span><span>{it.cost.runs ? `${usd(it.cost.estimatedUsd ?? 0)} over ${it.cost.runs} call(s)${it.cost.unknownCostRuns ? `, ${it.cost.unknownCostRuns} with unknown price` : ''}` : 'None (no AI calls)'}</span>
-            <span>Files</span><span>{it.files.map((f: any) => <span key={f.id} className="small" style={{ marginRight: 10 }}><a href={assetUrl(f.id, true)}>{f.name}</a> <span className="muted">{f.pages ? `${f.pages}p · ` : ''}{bytes(f.bytes)}</span></span>)}</span>
+            <span>Files</span><span>{it.files.map((f: any) => <span key={f.id} className="small" style={{ marginRight: 10 }}><FileLink item={assetPreview({ id: f.id, name: f.name, mime: f.mime })}>{f.name}</FileLink> <span className="muted">{f.pages ? `${f.pages}p · ` : ''}{bytes(f.bytes)}</span></span>)}</span>
             {it.bundleMembers.length > 0 && <><span>Bundle contents</span><span>{it.bundleMembers.map((m: any) => m.title).join(', ')}</span></>}
             <span>History</span><span className="small">{it.history.map((h: any) => `v${h.version_no} ${label(h.origin)} (${label(h.status)})`).join(' → ')}</span>
           </div>

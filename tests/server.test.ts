@@ -91,7 +91,13 @@ test('API-driven lifecycle: create → review → approve → export → record;
   const file = await call('GET', `/api/assets/${pdf.id}/file`);
   assert.equal(file.statusCode, 200);
   assert.equal(file.headers['content-type'], 'application/pdf');
-  assert.match(String(file.headers['content-security-policy']), /sandbox/);
+  // An inline PDF may be shown in the app's own preview tab, and nowhere else (owner, 2026-12-05).
+  assert.equal(String(file.headers['content-security-policy']), "frame-ancestors 'self'");
+  assert.equal(file.headers['x-frame-options'], 'SAMEORIGIN');
+  // The same PDF as a download, and every other file, keep the locked-down sandbox policy.
+  const dlPdf = await call('GET', `/api/assets/${pdf.id}/file?download=1`);
+  assert.match(String(dlPdf.headers['content-security-policy']), /sandbox/);
+  assert.equal(dlPdf.headers['x-frame-options'], 'DENY');
   assert.ok(file.rawPayload.subarray(0, 5).toString() === '%PDF-');
   const zip = item.files.find((f: { kind: string }) => f.kind === 'package_zip');
   assert.match(String((await call('GET', `/api/assets/${zip.id}/file`)).headers['content-disposition']), /^attachment/);

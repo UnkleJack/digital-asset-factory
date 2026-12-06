@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { assetPreview, DownloadButton, FileLink, usePreviews } from '../previews.tsx';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, assetUrl, errorText, useApi } from '../api.ts';
 import { ActionButton, AssetImg, Async, Card, CheckList, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
@@ -108,6 +109,7 @@ function Lifecycle({ p, reload }: { p: any; reload: () => void }) {
 }
 
 function Overview({ v }: { v: any }) {
+  const { openPreview } = usePreviews();
   const [showPages, setShowPages] = useState(false);
   const [showListing, setShowListing] = useState(false);
   const previews = v.assets.filter((a: any) => a.role === 'preview');
@@ -117,12 +119,12 @@ function Overview({ v }: { v: any }) {
     <>
       <Card title="Page previews" actions={previews.length ? <PreviewButton open={showPages} onClick={() => setShowPages(!showPages)} label={`Show ${previews.length} page preview${previews.length === 1 ? '' : 's'}`} /> : undefined}>
         {!previews.length ? <Empty title="No previews yet">They appear once the product is rendered.</Empty>
-          : showPages ? <div className="thumbs">{previews.map((a: any) => <a key={a.id} href={assetUrl(a.id)} target="_blank" rel="noreferrer" className="thumb"><AssetImg id={a.id} thumb={240} alt={`Page ${a.pageIndex + 1}`} /></a>)}</div>
+          : showPages ? <div className="thumbs">{previews.map((a: any) => <button type="button" key={a.id} className="thumb thumb-btn" title="Open in a preview tab" onClick={() => openPreview(assetPreview({ id: a.id, name: `page-${a.pageIndex + 1}.png`, mime: 'image/png' }, `Page ${a.pageIndex + 1}`))}><AssetImg id={a.id} thumb={240} alt={`Page ${a.pageIndex + 1}`} /></button>)}</div>
           : <p className="small muted" style={{ margin: 0 }}>Previews load only when you press the button, to keep the page light.</p>}
       </Card>
       <div className="grid g2" style={{ marginTop: 14 }}>
         <Card title="Files">
-          {files.length ? <table className="t"><tbody>{files.map((a: any) => <tr key={a.id}><td><a href={assetUrl(a.id)} target="_blank" rel="noreferrer">{a.name}</a><div className="small muted">{label(a.kind)}{a.pages ? ` · ${a.pages} pages` : ''}</div></td><td className="right small">{bytes(a.bytes)}</td><td className="right"><a className="btn small" href={assetUrl(a.id, true)}>Download</a></td></tr>)}</tbody></table> : <p className="muted">No files yet.</p>}
+          {files.length ? <table className="t"><tbody>{files.map((a: any) => <tr key={a.id}><td><FileLink item={assetPreview({ id: a.id, name: a.name, mime: a.mime })}>{a.name}</FileLink><div className="small muted">{label(a.kind)}{a.pages ? ` · ${a.pages} pages` : ''}</div></td><td className="right small">{bytes(a.bytes)}</td><td className="right"><DownloadButton url={assetUrl(a.id, true)} fileName={a.name} /></td></tr>)}</tbody></table> : <p className="muted">No files yet.</p>}
           <div className="kv" style={{ marginTop: 12 }}><span>Design</span><span>{v.spec.designSystem}</span><span>Paper</span><span>{label(v.spec.paper.size)} · {v.spec.paper.orientation}{v.spec.paper.grayscale ? ' · grayscale' : ''}</span><span>Seed</span><span className="mono">{v.spec.seed}</span><span>License</span><span>{label(v.spec.license_tier ?? 'personal')} use</span>{(v.spec.brief_fields?.customer || v.spec.brief_fields?.problem || v.spec.brief_fields?.differentiation) && <><span>Brief</span><span className="small">{[['Who it is for', v.spec.brief_fields.customer], ['Problem it solves', v.spec.brief_fields.problem], ['What makes it different', v.spec.brief_fields.differentiation]].filter(([, x]) => x).map(([k, x]) => <div key={k as string}><b>{k}:</b> {x}</div>)}</span></>}</div>
         </Card>
         <Card title="Production steps">
@@ -131,7 +133,7 @@ function Overview({ v }: { v: any }) {
         </Card>
       </div>
       {v.product?.id && <div style={{ marginTop: 14 }}><ProductTags productId={v.product.id} /></div>}
-      {listingImgs.length > 0 && <Card title="Listing images" className="" actions={<PreviewButton open={showListing} onClick={() => setShowListing(!showListing)} label={`Show ${listingImgs.length} listing image${listingImgs.length === 1 ? '' : 's'}`} />}>{showListing ? <div className="thumbs">{listingImgs.map((a: any) => <a key={a.id} href={assetUrl(a.id)} target="_blank" rel="noreferrer" className="thumb sq"><AssetImg id={a.id} alt="Listing image" /></a>)}</div> : <p className="small muted" style={{ margin: 0 }}>Hidden until you ask for them.</p>}</Card>}
+      {listingImgs.length > 0 && <Card title="Listing images" className="" actions={<PreviewButton open={showListing} onClick={() => setShowListing(!showListing)} label={`Show ${listingImgs.length} listing image${listingImgs.length === 1 ? '' : 's'}`} />}>{showListing ? <div className="thumbs">{listingImgs.map((a: any, i: number) => <button type="button" key={a.id} className="thumb sq thumb-btn" title="Open in a preview tab" onClick={() => openPreview(assetPreview({ id: a.id, name: `listing-image-${i + 1}.png`, mime: 'image/png' }, `Listing image ${i + 1}`))}><AssetImg id={a.id} alt="Listing image" /></button>)}</div> : <p className="small muted" style={{ margin: 0 }}>Hidden until you ask for them.</p>}</Card>}
       <MarketingKit assets={v.assets} />
     </>
   );
@@ -139,6 +141,7 @@ function Overview({ v }: { v: any }) {
 
 /** Pins and promotion text made with the product. Never part of the customer's download. */
 function MarketingKit({ assets }: { assets: any[] }) {
+  const { openPreview } = usePreviews();
   const [show, setShow] = useState(false);
   const pins = assets.filter((a) => a.kind === 'marketing_pin');
   const texts = assets.filter((a) => a.kind === 'marketing_text');
@@ -146,8 +149,8 @@ function MarketingKit({ assets }: { assets: any[] }) {
   return (
     <Card title="Marketing kit" actions={pins.length ? <PreviewButton open={show} onClick={() => setShow(!show)} label={`Show ${pins.length} Pinterest pin${pins.length === 1 ? '' : 's'}`} /> : undefined}>
       <p className="small muted" style={{ marginTop: 0 }}>For promoting this product. None of it goes into the customer's download. Built from the product's real contents; it makes no claims about sales or reviews.</p>
-      {show && <div className="thumbs" style={{ marginBottom: 10 }}>{pins.map((a) => <a key={a.id} href={assetUrl(a.id)} target="_blank" rel="noreferrer" className="thumb"><AssetImg id={a.id} thumb={240} alt="Pinterest pin" /></a>)}</div>}
-      <div className="row" style={{ flexWrap: 'wrap' }}>{[...pins, ...texts].map((a) => <a key={a.id} className="btn small" href={assetUrl(a.id, true)}>{a.name}</a>)}</div>
+      {show && <div className="thumbs" style={{ marginBottom: 10 }}>{pins.map((a, i) => <button type="button" key={a.id} className="thumb thumb-btn" title="Open in a preview tab" onClick={() => openPreview(assetPreview({ id: a.id, name: `pin-${i + 1}.png`, mime: 'image/png' }, `Pinterest pin ${i + 1}`))}><AssetImg id={a.id} thumb={240} alt="Pinterest pin" /></button>)}</div>}
+      <div className="row" style={{ flexWrap: 'wrap' }}>{[...pins, ...texts].map((a) => <button type="button" key={a.id} className="small" onClick={() => openPreview(assetPreview({ id: a.id, name: a.name, mime: a.mime }))}>{a.name}</button>)}</div>
     </Card>
   );
 }
