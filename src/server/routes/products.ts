@@ -23,6 +23,7 @@ import { newId } from '../../core/ids.ts';
 import { makeThumbnail } from '../../storage/thumbnail.ts';
 import { validation, notFound, conflict } from '../../core/errors.ts';
 import { SettingsSchema } from '../../config/settings.ts';
+import { sha256 } from '../../core/hash.ts';
 import { licenseTextFor } from '../../engine/packaging/service.ts';
 import { audit } from '../../logging/logger.ts';
 import { PRESETS } from '../../engine/templates/presets.ts';
@@ -356,6 +357,16 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     return { ok: true };
   });
 
+  // One sample page (a habit tracker) drawn with a design system's tokens: the design cards and the live studio preview.
+  const drawSample = async (tokensIn: unknown): Promise<Buffer> => {
+      const def = productType('habit-tracker');
+      const tokens = DesignTokensSchema.parse(tokensIn);
+      const base = { params: def.paramsSchema.parse({ year: new Date().getUTCFullYear(), months: 1 }), paper: { size: 'letter' as const, orientation: 'portrait' as const, grayscale: false }, tokens, audience: null, theme: null, shopName: app.settings.get('general').shopName, seed: 1, revisionNotes: '' };
+      const ctx = { ...base, title: def.defaultTitle(base) };
+      const out = await renderProduct(def, ctx, def.contentSchema.parse(def.deterministicContent(ctx, seededRandom(1))), [], app.renderer, { fontsDir: app.paths.fontsDir, previewPages: 1, previewDpi: 60 });
+      return out.doc.previews[0];
+  };
+
   s.get('/api/design-systems/:id/preview.png', async (req, reply) => {
     const id = (req.params as P).id;
     const d = app.db.get<{ tokens: string; updated_at: string }>('SELECT tokens, updated_at FROM design_systems WHERE id = ?', id);
@@ -363,12 +374,22 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     const key = `${id}:${d.updated_at}`;
     let png = previewCache.get(key);
     if (!png) {
-      const def = productType('habit-tracker');
-      const tokens = DesignTokensSchema.parse(JSON.parse(d.tokens));
-      const base = { params: def.paramsSchema.parse({ year: new Date().getUTCFullYear(), months: 1 }), paper: { size: 'letter' as const, orientation: 'portrait' as const, grayscale: false }, tokens, audience: null, theme: null, shopName: app.settings.get('general').shopName, seed: 1, revisionNotes: '' };
-      const ctx = { ...base, title: def.defaultTitle(base) };
-      const out = await renderProduct(def, ctx, def.contentSchema.parse(def.deterministicContent(ctx, seededRandom(1))), [], app.renderer, { fontsDir: app.paths.fontsDir, previewPages: 1, previewDpi: 60 });
-      png = out.doc.previews[0];
+      png = await drawSample(JSON.parse(d.tokens));
+      previewCache.set(key, png);
+    }
+    reply.header('Content-Type', 'image/png');
+    return reply.send(png);
+  });
+
+  // The design studio's live sample (owner, 2026-12-05: "design systems interactive"): the same page, drawn from tokens
+  // that are not saved yet. Nothing is stored. Invalid tokens get the usual 422 with the field that is wrong.
+  s.post('/api/design-systems/preview', async (req, reply) => {
+    const b = parse(z.object({ tokens: DesignTokensSchema }), req.body, 'design preview');
+    const key = `live:${sha256(JSON.stringify(b.tokens))}`;
+    let png = previewCache.get(key);
+    if (!png) {
+      png = await drawSample(b.tokens);
+      if (previewCache.size > 200) previewCache.clear();
       previewCache.set(key, png);
     }
     reply.header('Content-Type', 'image/png');
