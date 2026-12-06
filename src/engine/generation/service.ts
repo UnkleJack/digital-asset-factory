@@ -63,6 +63,7 @@ export type TextMode = { mode: 'ai' } | { mode: 'deterministic'; reason: string 
 
 export async function textMode(app: AppContext): Promise<TextMode> {
   const g = app.settings.get('generation');
+  if (app.settings.get('general').aiPaused) return { mode: 'deterministic', reason: 'AI is paused (Settings → General → Master switches); used the built-in content library' };
   if (g.textProvider === 'deterministic') return { mode: 'deterministic', reason: 'AI text generation is turned off in settings' };
   if (await app.providers.text.isConfigured()) return { mode: 'ai' };
   if (g.unconfiguredPolicy === 'fail') throw new ProviderError(g.textProvider, 'unconfigured', `No ${g.textProvider} API key is configured and the policy is to fail rather than use deterministic content.`);
@@ -71,6 +72,7 @@ export async function textMode(app: AppContext): Promise<TextMode> {
 
 export async function structuredCall<T>(app: AppContext, req: { purpose: string; schema: z.ZodType<T>; system: string; prompt: string; maxTokens?: number; trace: CallTrace; noBrief?: boolean }): Promise<{ data: T; provenance: Provenance }> {
   const g = app.settings.get('generation');
+  if (app.settings.get('general').aiPaused) throw new ProviderError(g.textProvider, 'unconfigured', 'AI is paused (Settings → General → Master switches). Turn it back on to use this.');
   const provider = app.providers.text;
   // noBrief: the call is itself about the owner's notes (the notes read-through), so it gets them in its prompt instead.
   const brief = req.noBrief ? '' : learningBrief(app) + styleExamplesBrief(app, req.purpose);
@@ -122,6 +124,7 @@ export async function generateContent(app: AppContext, def: ProductTypeDefinitio
 
 export async function imageGeneratorFor(app: AppContext, trace: CallTrace): Promise<ImageGenerator | null> {
   const g = app.settings.get('generation');
+  if (app.settings.get('general').aiPaused) return null;
   if (g.imageProvider === 'none') return null;
   const provider = app.providers.image;
   if (!(await provider.isConfigured())) return null;

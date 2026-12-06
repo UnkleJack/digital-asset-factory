@@ -90,6 +90,25 @@ export const SettingsSchema = z.object({
     currency: z.string().length(3).default('USD'),
     // This computer's name when several share the work (production plans can be pinned to one). Empty = the computer's own name.
     machineName: z.string().trim().max(60).default(''),
+    // Master switch (owner, 2026-12-05): pause every AI call. Products still get made from the built-in content
+    // library and the app's own artwork; anything that only an AI can do says AI is paused.
+    aiPaused: z.boolean().default(false),
+  }).prefault({}),
+  // What a new product starts with (owner, 2026-12-05: "General: overall preferences and standard options").
+  // Empty ids mean the product type's own default. Changeable on every product as before.
+  productDefaults: z.object({
+    paperSize: z.enum(['letter', 'a4', 'a5', 'half-letter', 'legal']).default('letter'),
+    orientation: z.enum(['portrait', 'landscape']).default('portrait'),
+    grayscale: z.boolean().default(false),
+    designSystemId: z.string().max(80).default(''),
+    audienceId: z.string().max(80).default(''),
+    marketplaces: z.array(z.enum(['etsy', 'gumroad', 'generic'])).max(3).default(['etsy']),
+    licenseTier: z.enum(['personal', 'classroom', 'commercial']).default('personal'),
+  }).prefault({}),
+  // How lists behave (owner, 2026-12-05).
+  behavior: z.object({
+    // Rows a list shows before "Load more".
+    pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]).default(50),
   }).prefault({}),
   generation: z.object({
     textProvider: z.enum(['anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface', 'deterministic']).default('nvidia'),

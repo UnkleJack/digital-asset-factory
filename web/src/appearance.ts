@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { api } from './api.ts';
+import { api, setDefaultPageSize } from './api.ts';
 
 /**
  * Themes and text size (owner, 2026-12-05). Saved in Settings (`appearance`), so every computer that opens this
@@ -87,8 +87,11 @@ export async function saveAppearance(patch: Partial<Appearance>): Promise<Appear
 /** Loads the saved choice once when the app starts. */
 export function useLoadAppearance(): void {
   useEffect(() => {
-    api<{ settings: { appearance?: Appearance } }>('/settings')
-      .then((d) => { if (d.settings.appearance) setAppearance({ ...DEFAULT_APPEARANCE, ...d.settings.appearance }); })
+    api<{ settings: { appearance?: Appearance; behavior?: { pageSize?: number } } }>('/settings')
+      .then((d) => {
+        if (d.settings.appearance) setAppearance({ ...DEFAULT_APPEARANCE, ...d.settings.appearance });
+        if (d.settings.behavior?.pageSize) setDefaultPageSize(d.settings.behavior.pageSize);
+      })
       .catch(() => undefined);
   }, []);
 }

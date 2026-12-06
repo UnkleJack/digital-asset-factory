@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ARCADE_THEMES, OFFICE_THEMES, TEXT_SIZES, currentAppearance, onAppearanceChange, saveAppearance, type Appearance } from '../appearance.ts';
 import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
 import { Link, useSearchParams } from 'react-router';
-import { api, errorText, useApi } from '../api.ts';
+import { api, errorText, setDefaultPageSize, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
 import { ActionButton, Async, Card, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { AI_PROVIDER_LABELS, bytes, fmtDate, label, providerLabel } from '../format.ts';
@@ -42,11 +42,11 @@ export function Settings() {
       {(tab === 'marketplaces' || tab === 'integrations') && <PublishingLockBanner lock={lock} onChange={st.reload} />}
       {tab === 'ai' && <AiProviders onChanged={st.reload} />}
       {tab === 'integrations' && <Integrations onChanged={st.reload} />}
-      {tab === 'general' && <AppearanceCard />}
+      {tab === 'general' && <GeneralTab onSaved={st.reload} />}
       {tab === 'licensing' && <LicenseRepackaging />}
       {tab === 'backups' && <Backups />}
       {tab === 'system' && <><System /><div style={{ marginTop: 14 }}><LogButtons /></div><div style={{ marginTop: 14 }}><RemoteAccess /></div></>}
-      {!['ai', 'integrations', 'backups', 'system'].includes(tab) && <Async state={st}>{(d) => <SectionEditor key={tab} section={tab} value={d.settings[tab]} onSaved={st.reload} />}</Async>}
+      {!['general', 'ai', 'integrations', 'backups', 'system'].includes(tab) && <Async state={st}>{(d) => <SectionEditor key={tab} section={tab} value={d.settings[tab]} onSaved={st.reload} />}</Async>}
     </div>
   );
 }
@@ -267,6 +267,80 @@ function Integrations({ onChanged }: { onChanged: () => void }) {
           </div>}
         </Card>
       </div>
+    </div>
+  );
+}
+
+/**
+ * General (owner, 2026-12-05: "overall general preferences and standard options"): appearance, the shop,
+ * what a new product starts with, how lists behave, and the master switches.
+ */
+function GeneralTab({ onSaved }: { onSaved: () => void }) {
+  const st = useApi<any>('/settings');
+  const designs = useApi<any[]>('/design-systems');
+  const audiences = useApi<any[]>('/audiences');
+  const lock = usePublishingLock();
+  const toast = useToast();
+  const [shop, setShop] = useState<any>(null);
+  const [defs, setDefs] = useState<any>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (st.data) { setShop(st.data.settings.general); setDefs(st.data.settings.productDefaults); } }, [st.data]);
+  const save = async (section: string, body: unknown, done = 'Saved') => {
+    setErr(null);
+    try { await api(`/settings/${section}`, { method: 'PATCH', body }); toast(done); st.reload(); onSaved(); }
+    catch (e) { setErr(errorText(e)); }
+  };
+  const s = st.data?.settings;
+  return (
+    <div className="stack">
+      <AppearanceCard />
+      {err && <div className="err">{err}</div>}
+      {s && shop && (
+        <Card title="Shop" actions={<button className="primary small" onClick={() => save('general', { shopName: shop.shopName, timezone: shop.timezone, currency: shop.currency, machineName: shop.machineName })}>Save</button>}>
+          <div className="grid g2">
+            <label className="f">Shop name <span className="small muted">(printed on every footer and in the license)</span><input value={shop.shopName} maxLength={80} onChange={(e) => setShop({ ...shop, shopName: e.target.value })} /></label>
+            <label className="f">Time zone <span className="small muted">(when production plans run)</span><input value={shop.timezone} onChange={(e) => setShop({ ...shop, timezone: e.target.value })} /></label>
+            <label className="f">Currency <span className="small muted">(3 letters, for example USD)</span><input value={shop.currency} maxLength={3} onChange={(e) => setShop({ ...shop, currency: e.target.value.toUpperCase() })} /></label>
+            <label className="f">This computer's name <span className="small muted">(empty = its own name)</span><input value={shop.machineName} maxLength={60} onChange={(e) => setShop({ ...shop, machineName: e.target.value })} /></label>
+          </div>
+        </Card>
+      )}
+      {s && defs && (
+        <Card title="New product defaults" actions={<button className="primary small" onClick={() => save('productDefaults', defs)}>Save</button>}>
+          <p className="small muted" style={{ marginTop: 0 }}>What the New product form starts with. You can still change any of it on each product.</p>
+          <div className="grid g2">
+            <label className="f">Paper size<select value={defs.paperSize} onChange={(e) => setDefs({ ...defs, paperSize: e.target.value })}>{[['letter', 'US Letter'], ['a4', 'A4'], ['a5', 'A5'], ['half-letter', 'Half Letter'], ['legal', 'US Legal']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="f">Orientation<select value={defs.orientation} onChange={(e) => setDefs({ ...defs, orientation: e.target.value })}><option value="portrait">Portrait (tall)</option><option value="landscape">Landscape (wide)</option></select></label>
+            <label className="f">Design system<select value={defs.designSystemId} onChange={(e) => setDefs({ ...defs, designSystemId: e.target.value })}><option value="">Each product type's own default</option>{(designs.data ?? []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+            <label className="f">Audience<select value={defs.audienceId} onChange={(e) => setDefs({ ...defs, audienceId: e.target.value })}><option value="">None (general)</option>{(audiences.data ?? []).map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+            <label className="f">License<select value={defs.licenseTier} onChange={(e) => setDefs({ ...defs, licenseTier: e.target.value })}><option value="personal">Personal use</option><option value="classroom">Classroom</option><option value="commercial">Commercial</option></select></label>
+            <div className="f">Prepare listings for<div className="row">{['etsy', 'gumroad', 'generic'].map((m) => <label key={m} className="check"><input type="checkbox" checked={defs.marketplaces.includes(m)} onChange={(e) => setDefs({ ...defs, marketplaces: e.target.checked ? [...defs.marketplaces, m] : defs.marketplaces.filter((x: string) => x !== m) })} />{m === 'generic' ? 'Other shop' : label(m)}</label>)}</div></div>
+          </div>
+          <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={defs.grayscale} onChange={(e) => setDefs({ ...defs, grayscale: e.target.checked })} />Black and white (grayscale) by default</label>
+        </Card>
+      )}
+      {s && (
+        <Card title="Behavior">
+          <div className="row" style={{ alignItems: 'center' }}>
+            <span>Rows a list shows before "Load more":</span>
+            {[25, 50, 100].map((n) => <button key={n} type="button" className={s.behavior.pageSize === n ? 'primary small' : 'small'} aria-pressed={s.behavior.pageSize === n} onClick={async () => { await save('behavior', { pageSize: n }, `Lists now show ${n} rows at a time (reload a page to see it)`); setDefaultPageSize(n); }}>{n}</button>)}
+          </div>
+        </Card>
+      )}
+      {s && (
+        <Card title="Master switches">
+          <div className="stack">
+            <div>
+              <b>Publishing</b>
+              <PublishingLockBanner lock={lock} />
+            </div>
+            <div className={`banner ${s.general.aiPaused ? 'warn' : 'info'} row`} style={{ justifyContent: 'space-between', gap: 12 }}>
+              <span>{s.general.aiPaused ? <><b>AI is PAUSED.</b> No AI calls are made. Products are still made from the built-in content library and the app's own artwork; anything only an AI can do says AI is paused.</> : <><b>AI is ON.</b> Text and image AI are used where they are set up (Settings → AI providers).</>}</span>
+              <ActionButton className="small" onClick={() => save('general', { aiPaused: !s.general.aiPaused }, s.general.aiPaused ? 'AI turned back on' : 'AI paused')}>{s.general.aiPaused ? 'Turn AI back on' : 'Pause AI'}</ActionButton>
+            </div>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

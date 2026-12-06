@@ -136,6 +136,7 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
   const themes = useApi<any[]>('/themes');
   const presets = useApi<any[]>('/presets');
   const fontsApi = useApi<any>('/fonts');
+  const settingsApi = useApi<any>('/settings');
   const secrets = useApi<any>('/secrets');
   const nav = useNavigate();
   const toast = useToast();
@@ -143,6 +144,14 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
   const [typeId, setTypeId] = useState('');
   const [params, setParams] = useState<Record<string, any>>({});
   const [f, setF] = useState({ title: '', designSystemId: '', audienceId: '', themeId: '', size: 'letter', orientation: 'portrait', grayscale: false, marketplaces: ['etsy'] as string[], brief: '', customer: '', problem: '', differentiation: '', licenseTier: 'personal' });
+  // Start from the defaults in Settings → General → New product defaults (owner, 2026-12-05), once, before any choice is made.
+  const [defaultsApplied, setDefaultsApplied] = useState(false);
+  useEffect(() => {
+    const d = settingsApi.data?.settings?.productDefaults;
+    if (!d || defaultsApplied) return;
+    setDefaultsApplied(true);
+    setF((cur) => ({ ...cur, size: d.paperSize, orientation: d.orientation, grayscale: d.grayscale, designSystemId: d.designSystemId || cur.designSystemId, audienceId: d.audienceId || cur.audienceId, marketplaces: d.marketplaces?.length ? d.marketplaces : cur.marketplaces, licenseTier: d.licenseTier }));
+  }, [settingsApi.data, defaultsApplied]);
   const [presetId, setPresetId] = useState('');
   // The seed shown in Try it first. Creating the product with the same seed gives it the designs that were previewed.
   const [seed, setSeed] = useState(newSeed);
