@@ -56,7 +56,7 @@ Task "Make a mandala pack", type Mandala coloring pages, difficulty LOW, effort 
 | Symptom | Fix |
 | --- | --- |
 | Asset shows SEE WHY | Open it to read the QA failure; fix in the back office |
-| MAKE IT does nothing at 0 credits | Credits are 0; raise the TEST number (Settings → Arcade) |
+| MAKE IT does nothing at 0 credits | Credits are 0; raise the TEST number (the cabinet's OPTIONS button) |
 
 ## 11. What happens next
 [QA Review and Bin](03-qa-review-and-bin.md).

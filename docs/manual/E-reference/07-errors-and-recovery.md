@@ -2,7 +2,7 @@
 
 **Verification:** messages read from the code. The ones marked ✓ were also seen in the running app.
 
-How to read an error: the app returns a short **code** and a **message**. The message is what you see. Details go to the log (Settings → Logs & audit, or `data/logs/*.jsonl`, with secrets removed).
+How to read an error: the app returns a short **code** and a **message**. The message is what you see. Details go to the log (Settings → System → Application log, or `data/logs/*.jsonl`, with secrets removed).
 
 ## Messages by situation
 

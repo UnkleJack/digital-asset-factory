@@ -18,7 +18,7 @@ Know which keys you have. A key is a password for one service. Never paste one i
 
 ## 5. Understand the interface
 
-**The 18 tabs:** General, AI providers, Integrations, Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, New editions, Compliance, Analytics, Arcade, Backups, Logs & audit, System.
+**The 16 tabs:** General, AI providers, Integrations, Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, New editions, Compliance, Analytics, Backups, System. (The Arcade tab moved into the arcade as its **OPTIONS** button, and Logs & audit became two buttons on System, on 2026-12-05.)
 
 **Plain form tabs** (General, Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, New editions, Compliance, Analytics) are built from the settings themselves: a one-line explanation, **Save**, and **Reset to defaults** (asks first). Boxes marked "one per line" take a list; boxes marked "(JSON)" say "not valid JSON yet" until complete.
 
@@ -31,17 +31,15 @@ Know which keys you have. A key is a password for one service. Never paste one i
 | **Rendering** | Chrome's path, how many pages render at once, preview resolution and pages, page timeout |
 | **QA** | Near-duplicate thresholds, spelling on or off and the allowlist (one word per line), minimum image DPI, line-art limit, margin tolerance |
 | **Scoring** | Weights per score factor, minimum score (60) and confidence (0.35) |
-| **Marketplaces** | Each marketplace on or off, its listing rules, Gumroad posting options, **default price per product type (cents)**, and **fees** (the numbers behind "what you keep") |
+| **Marketplaces** | The **Publishing lock** banner (locked by default: nothing is posted or exported until you unlock it), each marketplace on or off, its listing rules, Gumroad posting options, **default price per product type (cents)**, and **fees** (the numbers behind "what you keep") |
 | **Scheduler** | How often plans are checked, catch-up window, retries, jobs at once, weekly clean-up of old test copies |
 | **Packing** | Automatic feeding, carts, pack sizes, how closely tags must match, cooldowns |
-| **License text** | The license in a download, one each for personal, classroom and commercial use. `{{shopName}}` and `{{year}}` are filled in. **Classroom and commercial texts are unreviewed drafts**, and QA warns until you edit them. What "commercial" allows is **your** decision |
+| **License text** | A list of products that **need repackaging with correct license** (with **Repackage all**), then the license in a download, one each for personal, classroom and commercial use. `{{shopName}}` and `{{year}}` are filled in. **Classroom and commercial texts are unreviewed drafts**, and QA warns until you edit them. What "commercial" allows is **your** decision |
 | **New editions** | Days before a dated product's last date that it appears under "Due for a new edition" (90) |
 | **Compliance** | Blocked terms, one per line (trademarks, licensed characters, brands) |
 | **Analytics** | Evidence needed before a recommendation |
-| **Arcade** | The arcade's **test credits** (0 to 99), **Set to 0 (lock)** and **Reset to 3**. The XP, bonus and failsafe values are blank on purpose and have **no screen yet** |
-| **Backups** | **Back up now** and a list (name, date, products, files, size). See [Backups](../E-reference/08-backups-and-data-safety.md) |
-| **Logs & audit** | Application log (Debug, Info, Warnings, Errors; secrets removed) and the audit trail of every recorded action |
-| **System** | Node version, platform, data folder, where secrets are kept, Chrome found, schema, record counts; **Use from another computer** (access token, public web address) |
+| **Backups** | One rolling backup: **Back up now** updates it in place, **See what's inside**, the **Backup folder** (a cloud-synced folder gives an off-computer copy), and the old full copies with **Delete**. See [Backups](../E-reference/08-backups-and-data-safety.md) |
+| **System** | Node version, platform, data folder, where secrets are kept, Chrome found, schema, record counts; **Application log** and **Audit trail** buttons (each opens a pop-up); **Use from another computer** (access token, public web address) |
 
 **Tab pictures (sample copy, no keys saved):**
 

@@ -24,6 +24,7 @@ let dataDir: string;
 before(async () => {
   dataDir = tempDir();
   app = bootstrap({ dataDir, secrets: new MemorySecretStore(), logConsole: false, pacing: false });
+  app.settings.update('marketplaces', { publishingEnabled: true }); // publishing is locked by default; these tests are about what happens once it is unlocked
   worker = createWorker(app, { run_production_plan: runProductionPlanJob });
   worker.start();
   server = await buildServer({ app, worker, scheduler: null, port: PORT, startedAt: new Date() });

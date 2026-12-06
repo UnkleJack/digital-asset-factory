@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
+import { Link, useSearchParams } from 'react-router';
 import { api, errorText, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
-import { ActionButton, Async, Card, Empty, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
+import { ActionButton, Async, Card, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { AI_PROVIDER_LABELS, bytes, fmtDate, label, providerLabel } from '../format.ts';
-import { ARCADE_GAME_NAME } from '../../../src/core/brand.ts';
 
 const TABS = [
   { id: 'general', label: 'General' }, { id: 'ai', label: 'AI providers' }, { id: 'integrations', label: 'Integrations' }, { id: 'generation', label: 'Generation' }, { id: 'rendering', label: 'Rendering' },
   { id: 'qa', label: 'QA' }, { id: 'scoring', label: 'Scoring' }, { id: 'marketplaces', label: 'Marketplaces' }, { id: 'scheduler', label: 'Scheduler' }, { id: 'packing', label: 'Packing' },
-  { id: 'licensing', label: 'License text' }, { id: 'lifecycle', label: 'New editions' }, { id: 'compliance', label: 'Compliance' }, { id: 'analytics', label: 'Analytics' }, { id: 'arcade', label: 'Arcade' }, { id: 'backups', label: 'Backups' },
-  { id: 'logs', label: 'Logs & audit' }, { id: 'system', label: 'System' },
+  { id: 'licensing', label: 'License text' }, { id: 'lifecycle', label: 'New editions' }, { id: 'compliance', label: 'Compliance' }, { id: 'analytics', label: 'Analytics' }, { id: 'backups', label: 'Backups' },
+  { id: 'system', label: 'System' },
 ];
 
 const HELP: Record<string, string> = {
@@ -30,19 +30,21 @@ const HELP: Record<string, string> = {
 
 export function Settings() {
   const [sp, setSp] = useSearchParams();
-  const tab = sp.get('tab') ?? 'general';
+  // The old Logs & audit tab is now two buttons on System, so an old link to it lands there.
+  const tab = sp.get('tab') === 'logs' ? 'system' : sp.get('tab') ?? 'general';
   const st = useApi<any>('/settings');
+  const lock = usePublishingLock();
   return (
     <div className="page">
       <PageHead title="Settings & integrations" sub="Everything is stored locally. API keys are kept in your computer’s secure storage (the macOS Keychain, or encrypted for your Windows account) and are never shown again after you save them." />
       <Tabs tabs={TABS} value={tab} onChange={(t) => setSp({ tab: t })} />
+      {(tab === 'marketplaces' || tab === 'integrations') && <PublishingLockBanner lock={lock} onChange={st.reload} />}
       {tab === 'ai' && <AiProviders onChanged={st.reload} />}
       {tab === 'integrations' && <Integrations onChanged={st.reload} />}
-      {tab === 'arcade' && <ArcadeSettings />}
+      {tab === 'licensing' && <LicenseRepackaging />}
       {tab === 'backups' && <Backups />}
-      {tab === 'logs' && <Logs />}
-      {tab === 'system' && <><System /><div style={{ marginTop: 14 }}><RemoteAccess /></div></>}
-      {!['ai', 'integrations', 'arcade', 'backups', 'logs', 'system'].includes(tab) && <Async state={st}>{(d) => <SectionEditor key={tab} section={tab} value={d.settings[tab]} onSaved={st.reload} />}</Async>}
+      {tab === 'system' && <><System /><div style={{ marginTop: 14 }}><LogButtons /></div><div style={{ marginTop: 14 }}><RemoteAccess /></div></>}
+      {!['ai', 'integrations', 'backups', 'system'].includes(tab) && <Async state={st}>{(d) => <SectionEditor key={tab} section={tab} value={d.settings[tab]} onSaved={st.reload} />}</Async>}
     </div>
   );
 }
@@ -267,68 +269,146 @@ function Integrations({ onChanged }: { onChanged: () => void }) {
   );
 }
 
-/**
- * Only the test credit number lives here. The arcade's other settings are the ticker (picked with EDIT
- * on the hub) and the spec values, which stay out of a free-form editor on purpose.
- */
-function ArcadeSettings() {
-  const settings = useApi<any>('/settings');
-  const credits = useApi<any>('/arcade/credits');
+/** Products whose packaged license no longer matches this tab's text (owner, 2026-12-05). */
+function LicenseRepackaging() {
+  const st = useApi<{ label: string; items: { productId: string; versionId: string; title: string; problems: string[] }[] }>('/license/needs-repackaging', { poll: 10000 });
   const toast = useToast();
-  const [n, setN] = useState<string>('');
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (settings.data) setN(String(settings.data.settings.arcade.testCredits)); }, [settings.data]);
-  const save = async (value: number) => {
-    setErr(null);
-    try { await api('/settings/arcade', { method: 'PATCH', body: { testCredits: value } }); toast(`Test credits set to ${value}`); settings.reload(); credits.reload(); }
-    catch (e) { setErr(errorText(e)); }
-  };
-  const parsed = Number(n);
-  const valid = n.trim() !== '' && Number.isInteger(parsed) && parsed >= 0 && parsed <= 99;
-  const c = credits.data;
+  const d = st.data;
+  if (!d) return null;
+  if (!d.items.length) return <div className="banner info">Every packaged product carries the current license text, in LICENSE.txt, the ZIP and the last page of the PDF.</div>;
   return (
-    <Card title={`${ARCADE_GAME_NAME} test credits`}>
-      <div className="stack">
-        <p className="small muted" style={{ margin: 0 }}>The arcade's credit meter shows this test number (marked TEST) until it can read how many AI calls your providers have left today. At 0, PRESS START is locked, so set it to 0 to try the zero-credit lock and back above 0 to play again. Allowed: 0 to 99.</p>
-        {c && <p className="small" style={{ margin: 0 }}>The meter now shows <b>{c.value}</b> {c.live ? <>from live provider headroom ({providerLabel(c.bottleneck)} is the lowest), so this test number is not in use right now.</> : <>(test number).</>}</p>}
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          <label className="f">Test credits<input type="number" min={0} max={99} step={1} value={n} onChange={(e) => setN(e.target.value)} style={{ width: 90 }} /></label>
-          <ActionButton className="primary small" disabled={!valid} onClick={() => save(parsed)}>Save</ActionButton>
-          <ActionButton className="small" onClick={() => save(0)}>Set to 0 (lock)</ActionButton>
-          <ActionButton className="small" onClick={() => save(3)}>Reset to 3</ActionButton>
-        </div>
-        {!valid && n !== '' && <div className="err">Use a whole number from 0 to 99.</div>}
-        {err && <div className="err">{err}</div>}
-      </div>
+    <Card title={`${d.items.length} product${d.items.length === 1 ? '' : 's'} ${d.label}`} actions={<ActionButton className="small primary" confirm={`Repackage ${d.items.length} product${d.items.length === 1 ? '' : 's'} with the current license? Each one will need approving again before it can be sold.`} onClick={async () => { const r = await api('/license/repackage-all', { body: {} }); toast(`Repackaging ${r.started}${r.skipped.length ? `, ${r.skipped.length} skipped` : ''}`); st.reload(); }}>Repackage all</ActionButton>}>
+      <p className="small muted" style={{ marginTop: 0 }}>Each of these was packaged with license wording that differs from what this tab says now, or before every PDF got a license page.</p>
+      <table className="t"><tbody>{d.items.map((i) => (
+        <tr key={i.versionId}><td><Link to={`/products/${i.productId}`}>{i.title}</Link><div className="small muted">{i.problems.join('; ')}</div></td></tr>
+      ))}</tbody></table>
     </Card>
   );
 }
 
+/**
+ * Backups (owner, 2026-12-05): one rolling backup that is updated in place, a folder you choose for it (a
+ * cloud-synced one gives an off-computer copy), a look at what is inside, and a way to clear the old full copies.
+ */
 function Backups() {
   const st = useApi<any[]>('/backups');
+  const settings = useApi<any>('/settings');
   const toast = useToast();
+  const [folder, setFolder] = useState('');
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (settings.data) setFolder(settings.data.settings.backups.folder); }, [settings.data]);
+  const saved = settings.data?.settings.backups.folder ?? '';
+  const list = st.data ?? [];
+  const rolling = list.find((b) => b.rolling);
+  const old = list.filter((b) => !b.rolling);
   return (
-    <Card title="Backups" actions={<ActionButton className="primary small" onClick={async () => { const b = await api('/backups', { body: {} }); toast(`Backup created (${bytes(b.bytes)})`); st.reload(); }}>Back up now</ActionButton>}>
-      <p className="small muted" style={{ marginTop: 0 }}>A backup is a consistent copy of the database plus every generated file. API keys are not included (they stay in the Keychain). To restore, quit the app and run <code>npm run restore -- &lt;backup-name&gt;</code>; your current data is moved aside, not deleted.</p>
-      <Async state={st}>{(list) => list.length ? <CompactList total={list.length} shown={list.length} noun="backups" height={320}><table className="t"><thead><tr><th>Backup</th><th>Created</th><th>Products</th><th>Files</th><th>Size</th></tr></thead><tbody>{list.map((b) => <tr key={b.name}><td className="mono">{b.name}</td><td>{fmtDate(b.createdAt)}</td><td>{b.products}</td><td>{b.assets}</td><td>{bytes(b.bytes)}</td></tr>)}</tbody></table></CompactList> : <Empty title="No backups yet" />}</Async>
+    <div className="stack">
+      <Card title="Your backup" actions={<ActionButton className="primary small" onClick={async () => { const b = await api('/backups', { body: {} }); toast(`Backup updated: ${b.copied} file${b.copied === 1 ? '' : 's'} copied, ${b.removed} removed`); st.reload(); }}>Back up now</ActionButton>}>
+        <p className="small muted" style={{ marginTop: 0 }}>There is <b>one</b> backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. It holds the database and every product file. API keys are not included (they stay in the Keychain), and the Chrome window's cache is skipped.</p>
+        {rolling ? (
+          <div className="kv">
+            <span>Last updated</span><span>{fmtDate(rolling.createdAt)}</span>
+            <span>Where</span><span className="mono small">{rolling.folder}</span>
+            <span>Holds</span><span>{rolling.products} products, {rolling.assets} files, {bytes(rolling.bytes)}</span>
+            <span>Last run</span><span>{rolling.copied} copied, {rolling.removed} removed, {rolling.unchanged} unchanged</span>
+          </div>
+        ) : <Empty title="No backup yet">Press Back up now to make the first one.</Empty>}
+        {rolling && <div className="row" style={{ marginTop: 10 }}><button className="small" onClick={() => setViewing('rolling')}>See what's inside</button></div>}
+        <p className="small muted">To restore: quit the app and run <code>npm run restore -- rolling</code>. Your current data is moved aside, not deleted.</p>
+      </Card>
+      <Card title="Backup folder">
+        <p className="small muted" style={{ marginTop: 0 }}>Leave empty to keep the backup on this computer (in <span className="mono">data/backups/rolling</span>). For a copy off this computer, paste the full path of a cloud-synced folder, for example iCloud Drive: <span className="mono">/Users/you/Library/Mobile Documents/com~apple~CloudDocs</span>. The backup goes in a folder called "Asset Foundry backup" inside it.</p>
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <label className="f" style={{ flex: 1 }}>Folder<input value={folder} placeholder="Empty = on this computer" onChange={(e) => setFolder(e.target.value)} /></label>
+          <ActionButton className="primary small" disabled={folder.trim() === saved} onClick={async () => { setErr(null); try { await api('/settings/backups', { method: 'PATCH', body: { folder: folder.trim() } }); toast('Saved. The next backup goes there.'); settings.reload(); st.reload(); } catch (e) { setErr(errorText(e)); } }}>Save</ActionButton>
+        </div>
+        {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
+      </Card>
+      {old.length > 0 && (
+        <Card title={`Old full copies (${old.length}, ${bytes(old.reduce((t, b) => t + (b.bytes ?? 0), 0))})`}>
+          <p className="small muted" style={{ marginTop: 0 }}>Made before the rolling backup, each one a complete copy. Look inside before deleting; once your rolling backup is up to date you probably don't need them.</p>
+          <CompactList total={old.length} shown={old.length} noun="backups" height={320}>
+            <table className="t"><thead><tr><th>Backup</th><th>Created</th><th>Products</th><th>Size</th><th /></tr></thead><tbody>{old.map((b) => (
+              <tr key={b.name}><td className="mono">{b.name}</td><td>{fmtDate(b.createdAt)}</td><td>{b.products}</td><td>{bytes(b.bytes)}</td>
+                <td className="right"><div className="row" style={{ justifyContent: 'flex-end' }}>
+                  <button className="small" onClick={() => setViewing(b.name)}>See what's inside</button>
+                  <ActionButton className="small" confirm={`Delete ${b.name} (${bytes(b.bytes)})? This can't be undone.`} onClick={async () => { const r = await api(`/backups/${b.name}`, { method: 'DELETE' }); toast(`Deleted, ${bytes(r.freedBytes)} freed`); st.reload(); }}>Delete</ActionButton>
+                </div></td></tr>
+            ))}</tbody></table>
+          </CompactList>
+        </Card>
+      )}
+      {viewing && <BackupContentsModal name={viewing} onClose={() => setViewing(null)} />}
+    </div>
+  );
+}
+
+function BackupContentsModal({ name, onClose }: { name: string; onClose: () => void }) {
+  const st = useApi<any>(`/backups/${encodeURIComponent(name)}/contents`);
+  return (
+    <Modal title={name === 'rolling' ? "What's in your backup" : `What's in ${name}`} onClose={onClose} wide footer={<button onClick={onClose}>Close</button>}>
+      <Async state={st}>{(d) => (
+        <div className="stack">
+          {!d.database.ok && <div className="err">The database in this backup could not be read: {d.database.error}</div>}
+          <div className="kv">
+            <span>Products</span><span>{d.database.products} ({d.database.versions} versions)</span>
+            <span>Listings</span><span>{d.database.listings}</span>
+            <span>Imports</span><span>{d.database.imports}</span>
+            <span>Files</span><span>{d.totalFiles} ({bytes(d.totalBytes)})</span>
+          </div>
+          <div style={{ maxHeight: '45vh', overflow: 'auto' }}>
+            <h4 style={{ margin: '6px 0' }}>Files by folder</h4>
+            <table className="t"><tbody>{d.folders.map((f: any) => <tr key={f.name}><td className="mono small">{f.name}</td><td>{f.files} files</td><td>{bytes(f.bytes)}</td></tr>)}</tbody></table>
+            <h4 style={{ margin: '12px 0 6px' }}>Products ({d.products.length})</h4>
+            <table className="t"><tbody>{d.products.map((p: any, i: number) => <tr key={i}><td>{p.title}</td><td className="small muted">{label(p.type)}</td><td><Pill value={p.status} /></td><td className="small muted">{fmtDate(p.createdAt)}</td></tr>)}</tbody></table>
+          </div>
+        </div>
+      )}</Async>
+    </Modal>
+  );
+}
+
+/**
+ * The application log and the audit trail (owner, 2026-12-05): two buttons on the System tab, each opening a
+ * scrollable pop-up, instead of a tab of their own. Each log loads only while its pop-up is open.
+ */
+function LogButtons() {
+  const [open, setOpen] = useState<'app' | 'audit' | null>(null);
+  return (
+    <Card title="Logs">
+      <p className="small muted" style={{ marginTop: 0 }}>What the app did (application log) and who changed what (audit trail). Secrets are removed from every entry before it is written.</p>
+      <div className="row">
+        <button onClick={() => setOpen('app')}>Application log</button>
+        <button onClick={() => setOpen('audit')}>Audit trail</button>
+      </div>
+      {open === 'app' && <AppLogModal onClose={() => setOpen(null)} />}
+      {open === 'audit' && <AuditModal onClose={() => setOpen(null)} />}
     </Card>
   );
 }
 
-function Logs() {
+function AppLogModal({ onClose }: { onClose: () => void }) {
   const [level, setLevel] = useState('info');
   const logs = useApi<any>(`/logs?level=${level}&limit=300`, { poll: 5000 });
+  return (
+    <Modal title="Application log" onClose={onClose} wide footer={<button onClick={onClose}>Close</button>}>
+      <label className="f" style={{ maxWidth: 220 }}>Show<select value={level} onChange={(e) => setLevel(e.target.value)}><option value="debug">Everything (debug)</option><option value="info">Info and above</option><option value="warn">Warnings and errors</option><option value="error">Errors only</option></select></label>
+      <div style={{ maxHeight: '60vh', overflow: 'auto', marginTop: 8 }}>
+        <Async state={logs}>{(d) => d.entries.length ? d.entries.map((e: any, i: number) => <div key={i} className="small" style={{ borderBottom: '1px solid var(--border)', padding: '4px 0' }}><span className="muted">{fmtDate(e.at)}</span> <Pill value={e.level === 'error' ? 'failed' : e.level === 'warn' ? 'pending' : 'closed'} text={e.level} /> {e.msg} {e.outcome && <Pill value={e.outcome === 'succeeded' ? 'succeeded' : 'failed'} text={e.outcome} />}<div className="mono muted">{Object.entries(e).filter(([k]) => !['at', 'level', 'msg', 'outcome'].includes(k)).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' ')}</div></div>) : <Empty title="No log entries" />}</Async>
+      </div>
+    </Modal>
+  );
+}
+
+function AuditModal({ onClose }: { onClose: () => void }) {
   const audit = useApi<any[]>('/audit?limit=200');
   return (
-    <div className="grid g2">
-      <Card title="Application log" actions={<select value={level} onChange={(e) => setLevel(e.target.value)}><option value="debug">Debug</option><option value="info">Info</option><option value="warn">Warnings</option><option value="error">Errors</option></select>}>
-        <Async state={logs}>{(d) => d.entries.length ? <div style={{ maxHeight: 600, overflow: 'auto' }}>{d.entries.map((e: any, i: number) => <div key={i} className="small" style={{ borderBottom: '1px solid var(--border)', padding: '4px 0' }}><span className="muted">{fmtDate(e.at)}</span> <Pill value={e.level === 'error' ? 'failed' : e.level === 'warn' ? 'pending' : 'closed'} text={e.level} /> {e.msg} {e.outcome && <Pill value={e.outcome === 'succeeded' ? 'succeeded' : 'failed'} text={e.outcome} />}<div className="mono muted">{Object.entries(e).filter(([k]) => !['at', 'level', 'msg', 'outcome'].includes(k)).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' ')}</div></div>)}</div> : <Empty title="No log entries" />}</Async>
-        <p className="small muted">Secrets are removed from every log entry before it is written.</p>
-      </Card>
-      <Card title="Audit trail">
-        <Async state={audit}>{(list) => list.length ? <div style={{ maxHeight: 600, overflow: 'auto' }}><table className="t"><tbody>{list.map((a) => <tr key={a.id}><td className="small muted">{fmtDate(a.at)}</td><td><b>{a.action}</b><div className="small muted">{a.actor} · {a.entity_type} {a.entity_id}</div></td></tr>)}</tbody></table></div> : <Empty title="No audit events yet" />}</Async>
-      </Card>
-    </div>
+    <Modal title="Audit trail" onClose={onClose} wide footer={<button onClick={onClose}>Close</button>}>
+      <div style={{ maxHeight: '60vh', overflow: 'auto' }}>
+        <Async state={audit}>{(list) => list.length ? <table className="t"><tbody>{list.map((a) => <tr key={a.id}><td className="small muted">{fmtDate(a.at)}</td><td><b>{a.action}</b><div className="small muted">{a.actor} · {a.entity_type} {a.entity_id}</div></td></tr>)}</tbody></table> : <Empty title="No audit events yet" />}</Async>
+      </div>
+    </Modal>
   );
 }
 

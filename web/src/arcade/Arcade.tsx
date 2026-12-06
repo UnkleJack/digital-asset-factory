@@ -9,6 +9,7 @@ import { useArcadeInput, type Direction } from './input.ts';
 import { WorldList, WorldDetail, BuilderScreen, BuilderWorldScreen, ArcadeTabs } from './Worlds.tsx';
 import { StatsTicker } from './Ticker.tsx';
 import { MissionsScreen } from './Missions.tsx';
+import { OptionsPopup } from './Options.tsx';
 import { TaskWorkspace, QaReview, BinScreen, PacksScreen, LeaderboardsScreen, CodexScreen, BmoScreen, type TabDestination } from './Play.tsx';
 import { ARCADE_GAME_NAME, ARCADE_TAGLINE, ENGINE_NAME } from '../../../src/core/brand.ts';
 
@@ -93,6 +94,7 @@ export function Arcade() {
   const [stick, setStick] = useState<Direction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [coin, setCoin] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [worldId, setWorldId] = useState<string | null>(null);
   const [builderWorldId, setBuilderWorldId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
@@ -226,6 +228,7 @@ export function Arcade() {
             <button type="button" className="cab-switch" onClick={toggleMotion} aria-pressed={reduced} title="Reduce CRT flicker, scrolling and other movement">
               MOTION: {reduced ? 'LOW' : 'FULL'}
             </button>
+            <button type="button" className="cab-switch" onClick={() => setOptionsOpen(true)} title="Arcade options: the test credits number">OPTIONS</button>
             <Link className="cab-switch" to="/" title={`The factory's back-office screens (${ENGINE_NAME})`}>BACK OFFICE</Link>
           </div>
         </div>
@@ -241,6 +244,8 @@ export function Arcade() {
             <div className="crt-glare" aria-hidden="true" />
           </div>
         </div>
+
+        {optionsOpen ? <OptionsPopup onClose={() => setOptionsOpen(false)} onChanged={() => void reload()} /> : null}
 
         <div className="control-panel">
           <div className={`joystick${stick ? ` tilt-${stick}` : ''}`} aria-hidden="true">

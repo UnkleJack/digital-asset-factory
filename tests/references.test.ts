@@ -100,7 +100,9 @@ test('imported images become a coloring product stored in a readable folder', as
   assert.equal(art[0].provenance.convertedFrom, 'image/webp');
   assert.equal(art[2].provenance.prompt, 'intricate mandala line art');
   const pdf = files.find((f) => f.kind === 'pdf')!;
-  assert.equal(pdf.page_count, 4, 'cover + 3 pages');
+  // Cover + 3 pages, then the license page every PDF ends with (owner, 2026-12-05).
+  assert.equal((pdf.provenance as { licensePage?: { basePages: number } }).licensePage?.basePages, 4, 'cover + 3 pages');
+  assert.ok(pdf.page_count! > 4, 'plus the license page');
 
   assert.throws(() => deleteReference(app, p.id), /used by "Mandala Coloring Pages"/);
   assert.throws(() => createProduct(app, { productType: 'imported-coloring' }), /made from the Imports screen/);

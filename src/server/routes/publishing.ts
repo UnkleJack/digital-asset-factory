@@ -5,12 +5,16 @@ import { getListing, mapListing } from '../../db/repos.ts';
 import { updateListing, prepareListings, isMarketplace, withProfit } from '../../engine/listing/service.ts';
 import { prepareExport, publishListing, recordManualPublication, reconcileListing, publicationStatus, activeApproval } from '../../engine/publishing/service.ts';
 import { adapters } from '../../engine/publishing/adapters.ts';
+import { publishingLocked } from '../../engine/publishing/lock.ts';
 import { adapterForApp, gumroadClientFor, syncGumroadSales } from '../../engine/publishing/gumroad.ts';
 import { runReleaseQa } from '../../engine/qa/service.ts';
 import { validation, errorMessage } from '../../core/errors.ts';
 import { int, parse, type Q, type P, LIST_MAX, totalHeader } from './util.ts';
 
 export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps): void {
+  // The master Publishing lock, for the banner at the top of every selling page.
+  s.get('/api/publishing-lock', async () => ({ locked: publishingLocked(app) }));
+
   s.get('/api/marketplaces', async () => {
     const m = app.settings.get('marketplaces');
     return adapters().map((x) => adapterForApp(app, x.id)).map((a) => ({ id: a.id, name: a.displayName, verification: a.verification, capabilities: a.capabilities, notes: a.notes, enabled: m[a.id as 'etsy' | 'gumroad' | 'generic'].enabled, directPublishOn: a.id === 'gumroad' ? m.gumroad.autoPublishEnabled : a.verification === 'verified', rules: m[a.id as 'etsy' | 'gumroad' | 'generic'].rules }));

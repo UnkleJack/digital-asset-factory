@@ -5,6 +5,7 @@ import { CompactList } from '../compact.tsx';
 import { Async, Card, ClearViewControls, Empty, Modal, PageHead, Pill, useClearView, useToast } from '../ui.tsx';
 import { ago, generatorLabel, label, money } from '../format.ts';
 import { ProfitLine } from '../profit.tsx';
+import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
 
 export function Listings() {
   const [sp, setSp] = useSearchParams();
@@ -15,9 +16,11 @@ export function Listings() {
   const st = usePagedApi<any[]>(`/listings?${qs}`, { poll: 10000 });
   const open = sp.get('open');
   const view = useClearView<any>('listings', st.data, (l) => l.updated_at);
+  const lock = usePublishingLock();
   return (
     <div className="page">
       <PageHead title="Marketplace listings" sub="Listing drafts per product version and marketplace, checked against each marketplace's rules." />
+      <PublishingLockBanner lock={lock} />
       <div className="row" style={{ marginBottom: 12 }}>
         <select value={market} onChange={(e) => setMarket(e.target.value)} aria-label="Marketplace"><option value="">All marketplaces</option>{['etsy', 'gumroad', 'generic'].map((m) => <option key={m} value={m}>{label(m)}</option>)}</select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">Any status</option>{['ready', 'invalid', 'export_prepared', 'published_manual', 'published_verified', 'needs_reconciliation', 'retired'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>

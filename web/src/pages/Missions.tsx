@@ -26,14 +26,17 @@ export function MissionsPage() {
         actions={<Link className="btn" to="/arcade">Open in the arcade</Link>}
       />
       <Async state={state}>{(d) => {
-        const done = d.missions.filter((m) => m.done).length;
-        return (
-          <Card title={`${done} of ${d.missions.length} done`}>
+        // Finished missions leave the list and wait in the Archive below, with no Go / Instructions buttons (owner, 2026-12-05).
+        const active = d.missions.filter((m) => !m.done);
+        const archived = d.missions.filter((m) => m.done);
+        return (<>
+          <Card title={`${archived.length} of ${d.missions.length} done`}>
+            {active.length === 0 && <p style={{ marginTop: 0 }}>Every mission is done. They're all in the archive below.</p>}
             {!d.guideFound && <p className="small" style={{ color: 'var(--bad)' }}>The walkthrough guide isn't in this copy, so instructions are unavailable.</p>}
             <table className="t">
               <thead><tr><th>#</th><th>Mission</th><th>Status</th><th /></tr></thead>
               <tbody>
-                {d.missions.map((m) => (
+                {active.map((m) => (
                   <tr key={m.id}>
                     <td className="muted">{String(m.number).padStart(2, '0')}</td>
                     <td>
@@ -70,7 +73,21 @@ export function MissionsPage() {
               </tbody>
             </table>
           </Card>
-        );
+          {archived.length > 0 && (
+            <details className="card" style={{ marginTop: 14, padding: 14 }}>
+              <summary><b>Archive</b> <span className="muted small">({archived.length} finished)</span></summary>
+              <table className="t" style={{ marginTop: 8 }}>
+                <tbody>{archived.map((m) => (
+                  <tr key={m.id}>
+                    <td className="muted">{String(m.number).padStart(2, '0')}</td>
+                    <td>{m.title}{m.completedAt && <span className="small muted"> · finished {new Date(m.completedAt).toLocaleDateString()}</span>}</td>
+                    <td className="right"><ActionButton className="small" confirm={`Put "${m.title}" back on the list? ${m.report ? 'This also clears the reports you wrote for it (the notes for the AI stay).' : ''}`} onClick={async () => { await api(`/arcade/missions/${m.id}/done`, { method: 'DELETE' }); state.reload(); }}>Restore</ActionButton></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </details>
+          )}
+        </>);
       }}</Async>
       {open && <InstructionsModal mission={open} onClose={() => setOpen(null)} />}
       {reporting?.mission.report && (

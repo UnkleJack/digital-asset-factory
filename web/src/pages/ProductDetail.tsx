@@ -36,6 +36,7 @@ export function ProductDetail() {
                 : <ActionButton onClick={async () => { await api(`/products/${p.product.id}/status`, { method: 'PATCH', body: { status: 'active' } }); prod.reload(); }}>Restore</ActionButton>}
             </>} />
           <Lifecycle p={p} reload={prod.reload} />
+          {p.product.current_version_id && <LicenseBanner versionId={p.product.current_version_id} reload={prod.reload} />}
           {p.product.opportunity && <p className="small muted" style={{ marginTop: -8 }}>From opportunity <Link to={`/research?open=${p.product.opportunity.id}`}>{p.product.opportunity.title}</Link></p>}
           <div className="row" style={{ marginBottom: 12 }}>
             <span className="small muted">Version:</span>
@@ -67,6 +68,23 @@ export function ProductDetail() {
           )}</Async>
         </>
       )}</Async>
+    </div>
+  );
+}
+
+/** Shown when the packaged license no longer matches Settings → License text (owner, 2026-12-05). */
+function LicenseBanner({ versionId, reload }: { versionId: string; reload: () => void }) {
+  const st = useApi<{ ok: boolean; problems: string[]; label: string }>(`/versions/${versionId}/license`);
+  const toast = useToast();
+  const d = st.data;
+  // A version not packaged yet has no license to check; that is normal while it is being made.
+  if (!d || d.ok || d.problems.includes('There is no LICENSE.txt')) return null;
+  return (
+    <div className="banner bad" style={{ marginBottom: 12 }}>
+      <div className="spread" style={{ gap: 8 }}>
+        <span><b>This product {d.label}.</b> {d.problems.join('. ')}. Repackaging puts the current license in the PDF and the ZIP; the new files need approving again before they can be sold.</span>
+        <ActionButton className="small primary" onClick={async () => { await api(`/versions/${versionId}/repackage`, { body: {} }); toast('Repackaging with the current license'); st.reload(); reload(); }}>Repackage</ActionButton>
+      </div>
     </div>
   );
 }

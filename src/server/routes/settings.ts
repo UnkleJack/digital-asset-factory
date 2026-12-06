@@ -6,7 +6,7 @@ import type { ServerDeps } from '../app.ts';
 import { SETTINGS_KEYS, type SettingsKey } from '../../config/settings.ts';
 import { assertSecretName, SECRET_NAMES } from '../../config/secrets.ts';
 import { structuredCall } from '../../engine/generation/service.ts';
-import { createBackup, listBackups } from '../../ops/backup.ts';
+import { createBackup, listBackups, backupContents, deleteOldBackup } from '../../ops/backup.ts';
 import { validation } from '../../core/errors.ts';
 import { errorMessage } from '../../core/errors.ts';
 import { audit, type Level } from '../../logging/logger.ts';
@@ -109,9 +109,16 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
     return app.db.all(`SELECT * FROM audit_events ${q.entityId ? 'WHERE entity_id = ?' : ''} ORDER BY at DESC LIMIT ?`, ...(q.entityId ? [q.entityId] : []), int(q.limit, 200, 1, 1000));
   });
 
-  s.get('/api/backups', async () => listBackups(app.paths));
+  const backupFolder = () => app.settings.get('backups').folder;
+  s.get('/api/backups', async () => listBackups(app.paths, backupFolder()));
+  s.get('/api/backups/:name/contents', async (req) => backupContents(app.paths, (req.params as { name: string }).name, backupFolder()));
+  s.delete('/api/backups/:name', async (req) => {
+    const r = deleteOldBackup(app.paths, (req.params as { name: string }).name);
+    audit(app.db, 'user', 'backup.deleted', 'backup', r.deleted, { freedBytes: r.freedBytes });
+    return r;
+  });
   s.post('/api/backups', async () => {
-    const info = createBackup(app.db, app.paths);
+    const info = createBackup(app.db, app.paths, { folder: backupFolder() });
     audit(app.db, 'user', 'backup.created', 'backup', info.name, { bytes: info.bytes });
     return info;
   });

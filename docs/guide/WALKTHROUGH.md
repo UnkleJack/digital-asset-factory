@@ -742,29 +742,20 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
   Direct posting hasn't been confirmed against a live Gumroad account yet, so try it on one product first. Cover images can't be set through Gumroad's API.
 - **Email (research digest) card.** The sending Gmail address and the From name. **Save**, then **Send a test email**. The digest goes to the address set on the Research digest page.
 
-### Arcade
-
-- **HAPPY DAFFY test credits card.** While the arcade can't count how many AI calls your providers have left today, its credit meter shows this test number, marked **TEST**. The card says what the meter shows right now and whether the test number is in use.
-- Type a whole number from 0 to 99 and press **Save**.
-- **Set to 0 (lock)** locks PRESS START, which is how you try the zero-credit lock. **Reset to 3** puts it back to the number a fresh copy starts with.
-- The arcade's other settings aren't here: the stats ticker is picked with **EDIT TICKER** on the Hub.
-
 ### Backups
 
-- **Back up now** makes a consistent copy of the database plus every generated file. API keys aren't included, because they stay in the Keychain.
-- The list shows each backup's name, date, product count, file count and size.
-- **To restore,** quit the app and run `npm run restore -- <backup-name>` in Terminal. Your current data is moved aside, not deleted.
-
-### Logs & audit
-
-- **Application log.** Pick Debug, Info, Warnings or Errors. It refreshes by itself. Secrets are removed from every entry before it's written.
-- **Audit trail.** Every recorded action: who did it, what and when.
+- **Your backup.** There is one backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. **Back up now** updates it: the database is copied whole, and product files are copied only when they are new or changed (files the app no longer has are removed from the backup). The card says when it was last updated, where it is, what it holds and what the last run changed. API keys aren't included, because they stay in the Keychain.
+- **See what's inside** lists the products the backup's database holds and its files by folder.
+- **Backup folder.** Leave it empty to keep the backup on this computer. Paste the full path of a cloud-synced folder (for example iCloud Drive) to get a copy off this computer with no extra steps. The backup goes in a folder called "Asset Foundry backup" inside it.
+- **Old full copies.** Backups made before the rolling backup, each a complete copy. **See what's inside** first, then **Delete** to free the space.
+- **To restore,** quit the app and run `npm run restore -- rolling` in Terminal. Your current data is moved aside, not deleted.
 
 ### System
 
 ![Settings, System](images/17e-settings-system.png)
 
 - **System card:** Node version, platform, data folder, where secrets are kept, whether Chrome was found, the database schema and record counts.
+- **Logs card.** **Application log** and **Audit trail** each open a pop-up you can scroll. The application log can show everything, info and above, warnings and errors, or errors only, and it refreshes by itself. The audit trail is every recorded action: who did it, what and when. Secrets are removed from every entry before it's written.
 - **Use from another computer.** This lets you open the app from your other laptop's browser.
   1. Tick **Allow other computers (with the access token)**, then quit and restart the app.
   2. Press **Make an access token**. Copy it straight away, because it isn't shown again. **Make a new access token** replaces the old one, and other computers then have to sign in again.
@@ -836,7 +827,8 @@ HAPPY DAFFY is the arcade front of Asset Foundry. Same factory, same products, s
 - **CREDITS.** Your credits meter. When none of your providers has a daily limit set, it shows a **TEST** number, which you change in **Settings & integrations → Arcade**. When it shows `--` and **UNAVAILABLE**, the cabinet lost its link to the factory.
 - **P1.** Whoever's playing. **NO PLAYER** means nobody's picked yet.
 - **◀ HUB** zips you back to the hub from anywhere.
-- **MOTION: FULL / LOW** turns the CRT flicker, the scrolling and the wobble down or back up. The cabinet remembers your choice on this computer.
+- **MOTION: FULL / LOW** turns the blinking, the scrolling and the wobble down or back up. The cabinet remembers your choice on this computer. (The screen's glow, scanlines and flicker were taken out on 2026-12-05, because they blurred the letters.)
+- **OPTIONS** opens the arcade's options. Today that's the **TEST credits** number: while the arcade can't count how many AI calls your providers have left, its credit meter shows this number, marked TEST. **SET TO 0 (LOCK)** locks ENTER WORLD so you can try the zero-credit lock; **RESET TO 3** puts it back.
 - **BACK OFFICE** takes you to the back-office Dashboard.
 
 ## THE CONTROLS
@@ -908,7 +900,7 @@ Each world card shows its rank, a progress bar towards the next milestone, **TAS
 Want to learn the whole Foundry? Here's your quest log. There's one mission for every chapter of this guide, from the arcade menu link down to Presets and the Brief box, plus one for the arcade itself and five shelf missions that have you make one of every kind of product. The bar up top shows how many you've cleared.
 - **INSTRUCTIONS** pops up that chapter of this guide as plain text, right there in the cabinet, so you can read up on a screen without loading it. Arrow keys scroll it. **CLOSE**, Esc or B shuts it.
 - **GO** opens the screen the mission is about.
-- **MARK DONE** clears a mission and puts a **✓ DONE** beside it. **UNDO** takes it back.
+- **MARK DONE** clears a mission. A cleared mission leaves the list and goes to the **ARCHIVE** at the bottom, so the list gets shorter. **RESTORE** in the archive puts it back.
 - Some missions are cleared by a **REPORT** instead: you try the thing, pick the product you made and write a line or two on how it came out. The report is saved as a note for the AI on that product too. **UNDO** on one of these clears its reports; the notes for the AI stay.
 - **■ LOCKED** missions are either for things that aren't built yet, whose INSTRUCTIONS say what's coming and where it sits on the build list (`TASKS.md`), or ones that have to be earned: **NEEDS** lists the missions to clear first. Student product types, for one, needs Product library and Templates cleared. A locked mission can't be cleared until it unlocks.
 - Missions don't earn XP yet. That waits until the XP rules are decided.
@@ -1002,7 +994,7 @@ The breadcrumb says **WORLD BUILDER / (WORLD)**. Each milestone shows its number
 
 While writing this guide I found four gaps and mismatches. Three were fixed on 2026-11-10, at your request:
 
-1. ~~The arcade's test credits can't be changed from the app.~~ Fixed: **Settings & integrations → Arcade**.
+1. ~~The arcade's test credits can't be changed from the app.~~ Fixed: the **OPTIONS** button on the arcade cabinet (it moved out of Settings on 2026-12-05).
 2. ~~The Dashboard's Integrations card always says "Anthropic" and "OpenAI."~~ Fixed: it names the provider that will answer and its own model. The sidebar's "AI: (model)" line had the same fault and is fixed too.
 3. ~~The Constitution's screen count is out of date.~~ Fixed: Article 3 now lists the 17 sidebar pages, with Product detail, Batch review and Missions beside them.
 
