@@ -18,6 +18,8 @@ Check each tool's terms before selling what it made. Foundry never trains a mode
 
 ## 5. Understand the interface
 
+**New on 2026-12-06 (stage 6):** **3D models** (bottom of the page): import a .glb, .gltf, .obj or .fbx, with an optional picture of it from your own 3D tool; the app reads what is inside and refuses unreadable files with the reason. Tick some and press **Make a pack**. Files are sold as they came.
+
 **New on 2026-12-06:** Every item carries **📎 Reference** (its own shelf, not a product); a picture with a recorded AI prompt also carries **✦ AI-made**.
 
 **Add images**

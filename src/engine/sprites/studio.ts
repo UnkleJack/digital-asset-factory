@@ -10,12 +10,12 @@ import { createProduct, versionContext } from '../specification/service.ts';
 import { createBatch, addToBatch } from '../approval/batches.ts';
 import { productType } from '../producttypes/registry.ts';
 import { spriteSeed } from '../producttypes/sprites.ts';
-import { COLOUR_LIMIT, RETRO_PALETTE, RETRO_RAMPS, SPRITE_KINDS, cellOf, generateSprite, type SpriteKind, type SpriteStyle } from '../generation/sprites.ts';
+import { RETRO_PALETTE, RETRO_RAMPS, SPRITE_KINDS, cellOf, colourLimitFor, generateSprite, type SpriteKind, type SpriteStyle } from '../generation/sprites.ts';
 import { decodePng } from '../generation/png.ts';
 import { decodePixels, encodePixels, isPixelError, shrinkNearest } from '../generation/pixels.ts';
 import { POSES, POSE_LABEL, makePose, type Pose } from '../generation/poses.ts';
 
-interface SpriteParamsLike { style: SpriteStyle; spriteKind: SpriteKind | 'mixed'; pixelScale: number; sheetColumns: number }
+interface SpriteParamsLike { style: SpriteStyle; colourLimit?: number; spriteKind: SpriteKind | 'mixed'; pixelScale: number; sheetColumns: number }
 interface SpriteContentLike { coverSubtitle: string; names: string[]; art?: ({ px: string; from: 'edited' | 'drawn' } | null)[]; reroll?: (number | null)[]; animations?: { sprite: number; pose: Pose | 'custom'; name: string; frames: string[] }[] }
 
 function spriteVersion(app: AppContext, versionId: string) {
@@ -46,7 +46,7 @@ export function readSpritePack(app: AppContext, versionId: string) {
     status: version.status,
     style: params.style,
     cell: cellOf(params.style),
-    colourLimit: COLOUR_LIMIT[params.style],
+    colourLimit: colourLimitFor(params.style, params.colourLimit),
     palette: params.style === '8-bit' ? RETRO_PALETTE : null,
     ramps: params.style === '8-bit' ? RETRO_RAMPS : null,
     sprites,

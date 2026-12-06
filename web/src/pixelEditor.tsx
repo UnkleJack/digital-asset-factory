@@ -185,7 +185,7 @@ export function PixelEditor({ title, px, limit, palette, ramps, onSave, onClose,
                 <div key={r.name} className="row" style={{ gap: 3, marginBottom: 3 }}>
                   {r.colours.map((c) => <button key={c} title={`#${c}${r.name ? ` (${r.name})` : ''}`} onClick={() => { setColour(c); if (tool === 'eraser' || tool === 'picker') setTool('pencil'); }} style={{ width: 24, height: 24, padding: 0, background: `#${c}`, border: c === colour ? '2px solid var(--text)' : '1px solid var(--line)', borderRadius: 4 }} />)}
                 </div>))}
-                <p className="small muted" style={{ margin: '4px 0 0' }}>8-bit: these {palette.length} colours are the pack's shared palette. Use up to {limit} in one sprite, usually one row: dark, middle, light.</p>
+                <p className="small muted" style={{ margin: '4px 0 0' }}>8-bit: these {palette.length} colours are the pack's shared palette. You can use up to {limit} in one sprite, from any rows. (The app's own sprites use one row: dark, middle, light.)</p>
               </div>
             : <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
                 {used.map((c) => <button key={c} title={`#${c}`} onClick={() => setColour(c)} style={{ width: 24, height: 24, padding: 0, background: `#${c}`, border: c === colour ? '2px solid var(--text)' : '1px solid var(--line)', borderRadius: 4 }} />)}

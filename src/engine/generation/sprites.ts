@@ -47,13 +47,18 @@ export const SPRITE_STYLES = ['8-bit', '16-bit'] as const;
 export type SpriteStyle = (typeof SPRITE_STYLES)[number];
 /** Cell size per style: 8-bit sprites are 16 × 16, 16-bit sprites 32 × 32. */
 export const cellOf = (style: SpriteStyle) => (style === '16-bit' ? 32 : 16);
-/** The most colours one sprite may use in each style (see-through not counted). */
-export const COLOUR_LIMIT: Record<SpriteStyle, number> = { '8-bit': 3, '16-bit': 15 };
+/**
+ * The default most colours one sprite may use in each style (see-through not counted). The owner chose a loose limit on
+ * 2026-12-06: real 8-bit consoles allowed 3 colours per sprite palette but games stacked sprites to show more, and 16-bit
+ * consoles allowed 15. Each pack can set its own (Colours per sprite).
+ */
+export const COLOUR_LIMIT: Record<SpriteStyle, number> = { '8-bit': 8, '16-bit': 15 };
+export const colourLimitFor = (style: SpriteStyle, setting?: number | null) => setting ?? COLOUR_LIMIT[style];
 
 /**
  * The 8-bit style's fixed palette: ten ramps of dark, mid and light, chosen for this app (not copied from any
- * console). Every 8-bit sprite uses exactly one ramp, so a whole pack shares one 30-colour palette, as real
- * 8-bit games did, and each sprite keeps to 3 colours plus see-through.
+ * console). The app draws each 8-bit sprite from one ramp, so a pack shares one 30-colour palette and each sprite it
+ * draws has 3 colours plus see-through. You can mix ramps by hand, up to the pack's colour limit.
  */
 export const RETRO_RAMPS: { name: string; colours: [string, string, string] }[] = [
   { name: 'red', colours: ['3b1220', 'a8323a', 'f0a080'] },

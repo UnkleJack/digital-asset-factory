@@ -1,3 +1,4 @@
+import { loadModelFile } from '../models/service.ts';
 import type { AppContext } from '../../app/context.ts';
 import { productType } from '../producttypes/registry.ts';
 import type { TypeContext } from '../producttypes/types.ts';
@@ -87,6 +88,7 @@ export function buildContextFromSpec(app: AppContext, spec: SpecRow, title: stri
     brief: composeBrief(spec.brief, spec.brief_fields),
     licenseTier: spec.license_tier,
     loadReferenceImage: (id: string) => referenceImageAsPng(app, id),
+    loadModel: (id: string) => loadModelFile(app, id),
   };
 }
 
@@ -107,7 +109,7 @@ export function createProduct(app: AppContext, input: CreateProductInput, actor:
   const base = def.id === 'bundle' ? {} : { ...(def.defaultParams(app.clock.now()) as object), ...json<Record<string, unknown>>(template?.default_params, {}) };
   if (def.id !== 'bundle') delete (base as Record<string, unknown>).members;
   const params = resolveParams(def.id, base, input.params);
-  if (def.importOnly && !((params as { references?: unknown[] }).references ?? []).length) throw validation(`${def.name} are made from the Imports screen, from images you imported.`);
+  if (def.importOnly && !((params as { references?: unknown[]; models?: unknown[] }).references ?? (params as { models?: unknown[] }).models ?? []).length) throw validation(`${def.name} are made from the Imports screen, from what you imported.`);
   const paperParsed = PaperSchema.safeParse(input.paper ?? {});
   if (!paperParsed.success) throw validation('Invalid paper settings', zodIssues(paperParsed.error));
   const baseDesignSystemId = input.designSystemId ?? template?.default_design_system_id ?? app.db.value<string>('SELECT id FROM design_systems ORDER BY is_builtin DESC, created_at LIMIT 1');

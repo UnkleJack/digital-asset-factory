@@ -276,4 +276,27 @@ function describeFactory() {
     const prov = app.db.all<{ role: string; provenance: string }>('SELECT role, provenance FROM assets WHERE version_id = ?', r.versionId);
     assert.equal(madeBy(v.content_provenance, prov), 'human');
   });
+
+  test('colours per sprite is the owner\'s setting: 8 by default in 8-bit, 15 in 16-bit, and a pack can set its own', async () => {
+    const mk = async (params: Record<string, unknown>) => {
+      const made = createProduct(app, { productType: 'pixel-sprites', params: { sprites: 4, sheetColumns: 4, pixelScale: 1, ...params } });
+      startPipeline(app, made.version.id, { marketplaces: ['etsy'] });
+      await idle(app);
+      return { id: made.version.id, pack: readSpritePack(app, made.version.id) };
+    };
+    assert.equal((await mk({ style: '8-bit' })).pack.colourLimit, 8);
+    assert.equal((await mk({ style: '16-bit' })).pack.colourLimit, 15);
+    const custom = await mk({ style: '8-bit', colourLimit: 4 });
+    assert.equal(custom.pack.colourLimit, 4);
+    // Paint a sprite with 5 colours: QA warns (a warning, not a failure) and names the limit.
+    const g = decodePixels(custom.pack.sprites[0].px) as ReturnType<typeof generateSprite>['image'];
+    [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [255, 0, 255]].forEach((c, i) => g.data.set([...c, 255], (6 * 16 + 4 + i) * 4));
+    const { newVersionId } = editVersion(app, custom.id, { content: { ...custom.pack.content, art: [{ px: encodePixels(g), from: 'edited' }, null, null, null] }, note: 'many colours' });
+    await idle(app);
+    const warn = app.db.get<{ passed: number; severity: string; message: string }>("SELECT r.passed, r.severity, r.message FROM qa_results r JOIN qa_runs q ON q.id = r.qa_run_id WHERE q.version_id = ? AND r.check_code = 'sprite_colours'", newVersionId)!;
+    assert.deepEqual({ passed: warn.passed, severity: warn.severity }, { passed: 0, severity: 'warning' });
+    assert.match(warn.message, /More than 4 colours/);
+    assert.notEqual(getVersion(app.db, newVersionId).status, 'qa_failed', 'more colours never blocks a pack');
+  });
 }
+
