@@ -83,7 +83,7 @@ function ListingEditor({ id, onClose }: { id: string; onClose: () => void }) {
             <label className="f">Description <span className="muted">{f.description.length} chars</span><textarea rows={14} value={f.description} onChange={(e) => setDraft({ ...f, description: e.target.value })} /></label>
             {l.validation.issues.length > 0 && <div className="err">{l.validation.issues.map((i: any) => `${i.field}: ${i.message}`).join('; ')}</div>}
             {l.validation.notes.length > 0 && <p className="small muted">{l.validation.notes.join(' · ')}</p>}
-            {rules?.unverifiedRules?.length > 0 && <p className="small muted">Some limits for {label(l.marketplace)} ({rules.unverifiedRules.join(', ')}) could not be confirmed from official sources; they are conservative defaults you can change in Settings → Marketplaces.</p>}
+            {rules?.unverifiedRules?.length > 0 && <p className="small muted">Some limits for {label(l.marketplace)} ({rules.unverifiedRules.join(', ')}) could not be confirmed from official sources; they are conservative defaults you can change in Settings → Selling → Marketplaces.</p>}
             <p className="small muted">Copy written by {generatorLabel(l.provenance.generator, l.provenance.model)}{l.provenance.editedAt ? `, last edited ${ago(l.provenance.editedAt)}` : ''}.</p>
             {err && <div className="err">{err}</div>}
             <div className="modal-foot"><button onClick={onClose}>Close</button><button className="primary" disabled={!draft} onClick={save}>Save changes</button></div>

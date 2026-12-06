@@ -21,7 +21,7 @@ export async function warningHelp(app: AppContext, versionId: string, checkCode:
   const warning = openWarnings(app, versionId).find((w) => w.check_code === checkCode);
   if (!warning) throw notFound('Open QA warning', checkCode);
   const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
-  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'AI help needs an AI provider key (Settings → AI providers).');
+  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'AI help needs an AI provider key (Settings → AI).');
   const details = String(warning.details ?? '').slice(0, 1500);
   if (!warning.message) throw validation('This warning has no message to explain.');
   const r = await structuredCall(app, {

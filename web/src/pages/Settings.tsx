@@ -7,12 +7,43 @@ import { CompactList } from '../compact.tsx';
 import { ActionButton, Async, Card, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { AI_PROVIDER_LABELS, bytes, fmtDate, label, providerLabel } from '../format.ts';
 
+/**
+ * Eight tabs instead of sixteen (owner, 2026-12-05: "combine compliance, scoring and QA"; "too many pages, combine
+ * and tuck away"). Each tab shows its parts one under another, each with its own Save. Old links (?tab=qa) still
+ * work: they open the tab that now holds that part and scroll to it.
+ */
 const TABS = [
-  { id: 'general', label: 'General' }, { id: 'ai', label: 'AI providers' }, { id: 'integrations', label: 'Integrations' }, { id: 'generation', label: 'Generation' }, { id: 'rendering', label: 'Rendering' },
-  { id: 'qa', label: 'QA' }, { id: 'scoring', label: 'Scoring' }, { id: 'marketplaces', label: 'Marketplaces' }, { id: 'scheduler', label: 'Scheduler' }, { id: 'packing', label: 'Packing' },
-  { id: 'licensing', label: 'License text' }, { id: 'lifecycle', label: 'New editions' }, { id: 'compliance', label: 'Compliance' }, { id: 'analytics', label: 'Analytics' }, { id: 'backups', label: 'Backups' },
-  { id: 'system', label: 'System' },
+  { id: 'general', label: 'General' }, { id: 'ai', label: 'AI' }, { id: 'integrations', label: 'Integrations' }, { id: 'making', label: 'Making' },
+  { id: 'quality', label: 'Quality & rules' }, { id: 'selling', label: 'Selling' }, { id: 'backups', label: 'Backups' }, { id: 'system', label: 'System' },
 ];
+
+/** The parts each tab holds, in order. A part is a settings section, or one of the special panels below. */
+const PARTS: Record<string, string[]> = {
+  general: ['general'],
+  ai: ['ai', 'generation'],
+  integrations: ['integrations'],
+  making: ['rendering', 'packing', 'scheduler'],
+  quality: ['qa', 'scoring', 'compliance'],
+  selling: ['marketplaces', 'licensing', 'lifecycle', 'analytics'],
+  backups: ['backups'],
+  system: ['system'],
+};
+
+const PART_TITLES: Record<string, string> = {
+  ai: 'AI providers and keys', generation: 'Generation', rendering: 'Rendering (PDFs and previews)', packing: 'Packing (Factory floor)', scheduler: 'Scheduler',
+  qa: 'QA checks: finished products', scoring: 'Scoring: product ideas', compliance: 'Compliance: blocked words', marketplaces: 'Marketplaces and fees',
+  licensing: 'License text', lifecycle: 'New editions', analytics: 'Analytics suggestions',
+};
+
+/** Parts drawn by their own panel (no card title of their own), so they get a heading when they share a tab. */
+const PANEL_PARTS = new Set(['ai', 'integrations', 'general', 'backups', 'system']);
+
+/** Which tab holds a part: also how an old ?tab=qa link finds its new home. Logs moved to System earlier. */
+function tabOf(part: string): string {
+  if (part === 'logs') return 'system';
+  if (PARTS[part]) return part;
+  return Object.keys(PARTS).find((t) => PARTS[t].includes(part)) ?? 'general';
+}
 
 const HELP: Record<string, string> = {
   packing: 'How the Factory floor sorts approved products into packs (only items you approved in batch review, with any warnings accepted, are packed): how many carts are open at once (default 6), pack size, how closely tags must match to join a cart (the backlog pass uses the relaxed value), how many carts and packs one product may be in, and the cooldown before a product goes into another pack with mostly the same tags.',
@@ -31,24 +62,42 @@ const HELP: Record<string, string> = {
 
 export function Settings() {
   const [sp, setSp] = useSearchParams();
-  // The old Logs & audit tab is now two buttons on System, so an old link to it lands there.
-  const tab = sp.get('tab') === 'logs' ? 'system' : sp.get('tab') ?? 'general';
+  const asked = sp.get('tab') ?? 'general';
+  const tab = tabOf(asked);
   const st = useApi<any>('/settings');
   const lock = usePublishingLock();
+  // An old link to a part that now shares a tab scrolls to that part.
+  useEffect(() => {
+    if (asked === tab) return;
+    const t = setTimeout(() => document.getElementById(`part-${asked}`)?.scrollIntoView({ block: 'start' }), 60);
+    return () => clearTimeout(t);
+  }, [asked, tab, st.data]);
+  const parts = PARTS[tab];
   return (
     <div className="page">
       <PageHead title="Settings & integrations" sub="Stored on this computer. API keys stay in secure storage and are never shown again." />
       <Tabs tabs={TABS} value={tab} onChange={(t) => setSp({ tab: t })} />
-      {(tab === 'marketplaces' || tab === 'integrations') && <PublishingLockBanner lock={lock} onChange={st.reload} />}
-      {tab === 'ai' && <AiProviders onChanged={st.reload} />}
-      {tab === 'integrations' && <Integrations onChanged={st.reload} />}
-      {tab === 'general' && <GeneralTab onSaved={st.reload} />}
-      {tab === 'licensing' && <LicenseRepackaging />}
-      {tab === 'backups' && <Backups />}
-      {tab === 'system' && <><System /><div style={{ marginTop: 14 }}><LogButtons /></div><div style={{ marginTop: 14 }}><RemoteAccess /></div></>}
-      {!['general', 'ai', 'integrations', 'backups', 'system'].includes(tab) && <Async state={st}>{(d) => <SectionEditor key={tab} section={tab} value={d.settings[tab]} onSaved={st.reload} />}</Async>}
+      {(tab === 'selling' || tab === 'integrations') && <PublishingLockBanner lock={lock} onChange={st.reload} />}
+      {parts.length > 1 && <p className="small muted part-index">On this tab: {parts.map((p, i) => <span key={p}>{i ? ' · ' : ''}<a href={`#part-${p}`} onClick={(e) => { e.preventDefault(); document.getElementById(`part-${p}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{PART_TITLES[p] ?? label(p)}</a></span>)}</p>}
+      {parts.map((part) => (
+        <section key={part} id={`part-${part}`} className="settings-part">
+          {parts.length > 1 && PANEL_PARTS.has(part) && <h2 className="section-title">{PART_TITLES[part] ?? label(part)}</h2>}
+          <Part part={part} st={st} />
+        </section>
+      ))}
     </div>
   );
+}
+
+function Part({ part, st }: { part: string; st: any }) {
+  if (part === 'ai') return <AiProviders onChanged={st.reload} />;
+  if (part === 'integrations') return <Integrations onChanged={st.reload} />;
+  if (part === 'general') return <GeneralTab onSaved={st.reload} />;
+  if (part === 'backups') return <Backups />;
+  if (part === 'system') return <><System /><div style={{ marginTop: 14 }}><LogButtons /></div><div style={{ marginTop: 14 }}><RemoteAccess /></div></>;
+  const editor = <Async state={st}>{(d: any) => <SectionEditor key={part} section={part} value={d.settings[part]} onSaved={st.reload} />}</Async>;
+  if (part === 'licensing') return <><LicenseRepackaging /><div style={{ marginTop: 14 }}>{editor}</div></>;
+  return editor;
 }
 
 function SectionEditor({ section, value, onSaved }: { section: string; value: any; onSaved: () => void }) {
@@ -57,7 +106,7 @@ function SectionEditor({ section, value, onSaved }: { section: string; value: an
   const toast = useToast();
   useEffect(() => setDraft(value), [value]);
   return (
-    <Card title={label(section)} actions={<>
+    <Card title={PART_TITLES[section] ?? label(section)} actions={<>
       <ActionButton className="small" confirm="Reset this section to its defaults?" onClick={async () => { await api(`/settings/${section}/reset`, { body: {} }); toast('Reset to defaults'); onSaved(); }}>Reset to defaults</ActionButton>
       <button className="primary small" onClick={async () => { setErr(null); try { await api(`/settings/${section}`, { method: 'PATCH', body: draft }); toast('Saved'); onSaved(); } catch (e) { setErr(errorText(e)); } }}>Save</button>
     </>}>
@@ -335,7 +384,7 @@ function GeneralTab({ onSaved }: { onSaved: () => void }) {
               <PublishingLockBanner lock={lock} />
             </div>
             <div className={`banner ${s.general.aiPaused ? 'warn' : 'info'} row`} style={{ justifyContent: 'space-between', gap: 12 }}>
-              <span>{s.general.aiPaused ? <><b>AI is PAUSED.</b> No AI calls are made. Products are still made from the built-in content library and the app's own artwork; anything only an AI can do says AI is paused.</> : <><b>AI is ON.</b> Text and image AI are used where they are set up (Settings → AI providers).</>}</span>
+              <span>{s.general.aiPaused ? <><b>AI is PAUSED.</b> No AI calls are made. Products are still made from the built-in content library and the app's own artwork; anything only an AI can do says AI is paused.</> : <><b>AI is ON.</b> Text and image AI are used where they are set up (Settings → AI).</>}</span>
               <ActionButton className="small" onClick={() => save('general', { aiPaused: !s.general.aiPaused }, s.general.aiPaused ? 'AI turned back on' : 'AI paused')}>{s.general.aiPaused ? 'Turn AI back on' : 'Pause AI'}</ActionButton>
             </div>
           </div>

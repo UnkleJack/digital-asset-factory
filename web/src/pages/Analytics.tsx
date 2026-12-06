@@ -4,8 +4,30 @@ import { api, errorText, readFileText, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
 import { ActionButton, Async, Card, Empty, PageHead, Pill, useToast } from '../ui.tsx';
 import { label, money, pct, usd } from '../format.ts';
+import { RankBars, WeeklyBars, WeeklyLines, type Series } from '../charts.tsx';
 
 const SOURCE: Record<string, string> = { marketplace_api: 'Marketplace API', csv_import: 'CSV import', manual_entry: 'Entered manually', estimate: 'Estimate' };
+// Each source keeps its own colour slot whatever else is present, and estimates are dashed (never mistaken for real sales).
+const SOURCE_SLOT: Record<string, number> = { marketplace_api: 1, csv_import: 2, manual_entry: 3, estimate: 4 };
+
+function salesSeries(sales: Record<string, { orders: number[]; revenue_cents: number[] }>, metric: 'orders' | 'revenue_cents'): Series[] {
+  return Object.keys(SOURCE_SLOT).filter((k) => sales[k]).map((k) => ({ name: SOURCE[k], values: sales[k][metric], slot: SOURCE_SLOT[k], dashed: k === 'estimate' }));
+}
+
+function Trends({ m }: { m: any }) {
+  const s = m.series;
+  if (!s) return null;
+  return (
+    <Card title="Last 12 weeks" actions={<span className="small muted">Hover a week for its numbers.</span>}>
+      <div className="grid g2">
+        <WeeklyBars title="Products made and approved, per week" weeks={s.weeks} series={[{ name: 'Made (versions)', values: s.made, slot: 1 }, { name: 'Approved', values: s.approved, slot: 3 }, { name: 'Rejected', values: s.rejected, slot: 2 }]} />
+        <RankBars title="QA failure rate by product type" max={1} format={(v) => pct(v)} rows={m.production.qaByType.map((r: any) => ({ label: label(r.type), value: r.runs ? r.failed / r.runs : 0, note: `${r.failed} of ${r.runs}` }))} />
+        <WeeklyLines title="Orders per week, by source" weeks={s.weeks} series={salesSeries(s.sales, 'orders')} />
+        <WeeklyLines title="Revenue per week, by source" weeks={s.weeks} series={salesSeries(s.sales, 'revenue_cents')} format={(c) => money(c)} />
+      </div>
+    </Card>
+  );
+}
 
 export function Analytics() {
   const st = useApi<any>('/analytics', { poll: 20000 });
@@ -28,6 +50,7 @@ export function Analytics() {
       </Card>
       <Async state={st}>{(m) => (
         <>
+          <div style={{ marginTop: 14 }}><Trends m={m} /></div>
           <div className="grid g2" style={{ marginTop: 14 }}>
             <Card title="Production (last 30 days)">
               <div className="kv">
@@ -36,8 +59,6 @@ export function Analytics() {
                 <span>AI cost (estimate)</span><span>{usd(m.production.aiCost30?.usd ?? 0, 2)}{m.production.aiCost30?.unknown ? ` + ${m.production.aiCost30.unknown} runs with unknown price` : ''}</span>
                 <span>Failed jobs</span><span>{m.production.jobsFailed30}</span>
               </div>
-              <h3 style={{ marginTop: 14 }}>QA failure rate by product type</h3>
-              {m.production.qaByType.length ? <table className="t"><tbody>{m.production.qaByType.map((r: any) => <tr key={r.type}><td>{label(r.type)}</td><td className="right">{r.failed}/{r.runs} ({pct(r.failed / r.runs)})</td></tr>)}</tbody></table> : <p className="muted small">No QA runs yet.</p>}
               <h3 style={{ marginTop: 14 }}>Review decisions</h3>
               {m.production.decisionsByType.length ? <table className="t"><tbody>{m.production.decisionsByType.map((r: any, i: number) => <tr key={i}><td>{label(r.type)}</td><td><Pill value={r.decision} /></td><td className="right">{r.n}</td></tr>)}</tbody></table> : <p className="muted small">No decisions yet.</p>}
             </Card>

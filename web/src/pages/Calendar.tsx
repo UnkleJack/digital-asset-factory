@@ -14,7 +14,7 @@ function RefreshCard() {
   if (!d || (!d.items.length && !d.evergreen.length)) return null;
   return (
     <Card title={`Due for a new edition${d.items.length ? ` (${d.items.length})` : ''}`}>
-      <p className="small muted" style={{ marginTop: 0 }}>Approved dated products whose dates end within {d.leadDays} days or have already ended. A new edition is the same product with its dates moved on by exactly what it covered, in its own review batch. Change the window in Settings → New editions.</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Approved dated products whose dates end within {d.leadDays} days or have already ended. A new edition is the same product with its dates moved on by exactly what it covered, in its own review batch. Change the window in Settings → Selling → New editions.</p>
       {d.items.length === 0 ? <p className="small muted" style={{ margin: 0 }}>Nothing is due.</p> : (
         <table className="t"><thead><tr><th>Product</th><th>Covers</th><th>Status</th><th /></tr></thead>
           <tbody>{d.items.map((it: any) => (

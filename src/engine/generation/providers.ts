@@ -76,7 +76,7 @@ export class AnthropicTextProvider implements TextProvider {
 
   async generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('anthropic', 'unconfigured', 'No Anthropic API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('anthropic', 'unconfigured', 'No Anthropic API key is configured (Settings → AI).');
     const cfg = this.cfg();
     const client = new Anthropic({ apiKey: key, authToken: null, baseURL: cfg.baseUrl, timeout: cfg.timeoutMs, maxRetries: cfg.maxRetries });
     const useFallbacks = cfg.serverFallbacks && FALLBACK_MODELS.has(cfg.model) && new URL(cfg.baseUrl).hostname === 'api.anthropic.com';
@@ -107,7 +107,7 @@ export class AnthropicTextProvider implements TextProvider {
 
 export function mapAnthropicError(err: unknown): ProviderError {
   if (err instanceof ProviderError) return err;
-  if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) return new ProviderError('anthropic', 'auth', 'The API key was rejected. Check it in Settings → AI providers.', err);
+  if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) return new ProviderError('anthropic', 'auth', 'The API key was rejected. Check it in Settings → AI.', err);
   if (err instanceof Anthropic.RateLimitError) return new ProviderError('anthropic', 'rate_limit', 'Rate limited by the API; the job will retry later.', err);
   if (err instanceof Anthropic.APIConnectionTimeoutError) return new ProviderError('anthropic', 'timeout', 'The request timed out.', err);
   if (err instanceof Anthropic.APIConnectionError) return new ProviderError('anthropic', 'connection', 'Could not reach the API (offline or blocked network).', err);
@@ -127,7 +127,7 @@ export function mapAnthropicError(err: unknown): ProviderError {
  * shape, each with a free tier as of when this was wired up. All of them are optional
  * alternatives to Anthropic for text generation; "free" model availability and exact names
  * can change on the provider's side, so the model is just a setting, editable in
- * Settings → Generation.
+ * Settings → AI → Generation.
  */
 export const TEXT_PROVIDER_IDS = ['anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface'] as const;
 export type AiTextProviderId = (typeof TEXT_PROVIDER_IDS)[number];
@@ -144,7 +144,7 @@ export const TEXT_PROVIDER_META: Record<Exclude<AiTextProviderId, 'anthropic'>, 
   huggingface: { label: 'Hugging Face', secretName: 'huggingface_token', keysUrl: 'https://huggingface.co/settings/tokens' },
 };
 
-/** Where to create each API key, shown next to the key field in Settings → AI providers. `free` marks providers with a free tier. */
+/** Where to create each API key, shown next to the key field in Settings → AI. `free` marks providers with a free tier. */
 export const SECRET_KEY_LINKS: Partial<Record<SecretName, { url: string; free: boolean }>> = {
   anthropic_api_key: { url: 'https://console.anthropic.com', free: false },
   ...Object.fromEntries(Object.values(TEXT_PROVIDER_META).map((m) => [m.secretName, { url: m.keysUrl, free: true }])),
@@ -214,7 +214,7 @@ export class OpenAICompatibleTextProvider implements TextProvider {
 
   async generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError(this.id, 'unconfigured', `No ${this.label} API key is configured (Settings → AI providers).`);
+    if (!key) throw new ProviderError(this.id, 'unconfigured', `No ${this.label} API key is configured (Settings → AI).`);
     const cfg = this.cfg();
     const models = this.models();
     let lastErr: ProviderError | null = null;
@@ -451,7 +451,7 @@ export class RoutedTextProvider implements TextProvider {
     }
     if (failures.length > 1) throw allProvidersFailed(failures, lastErr);
     if (lastErr) throw lastErr;
-    throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No text provider answered.' : 'No AI text provider has an API key (Settings → AI providers).');
+    throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No text provider answered.' : 'No AI text provider has an API key (Settings → AI).');
   }
 
   /** Per configured provider in the chain: today's usage against its daily ceiling. Null when pacing is off. */
@@ -544,7 +544,7 @@ export class OpenAIImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('openai', 'unconfigured', 'No OpenAI API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('openai', 'unconfigured', 'No OpenAI API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -632,7 +632,7 @@ export class ReplicateImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('replicate', 'unconfigured', 'No Replicate API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('replicate', 'unconfigured', 'No Replicate API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -737,7 +737,7 @@ export class FalImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('fal', 'unconfigured', 'No Fal.ai API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('fal', 'unconfigured', 'No Fal.ai API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -829,7 +829,7 @@ export class GeminiImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('gemini', 'unconfigured', 'No Google AI Studio API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('gemini', 'unconfigured', 'No Google AI Studio API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -914,7 +914,7 @@ export class GrokImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('grok', 'unconfigured', 'No xAI API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('grok', 'unconfigured', 'No xAI API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -992,7 +992,7 @@ export class TogetherImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('together', 'unconfigured', 'No Together AI API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('together', 'unconfigured', 'No Together AI API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -1081,7 +1081,7 @@ export class HuggingFaceImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('huggingface', 'unconfigured', 'No Hugging Face token is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('huggingface', 'unconfigured', 'No Hugging Face token is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -1213,7 +1213,7 @@ export class OpenRouterImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('openrouter', 'unconfigured', 'No OpenRouter API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('openrouter', 'unconfigured', 'No OpenRouter API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -1427,7 +1427,7 @@ export class RoutedImageProvider implements ImageProvider {
     }
     if (failures.length > 1) throw allProvidersFailed(failures, lastErr);
     if (lastErr) throw lastErr;
-    throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No image provider answered.' : 'No AI image provider is configured (Settings → AI providers).');
+    throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No image provider answered.' : 'No AI image provider is configured (Settings → AI).');
   }
 
   chain(): ImageProvider[] {

@@ -124,7 +124,47 @@ export function metrics(app: AppContext) {
     byCategory: app.db.all(`SELECT c.name AS category, o.source_kind, sum(CASE WHEN o.metric = 'orders' THEN o.value ELSE 0 END) AS orders, sum(CASE WHEN o.metric = 'revenue_cents' THEN o.value ELSE 0 END) AS revenue_cents
       FROM performance_observations o JOIN products p ON p.id = o.product_id LEFT JOIN categories c ON c.id = p.category_id GROUP BY c.name, o.source_kind`),
   };
-  return { production, listings, sales, note: 'Sales figures are grouped by source (marketplace API, CSV import, manual entry, estimate) and are never combined.' };
+  return { production, listings, sales, series: weeklySeries(app), note: 'Sales figures are grouped by source (marketplace API, CSV import, manual entry, estimate) and are never combined.' };
+}
+
+const WEEKS = 12;
+
+/** Monday 00:00 UTC of the week holding `d`. */
+function weekStart(d: Date): Date {
+  const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
+  return x;
+}
+
+/**
+ * The last 12 weeks, week by week, for the Analytics charts (owner, 2026-12-05: "charts"). Sales stay split by
+ * source, exactly like the tables: a CSV import and an estimate are never added together. A week with nothing in
+ * it is a real 0 (nothing was made or recorded), not a guess.
+ */
+export function weeklySeries(app: AppContext) {
+  const first = weekStart(app.clock.now());
+  first.setUTCDate(first.getUTCDate() - 7 * (WEEKS - 1));
+  const weeks = Array.from({ length: WEEKS }, (_, i) => new Date(first.getTime() + i * 7 * 86_400_000).toISOString().slice(0, 10));
+  const since = first.toISOString();
+  const idx = (iso: string) => Math.floor((Date.parse(iso) - first.getTime()) / (7 * 86_400_000));
+  const zeros = () => new Array<number>(WEEKS).fill(0);
+  const bucket = (rows: { at: string; n: number }[]) => {
+    const out = zeros();
+    for (const r of rows) { const i = idx(r.at); if (i >= 0 && i < WEEKS) out[i] += r.n; }
+    return out;
+  };
+  const made = bucket(app.db.all<{ at: string; n: number }>('SELECT created_at AS at, 1 AS n FROM product_versions WHERE created_at >= ?', since));
+  const approved = bucket(app.db.all<{ at: string; n: number }>("SELECT min(decided_at) AS at, 1 AS n FROM approval_decisions WHERE decision = 'approved' AND decided_at >= ? GROUP BY version_id", since));
+  const rejected = bucket(app.db.all<{ at: string; n: number }>("SELECT min(decided_at) AS at, 1 AS n FROM approval_decisions WHERE decision = 'rejected' AND decided_at >= ? GROUP BY version_id", since));
+  // A sales row covers a period; it is counted in the week its period ends.
+  const salesRows = app.db.all<{ source_kind: string; metric: string; at: string; n: number }>("SELECT source_kind, metric, period_end AS at, value AS n FROM performance_observations WHERE metric IN ('orders','revenue_cents') AND period_end >= ?", since.slice(0, 10));
+  const sales: Record<string, { orders: number[]; revenue_cents: number[] }> = {};
+  for (const r of salesRows) {
+    const s = (sales[r.source_kind] ??= { orders: zeros(), revenue_cents: zeros() });
+    const i = idx(r.at.length === 10 ? `${r.at}T12:00:00.000Z` : r.at);
+    if (i >= 0 && i < WEEKS) s[r.metric as 'orders' | 'revenue_cents'][i] += r.n;
+  }
+  return { weeks, made, approved, rejected, sales };
 }
 
 interface Rec {

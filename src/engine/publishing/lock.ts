@@ -12,7 +12,7 @@ export function publishingLocked(app: AppContext): boolean {
   return !app.settings.get('marketplaces').publishingEnabled;
 }
 
-export const PUBLISHING_LOCKED_MESSAGE = 'Publishing is locked. Nothing can be posted or exported until you unlock it (Settings → Marketplaces, or the Unlock button at the top of Publishing).';
+export const PUBLISHING_LOCKED_MESSAGE = 'Publishing is locked. Nothing can be posted or exported until you unlock it (Settings → Selling → Marketplaces, or the Unlock button at the top of Publishing).';
 
 export function assertPublishingUnlocked(app: AppContext, what: string): void {
   if (publishingLocked(app)) throw new AppError('publishing_locked', `${what} is blocked. ${PUBLISHING_LOCKED_MESSAGE}`, { httpStatus: 409 });

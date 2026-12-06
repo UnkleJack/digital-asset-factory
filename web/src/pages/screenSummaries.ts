@@ -5,9 +5,9 @@
  */
 export const SCREEN_SUMMARIES: Record<string, string[]> = {
   dashboard: [
-    'The factory at a glance: what is being made, what is waiting for you, and what failed.',
-    'Click any number to go to that list.',
-    'New product starts something from scratch.',
+    'The start screen: every screen as a big button, in five groups (Make, Review, Sell, Learn, Settings), with live counts.',
+    'Below the buttons, the factory status: what is being made, what is waiting for you, and what failed.',
+    'New product starts something from scratch. The slim menu on the left goes everywhere too; ▶ shows its names.',
   ],
   calendar: [
     'Production plans make products by themselves each day, while the app is running.',

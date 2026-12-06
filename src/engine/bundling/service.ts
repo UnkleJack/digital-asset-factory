@@ -127,7 +127,7 @@ export async function suggestBundleCopy(app: AppContext, input: { productIds: st
   const ids = [...new Set(input.productIds)];
   if (ids.length < 2) throw validation('Pick at least two products first');
   const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
-  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'Title and description suggestions need an AI provider key (Settings → AI providers).');
+  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'Title and description suggestions need an AI provider key (Settings → AI).');
   const items = ids.map((id) => {
     const p = getProduct(app.db, id);
     const spec = p.current_version_id ? getSpec(app.db, getVersion(app.db, p.current_version_id).spec_id) : null;

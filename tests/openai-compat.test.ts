@@ -1,6 +1,6 @@
 // Covers the alternative free-tier text providers (OpenRouter, Groq, NVIDIA NIM, Cerebras,
 // Together AI) that all speak the same OpenAI-compatible /chat/completions shape, and the
-// router that lets Settings → Generation → Text provider switch between all of them plus
+// router that lets Settings → AI → Generation → Text provider switch between all of them plus
 // Anthropic without anything else in the app knowing which one is active.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -109,7 +109,7 @@ test('RoutedTextProvider dispatches by the active provider id and falls back to 
   assert.equal(router.id, 'anthropic', 'falls back to anthropic rather than throwing');
 });
 
-test('switching Settings → Generation → Text provider changes which API structuredCall and generateContent use, with honest provenance', async () => {
+test('switching Settings → AI → Generation → Text provider changes which API structuredCall and generateContent use, with honest provenance', async () => {
   const srv = await mockServer(() => ({ json: chatCompletion(JSON.stringify({ coverSubtitle: 'Free-tier content', habits: ['Walk', 'Read daily', 'Drink water', 'Stretch', 'Journal'], reflectionPrompt: 'What helped most?' })) }));
   servers.push(srv);
   const secrets = new MemorySecretStore();
