@@ -254,7 +254,7 @@ export const SettingsSchema = z.object({
     }).prefault({}),
     huggingfaceImage: z.object({
       model: z.string().min(1).default('black-forest-labs/FLUX.1-schnell'),
-      baseUrl: z.url().default('https://api-inference.huggingface.co/models'),
+      baseUrl: z.url().default('https://router.huggingface.co/hf-inference/models'),
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),
     }).prefault({}),
@@ -266,11 +266,12 @@ export const SettingsSchema = z.object({
     }).prefault({}),
     // Picture-reading AI: looks at the boxes drawn on page previews in reject and revise notes (review boxes).
     // It uses that provider's key, base address and time limit from its own settings above.
-    // Owner's pick (2026-11-10): NVIDIA, with meta/llama-3.2-90b-vision-instruct (on NVIDIA's model list and
-    // documented as taking pictures). Whether a free key covers it was not confirmed; use Test in Settings.
+    // Owner's pick (2026-11-10): NVIDIA. Its first model, meta/llama-3.2-90b-vision-instruct, was retired by
+    // NVIDIA (HTTP 410, live check 2026-12-06); nvidia/nemotron-3.5-super-vl-120b-a12b read the test picture
+    // correctly the same day on the owner's free key. Settings → AI → Check the free AIs re-checks.
     vision: z.object({
       provider: z.enum(['off', 'anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface']).default('nvidia'),
-      model: z.string().trim().max(200).default('meta/llama-3.2-90b-vision-instruct'),
+      model: z.string().trim().max(200).default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
     }).prefault({}),
     textPrices: z.record(z.string(), z.object({ inputPerMTok: z.number().min(0), outputPerMTok: z.number().min(0) })).default({
       'claude-opus-5-5': { inputPerMTok: 4, outputPerMTok: 20 },

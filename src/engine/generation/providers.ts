@@ -1097,7 +1097,10 @@ export class HuggingFaceImageProvider implements ImageProvider {
   }
 
   private async once(key: string, cfg: Settings['generation']['huggingfaceImage'], req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
-    const modelUrl = `${cfg.baseUrl.replace(/\/$/, '')}/${cfg.model}`;
+    // The old address (api-inference.huggingface.co) no longer resolves (checked live 2026-12-06); the same
+    // service now answers at router.huggingface.co/hf-inference/models.
+    const base = cfg.baseUrl.replace(/\/$/, '').replace(/^https:\/\/api-inference\.huggingface\.co\/models$/, 'https://router.huggingface.co/hf-inference/models');
+    const modelUrl = `${base}/${cfg.model}`;
     let res: Response;
     try {
       res = await fetch(modelUrl, {
@@ -1117,6 +1120,8 @@ export class HuggingFaceImageProvider implements ImageProvider {
       try { const j = JSON.parse(text); msg = j.error ?? msg; } catch {}
       if (res.status === 401 || res.status === 403) throw new ProviderError('huggingface', 'auth', `Token rejected: ${msg}`);
       if (res.status === 429) throw new ProviderError('huggingface', 'rate_limit', msg);
+      if (res.status === 402) throw new ProviderError('huggingface', 'budget_exceeded', 'Hugging Face now needs prepaid credits or a PRO plan to make pictures. Pick another image AI, or add credits on huggingface.co.');
+      if (res.status === 410) throw new ProviderError('huggingface', 'bad_request', `Hugging Face no longer serves "${cfg.model}" for free. Pick another image AI.`);
       if (res.status >= 500) throw new ProviderError('huggingface', 'server', msg);
       throw new ProviderError('huggingface', 'bad_request', msg);
     }
@@ -1178,6 +1183,8 @@ export class PollinationsImageProvider implements ImageProvider {
     if (!res.ok) {
       const text = await res.text();
       if (res.status === 429) throw new ProviderError('pollinations', 'rate_limit', text.slice(0, 200));
+      // Seen live 2026-12-06: HTTP 402 FREE_LIMIT, "1 image every 45 seconds per IP" without a key.
+      if (res.status === 402) throw new ProviderError('pollinations', 'rate_limit', /FREE_LIMIT/.test(text) ? 'Pollinations allows one free picture every 45 seconds from this computer. Try again in a minute.' : text.slice(0, 200));
       if (res.status >= 500) throw new ProviderError('pollinations', 'server', text.slice(0, 200));
       throw new ProviderError('pollinations', 'bad_request', text.slice(0, 200));
     }

@@ -15,6 +15,7 @@ import { int, parse, type Q, type P } from './util.ts';
 import { machineName } from '../../config/machine.ts';
 import { encodePng } from '../../storage/thumbnail.ts';
 import { resolveChromePath } from '../../config/chrome.ts';
+import { checkFreeAis, latestChecks } from '../../engine/generation/aiCheck.ts';
 
 export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps): void {
   s.get('/api/settings', async () => ({ settings: app.settings.all(), sections: SETTINGS_KEYS, machine: machineName(app) }));
@@ -93,6 +94,19 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
       audit(app.db, 'user', 'provider.tested', 'provider', provider, { ok: false });
       return { ok: false, provider, ms: Date.now() - started, error: errorMessage(err) };
     }
+  });
+
+  // "Check the free AIs": one real call each, results kept so Settings shows when each last worked.
+  s.get('/api/ai/checks', async () => latestChecks(app));
+  s.post('/api/ai/checks', async (req) => {
+    const { only } = parse(z.object({ only: z.enum(['image', 'vision']).optional() }), req.body ?? {}, 'AI check');
+    try {
+      const rows = await checkFreeAis(app, only);
+      audit(app.db, 'user', 'ai.checked', 'provider', only ?? 'all', { ok: rows.filter((r) => r.ok).length, of: rows.length });
+    } catch (err) {
+      throw validation(errorMessage(err));
+    }
+    return latestChecks(app);
   });
 
   s.get('/api/logs', async (req) => {
