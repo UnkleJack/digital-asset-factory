@@ -1,6 +1,6 @@
 # Research & opportunities
 
-**Route:** `/research` (three tabs) · **Sidebar:** Make · **Verification:** screen and tabs captured live (VERIFIED). Adding, scoring and producing from an idea was NOT exercised in this pass (code and Walkthrough only).
+**Route:** `/research` (three tabs) · **Menu:** Make · **Verification:** screen and tabs captured live (VERIFIED). Adding, scoring and producing from an idea was NOT exercised in this pass (code and Walkthrough only).
 
 This chapter also covers the three things that are *not* separate screens: **Opportunity details** (a pop-up), **Research data** (a tab) and **Scoring** (a tab).
 
@@ -45,7 +45,7 @@ Nothing. An empty list says "No opportunities".
 
 ### How scoring works tab
 ![How scoring works](../images/research-scoring.png)
-Each factor is a 0 to 10 value; the score is the weighted average of the factors that have values, scaled to 0 to 100. **Confidence** weights each piece of evidence by quality: measured 100 percent, external estimate 80, AI hypothesis 30, unknown 0. Weights and thresholds (default minimum score 60, minimum confidence 0.35) are set in Settings → Scoring.
+Each factor is a 0 to 10 value; the score is the weighted average of the factors that have values, scaled to 0 to 100. **Confidence** weights each piece of evidence by quality: measured 100 percent, external estimate 80, AI hypothesis 30, unknown 0. Weights and thresholds (default minimum score 60, minimum confidence 0.35) are set in Settings → Quality & rules → Scoring.
 
 ## 6. Step-by-step: from idea to product
 1. Press **Add opportunity**. Enter a title (for example "Ocean Explorer Word Search"), product type, audience, theme, keywords. **Save**.
@@ -70,7 +70,7 @@ Idea "Ocean Explorer Word Search": type Word search, theme Ocean, audience Kids.
 ## 10. Troubleshooting
 | Symptom | Fix |
 | --- | --- |
-| "Suggest ideas with AI" fails | Add an AI key (Settings → AI providers) |
+| "Suggest ideas with AI" fails | Add an AI key (Settings → AI) |
 | Score looks low | Add real research data; unknown factors cut confidence |
 | CSV rows skipped | Read the row-numbered list and fix the columns |
 

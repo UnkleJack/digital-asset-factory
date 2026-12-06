@@ -1,6 +1,6 @@
 # Production jobs
 
-**Route:** `/jobs` · **Sidebar:** Make · **Verification:** screen captured live (VERIFIED). Job names, statuses and retry rules read from the code (VERIFIED, code). Retry and Cancel buttons were NOT exercised.
+**Route:** `/jobs` · **Menu:** Make · **Verification:** screen captured live (VERIFIED). Job names, statuses and retry rules read from the code (VERIFIED, code). Retry and Cancel buttons were NOT exercised.
 
 ![Production jobs](../images/jobs.png)
 
@@ -30,7 +30,7 @@ Know the six steps of one product, in order: **Generate content, Generate artwor
 1. Open the product page; look at **Production steps**.
 2. Note which step shows Failed.
 3. Open Production jobs. Tick **Show finished jobs** if needed, find the row, click it, read the error.
-4. If the error says a key was rejected, fix it in Settings → AI providers. If it was transient, press **Retry**.
+4. If the error says a key was rejected, fix it in Settings → AI. If it was transient, press **Retry**.
 
 ## 7. Expected results
 A retried job moves to Queued, then Running, then Succeeded. The product advances.
@@ -45,7 +45,7 @@ A render job fails "Rendering failed: Target closed". That is a transient Chrome
 ## 10. Troubleshooting
 | Error text | Meaning |
 | --- | --- |
-| "Chrome was not found" | Install Chrome or set its path in Settings → Rendering |
+| "Chrome was not found" | Install Chrome or set its path in Settings → Making → Rendering |
 | "AI: None of the N providers could answer" | Every provider failed; read the per-provider reasons |
 | "Key rejected" | Re-enter the key |
 

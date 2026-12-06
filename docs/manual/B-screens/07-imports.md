@@ -1,6 +1,6 @@
 # Imports
 
-**Route:** `/imports` · **Sidebar:** Make · **Verification:** screen captured live (VERIFIED). Importing three pictures, a duplicate, and making a product from them was exercised through the app's API (VERIFIED). Dragging files in with the mouse was NOT exercised.
+**Route:** `/imports` · **Menu:** Make · **Verification:** screen captured live (VERIFIED). Importing three pictures, a duplicate, and making a product from them was exercised through the app's API (VERIFIED). Dragging files in with the mouse was NOT exercised.
 
 ![Imports](../images/imports.png)
 

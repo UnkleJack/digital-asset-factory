@@ -13,7 +13,7 @@ Use an **AI image provider** safely: test it first, make a small batch, and insp
 - Know that **each picture is a billed or rate-limited call** at most providers.
 
 ## Steps
-1. **Settings → AI providers → Test image provider.** It makes one real call and reports the provider and time. Do not continue unless it works. (It costs one call.)
+1. **Settings → AI → Test image provider.** It makes one real call and reports the provider and time. Do not continue unless it works. (It costs one call.)
 2. **New product → Coloring Pages → Illustrated coloring pages.** Theme **Ocean**, audience Kids 4-8, **Pages 6**, Fit sharp, Cover on.
 3. Create. Watch **Generate artwork**: it is the slow, costly step.
 4. When ready, open every page preview.

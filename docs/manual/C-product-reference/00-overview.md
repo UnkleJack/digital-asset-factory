@@ -42,7 +42,7 @@ On the New product form **every setting has a default**, so none is required to 
 ## Settings every type shares
 Title, **Design system**, **Fonts**, **Audience**, **Theme**, **Paper size**, **Orientation**, **Ink-saver grayscale**, **License** (Personal, Classroom, Commercial), the three **brief fields**, the free **Brief**, **variations** and **Prepare listings for**. Changing the audience changes the tone, reading level and (offline) which built-in lists are used. The theme changes titles, subtitles, listing keywords and (offline) word lists, but never the shapes of mandalas, mazes or patterns.
 
-## Default prices (Settings → Marketplaces, in cents)
+## Default prices (Settings → Selling → Marketplaces, in cents)
 Mandala 399 · Maze 349 · Word search 349 · Illustrated coloring 449 · Geometric pattern art 399 · Imported coloring 499 (fallback, no saved price) · Monthly calendar 499 · Weekly planner 599 · Daily planner 499 · Habit tracker 349 · To-do 299 · Cleaning schedule 349 · Home inventory 399 · Guided journal 599 · Goal planner 449 · Assignment tracker 349 · Timetable 299 · Reading log 349 · Budget planner 599 · Invoice 499 · Bundle 1299. These are starting numbers; the right price is your call.
 
 ## The 24 presets

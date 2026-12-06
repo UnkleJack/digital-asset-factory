@@ -1,6 +1,6 @@
 # Batch approval (and the batch review page)
 
-**Route:** `/batches` and `/batches/:id` · **Sidebar:** Sell · **Verification:** both pages captured live (VERIFIED). Approve, the QA-failed block, regenerate with no notes, hold, and a rejection with no AI key were exercised live through the app's API (VERIFIED). Drawing boxes and the AI reason check need an AI key (NOT VERIFIED).
+**Route:** `/batches` and `/batches/:id` · **Menu:** Review · **Verification:** both pages captured live (VERIFIED). Approve, the QA-failed block, regenerate with no notes, hold, and a rejection with no AI key were exercised live through the app's API (VERIFIED). Drawing boxes and the AI reason check need an AI key (NOT VERIFIED).
 
 ![Batch approval list](../images/batches.png)
 
@@ -48,7 +48,7 @@ Each item is one slim line. **Review** opens it; **Close** folds it. An open ite
 | **Hold for research** | Parks the item with a note ("check what the top 5 sellers charge") | Not a decision; nothing changes; no learning. Any real decision or **Release** ends it |
 | **Edit…** | Opens the product page | Editing cancels an existing approval |
 
-**Draw a box on a page** (in Reject, Return and Regenerate): drag up to 6 boxes on page previews. A box says *which part* is wrong, so the words need only say *what* ("too blurry" plus a box passes; "bad" plus a box does not). A picture-reading AI (Settings → Generation → Vision) describes each box; it has not run live yet.
+**Draw a box on a page** (in Reject, Return and Regenerate): drag up to 6 boxes on page previews. A box says *which part* is wrong, so the words need only say *what* ("too blurry" plus a box passes; "bad" plus a box does not). A picture-reading AI (Settings → AI → Generation → Vision) describes each box; it has not run live yet.
 
 **Warnings (yellow flags).** A box lists each. **Help me with this** asks the AI what it means and how to fix it (a suggestion only; needs a key). Either fix it, or tick **I accept these warnings** (optional note, kept in the audit log). **Approve unlocks once the box is ticked.**
 

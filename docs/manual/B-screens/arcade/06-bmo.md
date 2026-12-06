@@ -41,7 +41,7 @@ A proposal that you accept creates a world, task or product; saved ones wait und
 ## 10. Troubleshooting
 | Symptom | Fix |
 | --- | --- |
-| No answer | Add and test an AI key (Settings → AI providers) |
+| No answer | Add and test an AI key (Settings → AI) |
 
 ## 11. What happens next
 Back to the [Hub](01-hub-characters-and-worlds.md).
