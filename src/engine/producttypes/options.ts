@@ -39,7 +39,7 @@ const GROUP_OF: Record<string, keyof typeof GROUP_LABELS> = {
   // look and style
   detail: 'style', symmetry: 'style', motifSet: 'style', family: 'style', mode: 'style', density: 'style', invert: 'style', fit: 'style',
   // extras
-  spriteKind: 'content', style: 'style', sprites: 'size', pixelScale: 'style', sheetColumns: 'style',
+  copies: 'size', spriteKind: 'content', style: 'style', sprites: 'size', pixelScale: 'style', sheetColumns: 'style',
   cover: 'extras', notesPanel: 'extras', monthTabs: 'extras', solutions: 'extras',
 };
 const GROUP_ORDER = ['content', 'size', 'dates', 'style', 'extras'];
@@ -103,6 +103,7 @@ export const PARAM_HINTS: Record<string, string> = {
   invert: 'Light lines on a dark background.',
   fit: 'Fill the page edge to edge, or keep the picture sharp with a margin.',
   cover: 'Adds a cover page.',
+  copies: 'How many times the whole set of pages repeats (for example 12 for a year of monthly sets).',
   notesPanel: 'Adds a notes box on each month.',
   monthTabs: 'Clickable month tabs on each page (for tablets).',
   solutions: 'Adds answer pages at the back.',

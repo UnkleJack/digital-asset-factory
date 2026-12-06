@@ -1,3 +1,4 @@
+import { loadCustomTypes } from '../engine/producttypes/custom.ts';
 import { Db } from '../db/sqlite.ts';
 import { migrate } from '../db/migrate.ts';
 import { resolvePaths } from '../config/paths.ts';
@@ -179,5 +180,7 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
       db.close();
     },
   };
+  // Product types built in the app join the built-in ones (Templates → Your product types).
+  loadCustomTypes(app);
   return app;
 }

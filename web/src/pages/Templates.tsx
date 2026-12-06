@@ -1,3 +1,4 @@
+import { YourProductTypes } from '../typeBuilder.tsx';
 import { useEffect, useState } from 'react';
 import { DENSITIES, MOODS, ORNAMENTS, coloursFromPicture, contrast, hexToHsl, hslToHex, paletteFrom, pick, type Mood, type Palette } from '../designStudio.ts';
 import { useSearchParams } from 'react-router';
@@ -64,7 +65,9 @@ function Types() {
   const [editing, setEditing] = useState<any>(null);
   return (
     <Async state={types}>{(list) => (
-      <div className="grid g2">{list.map((t) => {
+      <>
+      <YourProductTypes onChanged={types.reload} />
+      <div className="grid g2">{list.filter((t) => !t.id.startsWith('custom-')).map((t) => {
         const tpl = templates.data?.find((x) => x.product_type === t.id);
         return (
           <Card key={t.id} title={t.name} actions={tpl && t.id !== 'bundle' && <button className="small" onClick={() => setEditing({ tpl, type: t })}>Edit defaults</button>}>
@@ -77,6 +80,7 @@ function Types() {
       })}
       {editing && <TemplateEditor tpl={editing.tpl} type={editing.type} designs={designs.data ?? []} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); templates.reload(); }} />}
       </div>
+      </>
     )}</Async>
   );
 }
