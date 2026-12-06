@@ -159,6 +159,11 @@ Adopted 2026-11-03.
 | Holidays (19 regions, calculated or from published tables) | `src/engine/holidays/regions.ts` (sources listed at the top) |
 | Design studio (live sample, generators, mix and remix) | `web/src/designStudio.ts`, `DesignTokensEditor` in `web/src/pages/Templates.tsx`; `POST /api/design-systems/preview` |
 | Visual editor for a product's words | `web/src/contentEditor.tsx`; `src/engine/specification/editPreview.ts` (`POST /api/versions/:id/edit-preview`) |
+| 2D pixel sprites (8-bit and 16-bit) and their Unity package | generator `src/engine/generation/sprites.ts`, PNG writer `png.ts`, pixel text format `pixels.ts`, poses `poses.ts`; type `src/engine/producttypes/sprites.ts`; `.meta` and `.unitypackage` `src/engine/packaging/unity.ts` |
+| Sprite studio (edit pixels, redraw one, add poses, draw a pack) | `src/engine/sprites/studio.ts`, routes `src/server/routes/sprites.ts`; `web/src/spriteStudio.tsx`, `web/src/pixelEditor.tsx` |
+| Your product types (the type builder) | recipe type `src/engine/producttypes/recipe.ts`, saving and preview `custom.ts`, table `custom_product_types` (migration 023); `web/src/typeBuilder.tsx` |
+| Check the free AIs | `src/engine/generation/aiCheck.ts`, table `ai_checks` (migration 022); `FreeAiCheck` in `web/src/pages/Settings.tsx` |
+| Gumroad update, read-back and lost-create recovery | `src/engine/publishing/gumroad.ts` (`updateProduct`, `listProducts`, `refreshGumroadListings`) |
 | Tests | `tests/` (`npm test`) |
 | Mac Dock app (`npm run make-mac-app`) | `src/ops/macApp.ts` (bundle and launcher), `src/ops/macIcon.ts` (GAGE icon), `scripts/make-mac-app.ts`; built into `dist-mac/` (not in git) |
 | Security policy (how to report a problem privately) | `SECURITY.md` |
@@ -302,16 +307,22 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
   - **Visual editor** (item 38): the words as a form, the pages redrawn from the edits, red marks on fields the type doesn't allow, a warning for text that would be cut off; Save as new version or Save as a variation.
   - **Design studio and Template guide** (items 42, 43): a live sample page while editing a design; colours from one colour (five moods) or from a picture (read in the browser, never uploaded); font pairs; mix two designs; remix. Generated colours always read on paper. A "Start here" guide explains the four building blocks.
   - **Holidays** (item 41): 19 regions to mix (13 countries, US observances, Western and Orthodox Christian, Jewish, Lunar New Year, Diwali) on monthly calendars, and now on weekly and daily planners too. Every date is calculated or from a published table for the years it covers; Islamic holidays are not printed (moon sighting) and the form says so. Old products load unchanged.
+- **Stage 5 of the owner's 2026-12-05 list** (branch `claude/stage-5-builds`).
+  - **2D pixel sprites with a Unity package** (item 9): packs of 4 to 16 original sprites (creatures, spaceships, potions, robots, gems, or a mix) in two styles the owner asked for on 2026-12-06: **8-bit** (16 × 16, exactly 3 colours from one shared 30-colour palette of our own) and **16-bit** (32 × 32, rounded and shaded, up to 15 colours). Each pack ships transparent PNGs, a sprite sheet, any animation strips, Unity `.meta` files (point filtering, no compression, sheets already sliced), a `.unitypackage` and a PDF contact sheet. No AI: same seed, same sprites.
+  - **Sprite studio** (item 9, owner 2026-12-06: "edit or make custom brand new ones"): Edit pixels (pencil, eraser, fill, picker, mirror, flip, nudge, undo), Redraw this one, Add poses (idle, walk, jump, hurt, attack, made from the sprite's own pixels and colours; side and back views are drawn by hand), Draw a new sprite, and Draw a sprite pack from blank grids (Human-made). Every change is a new version, drawn, checked and approved.
+  - **Your product types** (item 9): a builder on Templates → Product types. A type is a list of page blocks (lined, checklist, table, journal prompts, dot grid, square grid) with headings and page counts, previewed live. Saved types are offered in New product; each product keeps its own copy, so changing a type only affects later products. The app never makes these types on its own.
+  - **Check the free AIs** (items 30, 31): Settings → AI makes one real call to each free image AI and picture-reading model and keeps when each last worked. The first live run (2026-12-06, the owner's keys) found NVIDIA had retired the chosen picture reader (`meta/llama-3.2-90b-vision-instruct`, HTTP 410); `nvidia/nemotron-3.5-super-vl-120b-a12b` passed and is now the default. Pollinations works without a key but marks its pictures; Hugging Face pictures now need prepaid credits.
+  - **Gumroad** (item 29): every product is created as a draft (Gumroad's own CLI shows a create publishes at once otherwise, so "create as a draft" used to publish anyway), then enabled only if Publish immediately is on. Changes to words, price and tags can be sent later; Check listings on Gumroad reads back live, draft or deleted. Reading the owner's account was checked live on 2026-12-06.
 
 **Built but not proven live**
-- Of the AI providers, only NVIDIA text has worked with a real key (2026-11-05). On 2026-11-04 and 2026-11-05 the log showed the others failing:
-  - OpenAI images: out of credits.
-  - Hugging Face: could not be reached, or wanted pre-paid credits.
-  - OpenRouter: its key was rejected (missing).
-  - Groq: its Llama model was not found.
-- The picture-reading AI for boxes on reject notes (NVIDIA `meta/llama-3.2-90b-vision-instruct`, 2026-11-10) has only run against a stand-in and a mock server.
+- AI providers, as of the live check on 2026-12-06 (Settings → AI → Check the free AIs repeats it):
+  - Working: NVIDIA text (since 2026-11-05); NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b` reading pictures; Pollinations pictures, which carry its mark without a key.
+  - No key saved in the app: Gemini and Together (Together is the chosen first image AI, so pictures fall back).
+  - The saved OpenRouter key is not an OpenRouter key (they start `sk-or-`).
+  - Hugging Face: pictures need prepaid credits. OpenAI images: out of credits (2026-11-04).
+- The owner's saved picture reader is still the retired NVIDIA model until they press Use this one in Settings → AI.
 - Untested live: the rest of the providers, and the new TIDY MY NOTES and suggestion modes, which have only run against a stand-in AI.
-- Gumroad direct posting, the research digest email, Windows, hub mode and public access at `daf.promptpimps.com` have also never had a live run. Public access needs the owner's DNS move and Cloudflare set-up first.
+- Gumroad direct posting (reading the account works; making a product has not been tried live: it needs the owner's yes for a hidden test draft that is deleted at once), the research digest email, Windows, hub mode and public access at `daf.promptpimps.com` have also never had a live run. Public access needs the owner's DNS move and Cloudflare set-up first.
 
 **Data**
 - The Mac's `data/daf.sqlite` was replaced by an empty database on 2026-10-29, so product records were lost. The product folders survived.
@@ -319,12 +330,14 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 - `data/` has no backup off the Mac until a cloud-synced folder is chosen in Settings → Backups (the rolling backup goes there).
 
 **Not built yet**
-- HAPPY DAFFY milestone 10: new modules (8-bit and 16-bit sprites, Unity pipeline).
+- HAPPY DAFFY milestone 10: an arcade module for the sprites (the factory side, 8-bit and 16-bit packs with Unity files, is built in stage 5).
+- 3D: importing and packaging the owner's own models (decided 2026-12-05; not started).
 - A coding agent behind GAGE (item F).
 
 ## Article 9: What comes next, and what's undecided
 
 **Next, in order**
+0. **The 2026-12-05 list** (stages 1 to 5, pull requests #62 to #66): merge in order. Then in Settings → AI press **Check them now** and **Use this one** on the NVIDIA Nemotron picture reader; paste the Gemini and Together keys (Together is the first image AI); replace the OpenRouter key. Say yes to the hidden Gumroad test draft to prove making a product live. Still open from the list: the backup folder, and Cmd+Q on the app's Chrome so its cache can be cleared.
 1. **On the Mac:** `git pull`, `npm ci`, `npm run backup`, then `npm run restore-products` (dry run), then `-- --apply`. Then try `/arcade`. To get the Dock app, run `npm run make-mac-app`, drag `dist-mac/Asset Foundry.app` into Applications and keep it in the Dock.
 2. **Public access, if wanted** (owner request, 2026-11-06). After the pull request is reviewed and merged, follow `docs/PUBLIC_ACCESS.md`: move `promptpimps.com` DNS to Cloudflare (copying every IONOS record first), add the Cloudflare Access lock, enter `daf.promptpimps.com` in Settings → System, then start `cloudflared`. Try it from a phone on mobile data. The Mac must be awake with the app running.
 3. **Try the new AI help with the real NVIDIA key.** LET THE AI BUILD A WORLD already worked live on 2026-11-05. Still to try live:
@@ -376,3 +389,4 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 | 2026-12-05 | Articles 7 and 8 updated for stage 2: preview tabs and downloads, themes and text size, the General tab with Pause AI, shorter descriptions, the idea inbox (migration 021), and product settings tabs. |
 | 2026-12-06 | Articles 7 and 8 updated for stage 3: start screen and slim menu, Settings in eight tabs, Analytics charts; the stage 2 spelling fix. Article 3 is unchanged: the first screen is still called Dashboard (renaming it Home is the owner's call). |
 | 2026-12-06 | Articles 7 and 8 updated for stage 4: library sections and who-made-it labels, plain-words Research, Factory floor and scheduler (with stuck-run repair), fee calculator and QA help, in-app answers, Rework workbench, visual editor, design studio and Template guide, holidays for 19 regions. No migration. |
+| 2026-12-06 | Articles 7 and 8 updated for stage 5: 8-bit and 16-bit sprite packs with Unity files and the sprite studio, Your product types, Check the free AIs (with what the first live run found), Gumroad drafts, updates and read-back. Migrations 022 (`ai_checks`) and 023 (`custom_product_types`). |

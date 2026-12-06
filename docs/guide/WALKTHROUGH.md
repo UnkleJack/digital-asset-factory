@@ -289,6 +289,8 @@ This tab explains the maths. Each factor is a 0–10 value. The score is the wei
 
 **What it's for:** every product you have, its current version and where it is in production.
 
+**Sprite packs** (Game Assets). A pack holds 4 to 16 sprites in one of two styles: **8-bit** (16 × 16 pixels, 3 colours each from one shared retro palette) or **16-bit** (32 × 32, rounder and shaded, up to 15 colours). The buyer gets transparent PNGs, a sprite sheet, any animation strips, Unity import files and a `.unitypackage`, and a PDF contact sheet. **✎ Draw a sprite pack** (top of the page) starts one from blank grids: draw each sprite, name it, press **Make the pack**. It is labelled ✋ Human-made.
+
 **Sections:** a row of chips, one per product type with how many products it has, biggest first. Click one to list that type. Types with nothing yet (a new type included) sit behind **+ N types with nothing yet**.
 
 **Who made it:** every product has a badge. **✦ AI-made** means an AI wrote the words or drew the artwork. **⚙ App-made** means the app's built-in library or drawing code, with no AI. **✋ Human-made** means it was built from your own pictures brought in through Imports. The **Made by** menu filters the list. An edit keeps the original maker.
@@ -372,6 +374,8 @@ Press **Create pack (N)**. The pack becomes its own product, with its own review
 ### The product page
 
 Click any product title anywhere in the app to open its page.
+
+**Sprite studio** (sprite packs only, the first tab): every sprite with **✎ Edit pixels** (pencil, eraser, fill, colour picker, mirror, flip, nudge, undo; 8-bit offers only the pack's palette and warns past 3 colours), **↻ Redraw this one** (keeps the others), **✦ Add poses** (idle, walk, jump, hurt and attack, made from the sprite's own pixels; you see them play before adding) and **Remove**. **+ Draw a new sprite** adds one from a blank grid. Animations play in a loop; click a frame to edit it, **+ frame** to add one (draw side or back views yourself). Nothing changes until **Save as new version**, which is drawn, checked and goes to Batch approval.
 
 **Edit content** opens the visual editor: every line of words is a box, and every list can grow, shrink and be reordered. The first pages are redrawn from your edits a moment after each change. A box the product type doesn't allow turns red with the reason, and text that would be cut off is flagged before you save. **Save as new version** replaces this product's words; **Save as a variation** leaves it alone and makes a new product with your words. Raw JSON is still under **Advanced**. **Read it** beside the license opens the exact license a buyer gets.
 
@@ -485,6 +489,8 @@ When the AI writes, it sees up to 8 recent examples of the kind that fits the jo
 ## 9. Templates
 
 **What it's for:** the reusable parts that products are made from. The tabs are Product types, Design systems, Audiences, Themes and Categories.
+
+**Your product types** (top of the Product types tab): **+ New product type** opens the builder. Give it a name, a category and a cover line, then add sections in page order: each is a block (lined page, checklist, table, journal prompts, dot grid or square grid) with a heading, a number of pages and, for checklists, tables and prompts, the items. Sample pages are drawn as you change it, with a warning if text would be cut off. **Save product type** puts it in New product (**Make one** opens it there). Products of the type can repeat the set (**Copies**, for example 12 for a year). Changing a type only changes products made afterwards; **Archive** hides it from New product without breaking products already made.
 
 **Start here** (at the top until you hide it): the four building blocks, what each changes in a product, one thing to try for each, and a button to go there. **Show the guide** brings it back.
 
@@ -747,6 +753,10 @@ There are eight tabs. Where a tab holds several parts, a line at the top lists t
 An old link to a part (for example `/settings?tab=qa`) opens the tab that now holds it and scrolls to it.
 
 Each part is explained below. Many fields have a one-line plain explanation under them (Rendering, QA, Packing and the fees).
+
+**Check the free AIs** (AI tab): **Check them now** makes one real call to each free picture AI (asking for a simple cat outline) and each picture-reading model (showing it a red square), and keeps what happened and when each last worked. A picture reader that passes has **Use this one**. Free services change without notice, so check again when pictures or review boxes stop working.
+
+**Gumroad** (Integrations): with **Publish immediately** off, a new product is made as a hidden draft for you to switch on in Gumroad. **Check listings on Gumroad** reads back whether each product the app put there is live, a draft or deleted; it changes nothing on Gumroad, and the Publishing lock stops it.
 
 **What would I keep?** (top of **Selling**): type a price to see what Etsy, Gumroad and your own web shop take from one sale and what is left. It is after the marketplace's published fees only: advertising, tax, refunds and what the product cost to make are not included. **License text** has **Read** buttons for the three licenses, filled in as a buyer sees them.
 
