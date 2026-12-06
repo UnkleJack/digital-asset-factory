@@ -41,6 +41,7 @@ before(async () => {
   const secrets = new MemorySecretStore();
   await secrets.set('gumroad_token', TOKEN);
   app = bootstrap({ dataDir: tempDir(), secrets, logConsole: false, pacing: false });
+  app.settings.update('marketplaces', { publishingEnabled: true }); // publishing is locked by default; these tests are about what happens once it is unlocked
   app.settings.update('marketplaces', { gumroad: { apiBaseUrl: srv.url } });
   worker = createWorker(app);
   worker.start();

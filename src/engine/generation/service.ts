@@ -76,7 +76,9 @@ export async function structuredCall<T>(app: AppContext, req: { purpose: string;
   const brief = req.noBrief ? '' : learningBrief(app) + styleExamplesBrief(app, req.purpose);
   req.system = req.system + brief;
   const promptHash = sha256(`${req.system}\n---\n${req.prompt}`);
-  const maxTokens = req.maxTokens ?? g.anthropic.maxTokens;
+  // The setting is the ceiling for long answers: a call that asks for 3000 or more (worlds, listings, research, journals)
+  // gets at least the configured limit. Short answers (a reason check, a one-line fix) keep their small limit on purpose.
+  const maxTokens = req.maxTokens === undefined ? g.anthropic.maxTokens : req.maxTokens >= 3000 ? Math.max(req.maxTokens, g.anthropic.maxTokens) : req.maxTokens;
   const runIds: string[] = [];
   let lastErr: unknown = null;
   // Price the call at the dearest model it could land on: a backup provider may answer it.

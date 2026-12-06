@@ -136,6 +136,10 @@ Adopted 2026-11-03.
 | Hub mode and public access (the access-token sign-in, who counts as local) | `src/server/remote.ts`, used by `src/server/app.ts`; owner guide `docs/PUBLIC_ACCESS.md` |
 | Database migrations | `src/db/migrations/` (001 to 020; 008 is World Builder drafts, from pull request #13, 009 is rework marks, 010 is notes for the AI, from pull request #19, 013 is missions, 014 is tags on imports, 015 is the arcade play loop, from pull request #32, 016 is B.M.O. saved ideas, 017 is boxes on reject notes, 018 is the reason for dropping a refused note, 019 is mission reports, and 020 is the publishing upgrades: the structured brief, the license tier, holds for research and the never-expires mark) |
 | Imports and their tags | `src/engine/references/service.ts` (`tagReferences`, `listTags`, `UNTAGGED`), `src/server/routes/references.ts`, `web/src/pages/Imports.tsx` |
+| Master Publishing lock (locked by default) | `src/engine/publishing/lock.ts`; the banner is `web/src/lock.tsx` |
+| License page in every PDF, and the license-currency check | `src/engine/packaging/licensePage.ts`, `src/engine/packaging/licenseCheck.ts` (QA check `license_current`) |
+| Rolling backup, its folder and the look inside | `src/ops/backup.ts`, Settings → Backups (`settings.backups.folder`) |
+| Arcade OPTIONS panel (test credits) | `web/src/arcade/Options.tsx` |
 | Tests | `tests/` (`npm test`) |
 | Mac Dock app (`npm run make-mac-app`) | `src/ops/macApp.ts` (bundle and launcher), `src/ops/macIcon.ts` (GAGE icon), `scripts/make-mac-app.ts`; built into `dist-mac/` (not in git) |
 | Security policy (how to report a problem privately) | `SECURITY.md` |
@@ -246,6 +250,17 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 - Tests: 237 tests, 237 pass, 0 skipped, 0 fail (branch `claude/import-tags`: `main` plus tags on imports, so migrations run 001 to 016 with no gap; run on the Mac, 2026-11-10).
   - Branch `claude/project-thread-0ypv1z` (boxes on reject notes, migration 017), run in a Linux cloud session on 2026-11-10: 245 tests, 240 pass, 2 skipped, 3 fail. The 3 are the macOS app-launcher tests, which fail the same way on `main` there because they need a Mac. Not yet run on the Mac.
 
+- **Stage 1 of the owner's 2026-12-05 list** (branch `claude/stage-1-safety-quick-wins`; plan in the owner's 43-item list).
+  - **Publishing lock** (item 26): one master switch, `marketplaces.publishingEnabled`, **locked by default**. While locked, nothing is posted, no export package is made, auto-publish after approval does nothing and the Gumroad sales pull is skipped. A banner on Publishing, Marketplace listings and Settings (Marketplaces, Integrations) shows it with an Unlock button that asks first. Recording a publication made by hand is bookkeeping and stays allowed.
+  - **Sharp arcade text** (item 2): the glow on letters, the scrolling scanlines, the glare and the screen flicker are gone. Hard drop shadows on the title stay. Spec G1 (always dark) is unchanged.
+  - **Longer AI answers** (item 4): the default limit is 32000 (was 16000). Calls that ask for 3000 or more (worlds, listings, research, journals, the digest) now get at least the setting; short answers keep their small limits.
+  - **Finished missions are archived** (item 7): a done mission leaves the list for a collapsed Archive, with only Restore. No database change.
+  - **No arcade tab in Settings** (item 18): the TEST credits number moved to an OPTIONS button on the cabinet. The spec's XP, pack bonus and failsafe values still have no screen; the arcade now says so instead of pointing at Settings.
+  - **Logs as pop-ups** (item 15): the application log and the audit trail are two buttons on Settings → System.
+  - **License in every package** (item 22): every PDF ends with a license and how-to-use page, and the ZIP keeps LICENSE.txt and HOW-TO-USE.txt. A hard release check, `license_current`, fails a product whose license in LICENSE.txt, the ZIP or the PDF no longer matches Settings → License text. Such products show as "needs repackaging with correct license" on their page and on the License text tab, with Repackage and Repackage all. Repackaging changes the files, so they need approving again. The year printed is the year packaged, so a new year alone marks nothing stale.
+  - **Rolling backup** (items 16 and 17): one backup, updated in place (database copied whole and checked; files copied only when new or changed, removed when the app no longer has them; the previous database copy kept beside it). Settings → Backups chooses its folder (a cloud-synced folder gives an off-computer copy), shows what is inside any backup, and can delete the old full copies. SQLite stays: the database is 6.5 MB; the space is product images.
+  - Tests: `tests/publishing-lock.test.ts`, `tests/license-package.test.ts`, `tests/backup-rolling.test.ts`. Chrome cannot start inside Claude's command sandbox, so tests that render are run outside it.
+
 **Built but not proven live**
 - Of the AI providers, only NVIDIA text has worked with a real key (2026-11-05). On 2026-11-04 and 2026-11-05 the log showed the others failing:
   - OpenAI images: out of credits.
@@ -259,7 +274,7 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 **Data**
 - The Mac's `data/daf.sqlite` was replaced by an empty database on 2026-10-29, so product records were lost. The product folders survived.
 - `npm run restore-products` was added on 2026-11-01 to re-register them. Running it on the Mac had not been confirmed as of 2026-11-03, and neither had `npm run tidy-folders`.
-- `data/` has no backup off the Mac.
+- `data/` has no backup off the Mac until a cloud-synced folder is chosen in Settings → Backups (the rolling backup goes there).
 
 **Not built yet**
 - HAPPY DAFFY milestone 10: new modules (8-bit and 16-bit sprites, Unity pipeline).
@@ -283,7 +298,7 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 - **A.** Answered 2026-11-03 and built: both. The owner builds from scratch, and the AI suggests and writes worlds. Sizing settings added 2026-11-10: an effort budget, and effort guesses based on the owner's own numbers on finished tasks. Open: whether to also record an "actual points" figure when a task is finished.
 - **B.** Answered 2026-11-10: use the spec's own recommendation for each of H1 to H18. The numbers the spec calls TBD start blank in Settings → arcade and do nothing until the owner sets them. The spec's open questions H1 to H18 (`docs/ASSET_FOUNDRY_UX_SPEC.md`, section H). These include the low-credit threshold, the pack bonus, the vagueness test, the QA checklist, the laziness thresholds and the XP values.
 - **C.** Answered 2026-11-10: B.M.O. is an advisor that can act. It sees a summary of real rows and can propose making a world, adding a task or starting a product; each runs only on the owner's YES. Still open: what the AI Chatbot can see and do beyond that. Questions about income, money owed and tax can't get definite answers until the factory holds that data.
-- **D.** An off-Mac backup for `data/`.
+- **D.** An off-Mac backup for `data/`. Answered 2026-12-05: the rolling backup goes to a cloud-synced folder the owner picks in Settings → Backups. Open: which folder.
 - **E.** Characters, settled 2026-11-03. Each is an original pixel design, and the two side characters face the middle. **GAGE**, the ninja, is IDE on the left. **B.M.O.**, the desk robot with a headset (an original design; only the name is borrowed, at the owner's request), is the AI Chatbot in the middle. **SPARKS**, the wizard, is DAF on the right. The names, roles and bios live in `src/engine/arcade/service.ts`. Custom portraits: the owner can upload their own image for any character on the Hub (under BIO, PORTRAIT & STATS), and it replaces the pixel art until removed (stored under `arcade/portraits/` in the asset folder). A character's job in the app today is to filter: picking one shows only worlds with tasks assigned to it. No AI runs behind any character yet.
 - **F. A coding agent behind GAGE** (owner's idea, 2026-11-05, placeholder only). GAGE could become a real coding agent for the owner. Nothing is designed. What it would run on and what it could touch are both undecided, and today's AI providers only exchange text, with no access to files or tools.
 - **G. What EYE, CRAFT, TASTE and PATIENCE mean.** The spec names the four character stats but never defines them, and their formulas are open (spec section H). They stay blank until decided.
@@ -314,3 +329,4 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 | 2026-11-12 | Article 8 updated for Try it first (sample on New product) and reading a mandala picture. |
 | 2026-11-17 | Articles 7, 8 and 9 updated for the publishing upgrades (migration 020): structured brief, license tiers, yearly refresh, marketing kit, competitors by family, profit after fees, Hold for research and clickable month tabs. |
 | 2026-11-17 | Article 8 corrected, as the owner asked: not every product type produces offline. Illustrated coloring needs an image provider, imported coloring needs the owner's pictures, and bundles need approved products. Article 7 lists the owner's operating manual (`docs/manual/`). |
+| 2026-12-05 | Articles 7, 8 and 9 updated for stage 1 of the owner's 43-item list: Publishing lock, sharp arcade text, longer AI answers, archived missions, arcade OPTIONS, logs as pop-ups, license in every package, rolling backup. |

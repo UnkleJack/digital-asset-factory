@@ -26,7 +26,7 @@ function LoadError({ what, error, onRetry }: { what: string; error: string; onRe
   );
 }
 function NotSet() {
-  return <span className="not-set" title="The spec leaves this value open. Set it in Settings → arcade when you decide.">NOT SET</span>;
+  return <span className="not-set" title="The spec leaves this value open, and there is no screen to set it yet.">NOT SET</span>;
 }
 function CreditWarning({ credits }: { credits?: { state: string; value: number; live: boolean } }) {
   if (!credits || credits.state === 'normal') return null;
@@ -570,7 +570,7 @@ export function CodexScreen({ character, onBack, onGo, onSoon }: { character: Ar
           <section className="hub-zone">
             <h3 className="zone-title">{data.character.displayName} · {data.character.role}</h3>
             <p className="big-pixel">CURRENT XP: {data.xp}{data.xpUnset ? <> <NotSet /></> : null}</p>
-            {data.xpUnset ? <p className="fine">No XP amounts are set yet, so what you learn is recorded below but adds no XP. Set amounts in Settings → arcade → xp.</p> : null}
+            {data.xpUnset ? <p className="fine">No XP amounts are set yet, so what you learn is recorded below but adds no XP. There is no screen to set the amounts yet.</p> : null}
             <div className="codex-stats">
               {(['eye', 'craft', 'taste', 'patience'] as const).map((s) => <span key={s} className="codex-stat">{s.toUpperCase()}: {data.stats[s] ?? <NotSet />}</span>)}
             </div>

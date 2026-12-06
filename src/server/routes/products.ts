@@ -26,6 +26,7 @@ import { PRESETS } from '../../engine/templates/presets.ts';
 import { BRIEF_MAX, BRIEF_FIELD_MAX } from '../../engine/producttypes/types.ts';
 import { withProfit } from '../../engine/listing/service.ts';
 import { refreshList, makeNextEdition, setEvergreen, productLifecycle } from '../../engine/lifecycle/refresh.ts';
+import { versionsNeedingRepackaging, licenseStatus, NEEDS_REPACKAGING } from '../../engine/packaging/licenseCheck.ts';
 import { int, parse, LIST_MAX, type Q, type P } from './util.ts';
 
 const CreateBody = z.object({
@@ -113,6 +114,32 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     addToBatch(app, batchId, version.id);
     startPipeline(app, version.id, { marketplaces: b.marketplaces });
     return { productId: product.id, versionId: version.id, batchId };
+  });
+
+  // License currency (owner, 2026-12-05): products whose packaged license no longer matches Settings → License text.
+  const repackage = (versionId: string): string => {
+    const v = getVersion(app.db, versionId);
+    if (v.status === 'in_progress') throw conflict('This version is still being made. Wait for it to finish, then repackage.');
+    if (['superseded', 'rejected'].includes(v.status)) throw conflict(`Version ${v.version_no} is ${v.status}; only the current version can be repackaged.`);
+    const marketplaces = [...new Set(listingsForVersion(app.db, versionId).map((l) => l.marketplace))];
+    startPipeline(app, versionId, { from: 'package', marketplaces });
+    audit(app.db, 'user', 'version.repackaged', 'version', versionId, { reason: NEEDS_REPACKAGING });
+    return versionId;
+  };
+  s.get('/api/license/needs-repackaging', async () => ({ label: NEEDS_REPACKAGING, items: versionsNeedingRepackaging(app) }));
+  s.get('/api/versions/:id/license', async (req) => ({ label: NEEDS_REPACKAGING, ...licenseStatus(app, (req.params as P).id) }));
+  s.post('/api/versions/:id/repackage', async (req) => ({ versionId: repackage((req.params as P).id) }));
+  s.post('/api/license/repackage-all', async () => {
+    const started: string[] = [];
+    const skipped: { versionId: string; reason: string }[] = [];
+    for (const item of versionsNeedingRepackaging(app)) {
+      try {
+        started.push(repackage(item.versionId));
+      } catch (err) {
+        skipped.push({ versionId: item.versionId, reason: (err as Error).message });
+      }
+    }
+    return { started: started.length, skipped };
   });
 
   s.get('/api/products/:id', async (req) => {

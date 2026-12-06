@@ -1,5 +1,6 @@
 import { basename } from 'node:path';
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString, PDFHexString } from 'pdf-lib';
+import { licenseStatus, NEEDS_REPACKAGING } from '../packaging/licenseCheck.ts';
 import { unzipSync, strFromU8 } from 'fflate';
 import type { AppContext } from '../../app/context.ts';
 import { productType } from '../producttypes/registry.ts';
@@ -263,6 +264,11 @@ export async function runReleaseQa(app: AppContext, versionId: string): Promise<
   const zip = assets.find((a) => a.kind === 'package_zip');
   const license = assets.find((a) => a.kind === 'license');
   add('license_present', 'hard', !!license && app.assets.exists(license), license ? 'License file included' : 'No license file');
+  // The license in LICENSE.txt, inside the ZIP and on the PDF's last page must all match the current License text.
+  if (license) {
+    const lic = licenseStatus(app, versionId);
+    add('license_current', 'hard', lic.ok, lic.ok ? 'The license matches Settings → License text in LICENSE.txt, the ZIP and the PDF' : `This product ${NEEDS_REPACKAGING}: ${lic.problems.join('; ')}`, lic.problems);
+  }
   // The classroom and commercial licenses ship with draft wording nobody has approved. Edit it in Settings → License text.
   const tier = getSpec(app.db, getVersion(app.db, versionId).spec_id).license_tier;
   if (tier !== 'personal') {

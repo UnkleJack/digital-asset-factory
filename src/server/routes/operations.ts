@@ -13,6 +13,7 @@ import { textMode } from '../../engine/generation/service.ts';
 import { adapters } from '../../engine/publishing/adapters.ts';
 import { json } from '../../db/sqlite.ts';
 import { publishListing } from '../../engine/publishing/service.ts';
+import { publishingLocked } from '../../engine/publishing/lock.ts';
 import { errorMessage, validation } from '../../core/errors.ts';
 import { int, parse, LIST_MAX, totalHeader, type Q, type P } from './util.ts';
 import { submitWithReason, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote } from '../../engine/approval/reasonQueue.ts';
@@ -217,7 +218,7 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     // A note was written: once 10 have piled up, the AI reads them all in the background.
     if (b.notes?.trim() || b.warningNote?.trim()) void maybeDigest(app);
     const g = app.settings.get('marketplaces').gumroad;
-    if (b.decision !== 'approved' || !g.autoPublishEnabled || !g.autoPublishOnApproval) return result;
+    if (b.decision !== 'approved' || !g.autoPublishEnabled || !g.autoPublishOnApproval || publishingLocked(app)) return result;
     // Post approved Gumroad listings in the background; the outcome shows on the listing (Publishing page) and in the log.
     const listings = app.db.all<{ id: string }>("SELECT l.id FROM approval_decisions d JOIN listings l ON l.id = d.listing_id WHERE d.id IN (SELECT value FROM json_each(?)) AND l.marketplace = 'gumroad' AND l.status NOT IN ('published_verified','published_manual','needs_reconciliation')", JSON.stringify(result.decisionIds));
     for (const l of listings) {

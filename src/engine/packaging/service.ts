@@ -12,6 +12,7 @@ import { sha256 } from '../../core/hash.ts';
 import { permanent } from '../../core/errors.ts';
 import { PAPER_SIZES_MM, type DesignTokens } from '../templates/library.ts';
 import type { TypeContext, ListingHints, LicenseTier } from '../producttypes/types.ts';
+import { appendLicensePage } from './licensePage.ts';
 import { pinImages, pinterestCopy, launchEmail, socialAndVideo, type MarketingInput } from './marketing.ts';
 
 const ZIP_MTIME = new Date('2000-01-01T00:00:00Z');
@@ -19,12 +20,12 @@ const PACKAGE_KINDS = new Set(['license', 'instructions', 'package_zip']);
 const PAPER_LABEL: Record<keyof typeof PAPER_SIZES_MM, string> = { letter: 'US Letter', a4: 'A4', a5: 'A5', 'half-letter': 'Half Letter', legal: 'US Legal' };
 
 /** The license wording for a tier, from Settings, with the shop name and year filled in. */
-export function licenseTextFor(app: AppContext, tier: LicenseTier): { text: string; settingsKey: string } {
+export function licenseTextFor(app: AppContext, tier: LicenseTier, year: number = app.clock.now().getUTCFullYear()): { text: string; settingsKey: string } {
   const l = app.settings.get('licensing');
   const g = app.settings.get('general');
   const raw = tier === 'classroom' ? l.classroomLicenseText : tier === 'commercial' ? l.commercialLicenseText : l.licenseText;
   const settingsKey = tier === 'classroom' ? 'licensing.classroomLicenseText' : tier === 'commercial' ? 'licensing.commercialLicenseText' : 'licensing.licenseText';
-  return { text: raw.replaceAll('{{shopName}}', g.shopName).replaceAll('{{year}}', String(app.clock.now().getUTCFullYear())), settingsKey };
+  return { text: raw.replaceAll('{{shopName}}', g.shopName).replaceAll('{{year}}', String(year)), settingsKey };
 }
 
 export function deliverableHash(assets: AssetRecord[]): string {
@@ -103,13 +104,17 @@ export async function packageVersion(app: AppContext, versionId: string): Promis
   if (!version.content) throw permanent('not_rendered', 'Cannot package a version without content');
   const dir = app.assets.versionDir(version.id);
   app.assets.removeVersionRole(versionId, ['listing_image', 'internal']);
-  const existing = app.assets.forVersion(versionId, 'deliverable').filter((a) => !PACKAGE_KINDS.has(a.kind));
-  const pdf = existing.find((a) => a.kind === 'pdf');
-  if (!pdf) throw permanent('not_rendered', 'Cannot package a version without a rendered PDF');
+  const rendered = app.assets.forVersion(versionId, 'deliverable').find((a) => a.kind === 'pdf');
+  if (!rendered) throw permanent('not_rendered', 'Cannot package a version without a rendered PDF');
   const hints = def.listingHints(ctx, version.content);
   const tier = spec.license_tier;
-  const { text: licenseText, settingsKey } = licenseTextFor(app, tier);
-  const license = app.assets.write(`${dir}/LICENSE.txt`, licenseText, { productId: product.id, versionId, kind: 'license', role: 'deliverable', mime: 'text/plain', provenance: { generator: 'license-template', settingsKey, tier } });
+  const year = app.clock.now().getUTCFullYear();
+  const { text: licenseText, settingsKey } = licenseTextFor(app, tier, year);
+  const license = app.assets.write(`${dir}/LICENSE.txt`, licenseText, { productId: product.id, versionId, kind: 'license', role: 'deliverable', mime: 'text/plain', provenance: { generator: 'license-template', settingsKey, tier, year, textSha: sha256(licenseText) } });
+  // Every PDF ends with the license and how-to-use page, so a buyer who keeps only the PDF still has the terms.
+  await appendLicensePage(app, ctx, rendered, product.title, licenseText, hints.usage);
+  const existing = app.assets.forVersion(versionId, 'deliverable').filter((a) => !PACKAGE_KINDS.has(a.kind));
+  const pdf = existing.find((a) => a.kind === 'pdf')!;
 
   const fileList: { name: string; detail: string; data: Uint8Array; zipPath: string }[] = existing.map((a) => ({
     name: basename(a.rel_path),

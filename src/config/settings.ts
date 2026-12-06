@@ -113,7 +113,8 @@ export const SettingsSchema = z.object({
     anthropic: z.object({
       model: z.string().min(1).default('claude-opus-5-5'),
       effort: effort.default('medium'),
-      maxTokens: z.number().int().min(256).max(64000).default(16000),
+      // Longest answer any text AI may write. Raised from 16000 on 2026-12-05 (owner request); longer calls are never cut below this.
+      maxTokens: z.number().int().min(256).max(64000).default(32000),
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),
       baseUrl: z.url().default('https://api.anthropic.com'),
@@ -325,6 +326,9 @@ export const SettingsSchema = z.object({
     }).prefault({}),
   }).prefault({}),
   marketplaces: z.object({
+    // Master Publishing lock (owner's decision, 2026-12-05). false = LOCKED: nothing is posted, exported or pulled.
+    // Locked is the default for now; the owner unlocks it deliberately (Publishing page or Settings → Marketplaces).
+    publishingEnabled: z.boolean().default(false),
     etsy: z.object({
       enabled: z.boolean().default(true),
       rules: ListingRulesSchema.default({
@@ -459,6 +463,11 @@ export const SettingsSchema = z.object({
     // such as daf.promptpimps.com. The tunnel connects from this computer, so without this list its
     // requests would look local. Requests to a listed address always need the access token. See docs/PUBLIC_ACCESS.md.
     publicHosts: z.array(z.string().trim().max(300).transform(normalizeHost).pipe(z.string().regex(HOSTNAME, 'Use a web address like daf.example.com'))).max(10).default(() => []),
+  }).prefault({}),
+  backups: z.object({
+    // Where the rolling backup goes (owner, 2026-12-05). Empty = data/backups/rolling on this computer. A full path to a
+    // cloud-synced folder (iCloud Drive, Google Drive, Dropbox) gives an off-computer copy with no extra steps.
+    folder: z.string().trim().max(1000).default(''),
   }).prefault({}),
   arcade: z.object({
     // The arcade's credit meter runs on this test number until live provider headroom is wired in

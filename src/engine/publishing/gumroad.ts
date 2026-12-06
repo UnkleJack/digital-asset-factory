@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { AppContext } from '../../app/context.ts';
 import { AppError } from '../../core/errors.ts';
 import { newId } from '../../core/ids.ts';
+import { publishingLocked } from './lock.ts';
 import { adapterFor, gumroadAdapter, OutcomeUnknownError, type AdapterInput, type MarketplaceAdapter, type PublishResult } from './adapters.ts';
 
 /*
@@ -235,6 +236,8 @@ export function adapterForApp(app: AppContext, id: string): MarketplaceAdapter {
  * Sales already imported are skipped (by sale id), so running it repeatedly is safe.
  */
 export async function syncGumroadSales(app: AppContext, opts: { sinceDays?: number } = {}): Promise<{ seen: number; imported: number; unmatched: number }> {
+  // The master Publishing lock stops the sales pull too, so nothing talks to Gumroad while it is engaged.
+  if (publishingLocked(app)) return { seen: 0, imported: 0, unmatched: 0 };
   const client = gumroadClientFor(app);
   if (!(await client.isConfigured())) return { seen: 0, imported: 0, unmatched: 0 };
   const since = new Date(app.clock.now().getTime() - (opts.sinceDays ?? 30) * 86_400_000).toISOString().slice(0, 10);

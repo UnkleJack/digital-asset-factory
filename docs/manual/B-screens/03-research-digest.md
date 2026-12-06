@@ -55,7 +55,7 @@ Platforms: etsy, teachers pay teachers. Taste: "Simple, calm printables for stud
 | --- | --- |
 | "Gmail refused the login" | Use the 16-letter app password and check the sending address |
 | "monthly web-search budget is used up" | Wait for next month or raise the cap |
-| Digest status "failed" | Check Settings → Logs & audit |
+| Digest status "failed" | Check Settings → System → Application log |
 
 ## 11. What happens next
 Saved ideas become opportunities: [Research & opportunities](04-research-and-opportunities.md).
