@@ -270,7 +270,8 @@ export function startPlanRun(app: AppContext, planId: string, slot: string, trig
 export function runPlanNow(app: AppContext, planId: string): string {
   getPlan(app, planId);
   if (app.db.get("SELECT 1 FROM plan_runs WHERE plan_id = ? AND status IN ('pending','running')", planId)) throw conflict('This plan already has a run in progress.');
-  return startPlanRun(app, planId, `manual:${new Date().toISOString()}`, 'manual')!;
+  // A short random tail keeps two runs started in the same millisecond from sharing one slot (a duplicate slot is refused).
+  return startPlanRun(app, planId, `manual:${new Date().toISOString()}:${Math.random().toString(36).slice(2, 6)}`, 'manual')!;
 }
 
 // ---------------------------------------------------------------- production run

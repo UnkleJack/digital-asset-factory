@@ -11,6 +11,18 @@ import { makeContext, deterministic, testRenderer, FONTS_DIR } from './helpers.t
 import type { ArtworkItem } from '../src/engine/producttypes/types.ts';
 
 const renderer = testRenderer();
+
+/** A real minimal .glb (one triangle). */
+const TRIANGLE_GLB = (() => {
+  const pos = Buffer.alloc(36); [0, 0, 0, 2, 0, 0, 0, 3, 1].forEach((v, i) => pos.writeFloatLE(v, i * 4));
+  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, buffers: [{ byteLength: 36 }], accessors: [{ count: 3, min: [0, 0, 0], max: [2, 3, 1] }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }] }));
+  const pad = (b: Buffer, f: number) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4, f)]);
+  const j = pad(json, 0x20), bn = pad(pos, 0);
+  const ch = (len: number, type: number, d: Buffer) => { const h = Buffer.alloc(8); h.writeUInt32LE(len, 0); h.writeUInt32LE(type, 4); return Buffer.concat([h, d]); };
+  const body = Buffer.concat([ch(j.length, 0x4e4f534a, j), ch(bn.length, 0x004e4942, bn)]);
+  const head = Buffer.alloc(12); head.write('glTF', 0, 'latin1'); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + body.length, 8);
+  return Buffer.concat([head, body]);
+})();
 after(() => renderer.close());
 
 const POINTS = { letter: [612, 792], a4: [595.28, 841.89], a5: [419.53, 595.28] } as const;
@@ -20,6 +32,8 @@ async function renderType(id: string, opts: Parameters<typeof makeContext>[1] = 
   const ctx = makeContext(def, opts);
   // Import-only types read your imported images; stand in a line-art PNG for each one.
   if (def.importOnly) ctx.loadReferenceImage = async (refId) => ({ png: await renderer.screenshotHtml(`<!doctype html><body style="margin:0;background:#fff"><svg width="600" height="600"><circle cx="300" cy="300" r="250" fill="none" stroke="#000" stroke-width="4"/></svg>`, 600, 600), widthPx: 600, heightPx: 600, provenance: { generator: 'imported', referenceId: refId } });
+  // Model packs read imported 3D files; stand in a real one-triangle .glb for each.
+  if (def.id === 'model-pack') ctx.loadModel = async (id) => ({ id, label: 'Test model', fileName: 'test-model.glb', format: 'glb', data: TRIANGLE_GLB, stats: { format: 'glb', triangles: 1, vertices: 3, materials: 1, textures: 0, animations: 0, size: [2, 3, 1], notes: [] }, notes: '', preview: null });
   const content = deterministic(def, ctx);
   const art: ArtworkItem[] = def.generateArtwork ? await def.generateArtwork(ctx, content, seededRandom(ctx.seed), null) : [];
   const out = await renderProduct(def, ctx, content, art, renderer, { fontsDir: FONTS_DIR, previewPages: 1, previewDpi: 48 });
@@ -37,6 +51,7 @@ const SMALL: Record<string, object> = {
   'word-search': { puzzles: 3 },
   'home-inventory': { rooms: ['Kitchen', 'Garage', 'Office'] },
   'imported-coloring': { references: ['ref_a', 'ref_b'] },
+  'model-pack': { models: ['mdl_a', 'mdl_b'] },
 };
 
 for (const def of productTypes().filter((t) => t.artwork !== 'ai-image' && t.id !== 'bundle')) {
