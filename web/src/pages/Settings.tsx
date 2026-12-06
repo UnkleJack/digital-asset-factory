@@ -370,12 +370,13 @@ function Integrations({ onChanged }: { onChanged: () => void }) {
           {gum && <div className="stack">
             <label className="check"><input type="checkbox" checked={gum.autoPublishEnabled} onChange={(e) => setGum({ ...gum, autoPublishEnabled: e.target.checked })} />Allow posting products to Gumroad from this app</label>
             <label className="check"><input type="checkbox" checked={gum.autoPublishOnApproval} disabled={!gum.autoPublishEnabled} onChange={(e) => setGum({ ...gum, autoPublishOnApproval: e.target.checked })} />Post automatically when I approve a batch item</label>
-            <label className="check"><input type="checkbox" checked={gum.publishLive} onChange={(e) => setGum({ ...gum, publishLive: e.target.checked })} />Publish immediately (off = create as a draft I switch on in Gumroad)</label>
+            <label className="check"><input type="checkbox" checked={gum.publishLive} onChange={(e) => setGum({ ...gum, publishLive: e.target.checked })} />Publish immediately (off = create as a hidden draft that I switch on in Gumroad)</label>
             <p className="small muted" style={{ margin: 0 }}>Direct posting is new and has not yet been confirmed against a live Gumroad account. Try it on one product first and check it in your Gumroad dashboard. Cover images can't be set through Gumroad's API; add one there if you want it.</p>
             <div className="row">
               <ActionButton className="primary small" onClick={async () => { await api('/settings/marketplaces', { method: 'PATCH', body: { gumroad: gum } }); toast('Saved'); settings.reload(); }}>Save</ActionButton>
               <ActionButton className="small" onClick={async () => setTests({ ...tests, gumroad: await api('/integrations/gumroad/test', { body: {} }) })}>Test token</ActionButton>
               <ActionButton className="small" onClick={async () => { const r = await api('/integrations/gumroad/sync-sales', { body: {} }); toast(`Sales checked: ${r.imported} new, ${r.seen} seen${r.unmatched ? `, ${r.unmatched} not from this app` : ''}`); }}>Pull sales now</ActionButton>
+              <ActionButton className="small" title="Reads back whether each product the app put on Gumroad is live, a draft, or deleted there. Changes nothing on Gumroad." onClick={async () => { const r = await api('/integrations/gumroad/refresh', { body: {} }); toast(r.locked ? 'Publishing is locked, so Gumroad was not contacted.' : `Checked ${r.checked} listing${r.checked === 1 ? '' : 's'} on Gumroad: ${r.changed} changed${r.removed ? `, ${r.removed} deleted there` : ''}`); }}>Check listings on Gumroad</ActionButton>
             </div>
             <TestResult r={tests.gumroad} />
           </div>}
