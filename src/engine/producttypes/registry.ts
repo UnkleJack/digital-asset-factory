@@ -10,11 +10,12 @@ import { bundleType } from './bundle.ts';
 import { importedColoring } from './imported.ts';
 import { geometricPatternArt } from './patterns.ts';
 import { assignmentTracker, timetable, readingLog } from './students.ts';
+import { pixelSprites } from './sprites.ts';
 
 const ALL: ProductTypeDefinition[] = [
   monthlyCalendar, weeklyPlanner, dailyPlanner, habitTracker, todoChecklist, cleaningSchedule, homeInventory,
   budgetPlanner, invoiceTemplate, guidedJournal, goalPlanner, mandalaColoring, mazeActivity, wordSearch, illustratedColoring, importedColoring, bundleType,
-  geometricPatternArt, assignmentTracker, timetable, readingLog,
+  geometricPatternArt, assignmentTracker, timetable, readingLog, pixelSprites,
 ];
 
 const BY_ID = new Map(ALL.map((t) => [t.id, t]));

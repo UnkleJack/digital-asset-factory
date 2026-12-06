@@ -259,3 +259,14 @@ export const READING_REVIEW_PROMPTS: Record<'general' | 'kids', string[]> = {
 export function readingKey(audienceName: string | undefined): 'general' | 'kids' {
   return (audienceName ?? '').toLowerCase().includes('kid') ? 'kids' : 'general';
 }
+
+// ---------------------------------------------------------------- 2D sprites (2026-12-06)
+
+/** Names for pixel sprites, by kind: an adjective and a noun each. Plain dictionary words, so the spelling check passes. */
+export const SPRITE_NAMES: Record<'creature' | 'ship' | 'potion' | 'robot' | 'gem', { adjectives: string[]; nouns: string[] }> = {
+  creature: { adjectives: ['Moss', 'Ember', 'Frost', 'Shadow', 'Sun', 'Storm', 'Pebble', 'Coral', 'Thorn', 'Amber', 'Cinder', 'Mist'], nouns: ['Beetle', 'Slime', 'Imp', 'Bat', 'Sprout', 'Toad', 'Crab', 'Moth', 'Spider', 'Owl', 'Newt', 'Snail'] },
+  ship: { adjectives: ['Swift', 'Iron', 'Silver', 'Crimson', 'Solar', 'Lunar', 'Thunder', 'Silent', 'Golden', 'Rapid', 'Distant', 'Bright'], nouns: ['Scout', 'Raider', 'Comet', 'Falcon', 'Lancer', 'Arrow', 'Hornet', 'Ranger', 'Shuttle', 'Cruiser', 'Pilot', 'Voyager'] },
+  potion: { adjectives: ['Healing', 'Mana', 'Swift', 'Stone', 'Fire', 'Frost', 'Shadow', 'Lucky', 'Giant', 'Tiny', 'Sleepy', 'Mystic'], nouns: ['Tonic', 'Elixir', 'Draught', 'Brew', 'Potion', 'Remedy', 'Philter', 'Cordial', 'Essence', 'Serum', 'Mixture', 'Flask'] },
+  robot: { adjectives: ['Rusty', 'Chrome', 'Tiny', 'Heavy', 'Clever', 'Brave', 'Steel', 'Copper', 'Laser', 'Rocket', 'Patrol', 'Helper'], nouns: ['Bot', 'Drone', 'Sentry', 'Walker', 'Guard', 'Worker', 'Scout', 'Pilot', 'Builder', 'Keeper', 'Runner', 'Watcher'] },
+  gem: { adjectives: ['Ruby', 'Sapphire', 'Emerald', 'Amber', 'Royal', 'Ancient', 'Starlit', 'Frozen', 'Burning', 'Hidden', 'Polished', 'Rare'], nouns: ['Gem', 'Crystal', 'Jewel', 'Stone', 'Shard', 'Prism', 'Diamond', 'Opal', 'Pearl', 'Garnet', 'Topaz', 'Quartz'] },
+};
