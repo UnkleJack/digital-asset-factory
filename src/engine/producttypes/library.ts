@@ -210,30 +210,7 @@ export function coloringKey(themeName: string | undefined): string {
   return 'general';
 }
 
-export const US_FEDERAL_HOLIDAYS = (year: number): Record<string, string> => {
-  const nth = (month0: number, weekday: number, n: number) => {
-    const first = new Date(Date.UTC(year, month0, 1)).getUTCDay();
-    return 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
-  };
-  const last = (month0: number, weekday: number) => {
-    const lastDay = new Date(Date.UTC(year, month0 + 1, 0));
-    return lastDay.getUTCDate() - ((lastDay.getUTCDay() - weekday + 7) % 7);
-  };
-  const k = (m0: number, d: number) => `${m0}-${d}`;
-  return {
-    [k(0, 1)]: "New Year's Day",
-    [k(0, nth(0, 1, 3))]: 'Martin Luther King Jr. Day',
-    [k(1, nth(1, 1, 3))]: "Washington's Birthday",
-    [k(4, last(4, 1))]: 'Memorial Day',
-    [k(5, 19)]: 'Juneteenth',
-    [k(6, 4)]: 'Independence Day',
-    [k(8, nth(8, 1, 1))]: 'Labor Day',
-    [k(9, nth(9, 1, 2))]: 'Columbus Day',
-    [k(10, 11)]: 'Veterans Day',
-    [k(10, nth(10, 4, 4))]: 'Thanksgiving',
-    [k(11, 25)]: 'Christmas Day',
-  };
-};
+// US federal holidays moved to src/engine/holidays/regions.ts with the other regions (2026-12-06).
 
 // ---------------------------------------------------------------- student types (2026-11-10)
 

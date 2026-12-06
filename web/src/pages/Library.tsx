@@ -132,7 +132,7 @@ function Spread({ types, onList }: { types: any[]; onList: () => void }) {
 }
 
 type ParamField = { options?: Array<string | number>; min?: number; max?: number };
-type ParamChoice = { values: string[]; multi: boolean; allowCustom: boolean; note?: string };
+type ParamChoice = { values: string[]; multi: boolean; allowCustom: boolean; note?: string; labels?: Record<string, string>; groupOf?: Record<string, string>; emptyText?: string };
 type OptionGroup = { id: string; label: string; keys: string[] };
 
 /**
@@ -169,9 +169,14 @@ function ParamField({ k, value, defaults, fd, hint, choice, onChange }: { k: str
     return (
       <div className="f" style={{ gridColumn: '1 / -1' }}>
         <span>{name} {help}</span>
-        <div className="chips">{all.map((x) => <button key={x} type="button" className={`chip${picked.includes(x) ? ' on' : ''}`} aria-pressed={picked.includes(x)} onClick={() => toggle(x)}>{x}</button>)}</div>
+        {(() => {
+          const chip = (x: string) => <button key={x} type="button" className={`chip${picked.includes(x) ? ' on' : ''}`} aria-pressed={picked.includes(x)} onClick={() => toggle(x)}>{choice.labels?.[x] ?? x}</button>;
+          if (!choice.groupOf) return <div className="chips">{all.map(chip)}</div>;
+          const heads = [...new Set(all.map((x) => choice.groupOf![x] ?? 'Other'))];
+          return heads.map((h) => <div key={h} style={{ marginTop: 6 }}><div className="small muted">{h}</div><div className="chips">{all.filter((x) => (choice.groupOf![x] ?? 'Other') === h).map(chip)}</div></div>);
+        })()}
         {choice.allowCustom && <div className="row" style={{ marginTop: 6 }}><input value={custom} placeholder="Add your own…" maxLength={30} onChange={(e) => setCustom(e.target.value)} /><button type="button" className="small" disabled={custom.trim().length < 2} onClick={() => { toggle(custom.trim()); setCustom(''); }}>Add</button></div>}
-        <span className="small muted">{picked.length ? `${picked.length} picked.` : 'None picked: the usual set is used.'} {choice.note ?? ''} {picked.length > 0 && <button type="button" className="linkish small" onClick={() => onChange({ ...value, [k]: undefined })}>Use the usual set</button>}</span>
+        <span className="small muted">{picked.length ? `${picked.length} picked.` : choice.emptyText ?? 'None picked: the usual set is used.'} {choice.note ?? ''} {picked.length > 0 && <button type="button" className="linkish small" onClick={() => onChange({ ...value, [k]: undefined })}>Use the usual set</button>}</span>
       </div>
     );
   }

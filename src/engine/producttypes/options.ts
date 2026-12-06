@@ -1,4 +1,5 @@
 import type { ProductTypeDefinition } from './types.ts';
+import { HOLIDAY_REGIONS, ISLAMIC_NOTE } from '../holidays/regions.ts';
 import { CLEANING, INVENTORY_ROOMS, WORD_LISTS, CHECKLISTS } from './library.ts';
 
 /**
@@ -11,7 +12,15 @@ import { CLEANING, INVENTORY_ROOMS, WORD_LISTS, CHECKLISTS } from './library.ts'
  *   on the form at all before (cleaning rooms, inventory rooms, word-search topic).
  */
 export interface OptionGroup { id: string; label: string; keys: string[] }
-export interface ParamChoice { values: string[]; multi: boolean; allowCustom: boolean; note?: string }
+export interface ParamChoice {
+  values: string[]; multi: boolean; allowCustom: boolean; note?: string;
+  /** Words to show instead of the stored value. */
+  labels?: Record<string, string>;
+  /** Chips shown under these headings, in this order. */
+  groupOf?: Record<string, string>;
+  /** What picking nothing means (default: the usual set is used). */
+  emptyText?: string;
+}
 
 const GROUP_LABELS: Record<string, string> = {
   content: "What's on the pages",
@@ -73,7 +82,7 @@ export const PARAM_HINTS: Record<string, string> = {
   endHour: 'Last hour on the daily schedule.',
   hour12: '12-hour times (1 PM) instead of 24-hour (13:00).',
   dated: 'Print real dates on each page, or leave the date blank.',
-  holidays: 'Which holidays are printed on the dates.',
+  holidays: 'Which holidays are printed on the dates. Pick any mix of countries, observances and faiths.',
   startTime: 'When the first lesson starts.',
   periodMinutes: 'Length of each lesson.',
   breakMinutes: 'Break between lessons.',
@@ -96,6 +105,17 @@ export const PARAM_HINTS: Record<string, string> = {
 /** More rooms for the home inventory than the built-in default list; any room can still be typed in. */
 const INVENTORY_ROOM_CHOICES = [...INVENTORY_ROOMS, 'Dining room', 'Kids room', 'Guest room', 'Laundry room', 'Attic', 'Basement', 'Outdoor / patio', 'Garden shed', 'Jewelry and valuables', 'Electronics', 'Collectibles'];
 
+/** Holidays on dated products (owner, 2026-12-05): any mix of regions; only calculated or published dates are printed. */
+const HOLIDAY_CHOICE: ParamChoice = {
+  values: HOLIDAY_REGIONS.map((r) => r.id),
+  multi: true,
+  allowCustom: false,
+  labels: Object.fromEntries(HOLIDAY_REGIONS.map((r) => [r.id, r.name])),
+  groupOf: Object.fromEntries(HOLIDAY_REGIONS.map((r) => [r.id, r.group])),
+  emptyText: 'None picked: no holidays are printed.',
+  note: ISLAMIC_NOTE,
+};
+
 export function paramChoices(t: ProductTypeDefinition): Record<string, ParamChoice> {
   switch (t.id) {
     case 'cleaning-schedule':
@@ -104,6 +124,10 @@ export function paramChoices(t: ProductTypeDefinition): Record<string, ParamChoi
       return { rooms: { values: INVENTORY_ROOM_CHOICES, multi: true, allowCustom: true, note: 'Pick 2 or more, or add your own.' } };
     case 'word-search':
       return { topic: { values: Object.keys(WORD_LISTS), multi: false, allowCustom: true, note: 'A listed topic has ready-made words; your own topic needs an AI key for its words.' } };
+    case 'monthly-calendar':
+    case 'weekly-planner':
+    case 'daily-planner':
+      return { holidays: HOLIDAY_CHOICE };
     case 'todo-checklist':
       return { topic: { values: ['weekly to-do', ...Object.keys(CHECKLISTS).filter((k) => k !== 'weekly to-do')], multi: false, allowCustom: true, note: 'A listed topic has ready-made sections; your own topic needs an AI key for them.' } };
     default:

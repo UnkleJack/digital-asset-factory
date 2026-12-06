@@ -1,10 +1,24 @@
 import { z } from 'zod';
-import { html } from '../rendering/html.ts';
+import { html, type SafeHtml } from '../rendering/html.ts';
 import { page, header, monthGrid, miniMonth, lines, box, checklist, timeBlocks, monthCells, ornament, tabStrip, type Tab } from '../rendering/components.ts';
 import { MONTH_NAMES, WEEKDAY_NAMES, daysInMonth, parseYmd, addDaysUtc, ymd } from '../../core/time.ts';
-import { US_FEDERAL_HOLIDAYS, WEEKLY_FOCUS_PROMPTS, DAILY_FOCUS_PROMPTS } from './library.ts';
+import { WEEKLY_FOCUS_PROMPTS, DAILY_FOCUS_PROMPTS } from './library.ts';
+import { HOLIDAY_REGIONS, HOLIDAY_REGION_IDS, holidaysInMonth, holidaysOn, normalizeRegions } from '../holidays/regions.ts';
 import { AI_SYSTEM_BASE, audienceLine, themeLine, revisionClause, shuffle, type ProductTypeDefinition, type QaFinding, type TypeContext } from './types.ts';
 import { coverPage, stdFooter, baseHints, PRINT_USAGE } from './common.ts';
+
+/** A small line naming the holidays on one date (weekly and daily planners); nothing when there are none. */
+function holidayNote(d: Date, regions: readonly string[]): SafeHtml | string {
+  const names = regions.length ? holidaysOn(d, regions) : [];
+  return names.length ? html`<div class="small holiday-note">${names.join(' · ')}</div>` : '';
+}
+
+/** The selling-point line about holidays, naming what is printed. */
+function holidaysLine(regions: readonly string[]): string {
+  if (!regions.length) return 'Clean dates without holidays';
+  const names = regions.map((id) => HOLIDAY_REGIONS.find((r) => r.id === id)?.name.replace(/:.*$/, '') ?? id);
+  return `Holidays marked: ${names.join(', ')}`;
+}
 
 const ymdString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 
@@ -15,16 +29,14 @@ function monthSeq(year: number, startMonth: number, count: number): { year: numb
   });
 }
 
-function holidaysFor(year: number, month0: number, mode: 'none' | 'us-federal'): Record<number, string> {
-  if (mode === 'none') return {};
-  const all = US_FEDERAL_HOLIDAYS(year);
-  const out: Record<number, string> = {};
-  for (const [k, v] of Object.entries(all)) {
-    const [m, d] = k.split('-').map(Number);
-    if (m === month0) out[d] = v;
-  }
-  return out;
+/** The chosen regions' holidays in one month, one label per day (several are joined). */
+function holidaysFor(year: number, month0: number, regions: readonly string[]): Record<number, string> {
+  const days = holidaysInMonth(year, month0, regions);
+  return Object.fromEntries(Object.entries(days).map(([d, names]) => [Number(d), names.join(' · ')]));
 }
+
+/** Old products saved 'none' or 'us-federal'; new ones save a list of regions. Both load the same way. */
+const HolidaysParam = z.preprocess((v) => normalizeRegions(v), z.array(z.enum(HOLIDAY_REGION_IDS)).max(HOLIDAY_REGION_IDS.length));
 
 function verifyMonthCells(year: number, month0: number, weekStart: 0 | 1): string | null {
   const cells = monthCells(year, month0, weekStart);
@@ -78,7 +90,7 @@ const CalParams = z.object({
   startMonth: z.number().int().min(1).max(12).default(1),
   months: z.number().int().min(1).max(24).default(12),
   weekStart: z.union([z.literal(0), z.literal(1)]).default(0),
-  holidays: z.enum(['none', 'us-federal']).default('none'),
+  holidays: HolidaysParam,
   cover: z.boolean().default(true),
   notesPanel: z.boolean().default(true),
   monthTabs: z.boolean().default(false),
@@ -157,7 +169,7 @@ Return coverSubtitle (one short line) and monthIntentions: exactly ${ctx.params.
   },
   qaText: (c) => [c.coverSubtitle, ...c.monthIntentions],
   listingHints: (ctx) => baseHints(ctx, ['calendar', `${ctx.params.year} calendar`, 'monthly calendar', 'wall calendar', 'desk calendar'],
-    [`${ctx.params.months} dated monthly pages`, ...(ctx.params.monthTabs ? ['Clickable month tabs on every page: tap a month to jump to it'] : []), ctx.params.weekStart === 1 ? 'Monday start weeks' : 'Sunday start weeks', ctx.params.holidays === 'us-federal' ? 'US federal holidays marked' : 'Clean dates without holidays', ctx.params.notesPanel ? 'Notes area and next-month preview on every page' : 'Large date boxes'],
+    [`${ctx.params.months} dated monthly pages`, ...(ctx.params.monthTabs ? ['Clickable month tabs on every page: tap a month to jump to it'] : []), ctx.params.weekStart === 1 ? 'Monday start weeks' : 'Sunday start weeks', holidaysLine(ctx.params.holidays), ctx.params.notesPanel ? 'Notes area and next-month preview on every page' : 'Large date boxes'],
     [`1 PDF (${ctx.params.months + (ctx.params.cover ? 1 : 0)} pages)`], PRINT_USAGE),
 };
 
@@ -169,6 +181,7 @@ const WeekParams = z.object({
   weekStart: z.union([z.literal(0), z.literal(1)]).default(1),
   cover: z.boolean().default(true),
   monthTabs: z.boolean().default(false),
+  holidays: HolidaysParam,
 });
 type WeekP = z.infer<typeof WeekParams>;
 const WeekContent = z.object({
@@ -224,7 +237,7 @@ Return coverSubtitle (one short line) and weeklyFocus: exactly ${ctx.params.week
       const ws = addDaysUtc(start, w * 7);
       const we = addDaysUtc(ws, 6);
       const days = Array.from({ length: 7 }, (_, i) => addDaysUtc(ws, i));
-      const dayBox = (d: Date) => html`<div class="box grow" data-date="${ymd(d)}"><div class="row" style="gap:2mm;align-items:baseline"><span class="h3">${WEEKDAY_NAMES[d.getUTCDay()]}</span><span class="small">${fmtShort(d)}</span></div>${lines(3)}</div>`;
+      const dayBox = (d: Date) => html`<div class="box grow" data-date="${ymd(d)}"><div class="row" style="gap:2mm;align-items:baseline"><span class="h3">${WEEKDAY_NAMES[d.getUTCDay()]}</span><span class="small">${fmtShort(d)}</span></div>${holidayNote(d, ctx.params.holidays)}${lines(3)}</div>`;
       pages.push(page(html`${nav(currentTab(plan, w))}${header(`Week of ${fmtShort(ws)} – ${fmtShort(we)}, ${we.getUTCFullYear()}`, content.weeklyFocus[w] ?? '', ornament(ctx.tokens))}
         <div class="row fill"><div class="col grow">${days.slice(0, 4).map(dayBox)}</div><div class="col grow">${days.slice(4).map(dayBox)}<div class="box grow soft"><div class="label">Top priorities</div>${checklist([], 4)}</div></div></div>${stdFooter(ctx, `Week ${w + 1}`)}`, '', ctx.params.monthTabs ? `w-${w}` : undefined));
     }
@@ -256,6 +269,7 @@ const DayParams = z.object({
   hour12: z.boolean().default(true),
   priorities: z.number().int().min(1).max(5).default(3),
   monthTabs: z.boolean().default(false),
+  holidays: HolidaysParam,
 });
 type DayP = z.infer<typeof DayParams>;
 const DayContent = z.object({
@@ -308,7 +322,7 @@ Return coverSubtitle, focusPrompts (exactly ${ctx.params.days} distinct one-line
       const d = p.dated && start ? addDaysUtc(start, i) : null;
       const title = d ? `${WEEKDAY_NAMES[d.getUTCDay()]}, ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCDate()}` : 'Daily Plan';
       const right = d ? html`<span class="pill">${d.getUTCFullYear()}</span>` : html`<span class="small">Date ________________</span>`;
-      return page(html`${nav(i)}${header(title, content.focusPrompts[i] ?? '', right)}
+      return page(html`${nav(i)}${header(title, content.focusPrompts[i] ?? '', right)}${d ? holidayNote(d, p.holidays) : ''}
         <div class="row fill">
           <div class="col" style="width:46%;flex:none"><div class="label">Schedule</div>${timeBlocks(p.startHour, p.endHour, p.endHour - p.startHour > 12 ? 60 : 30, p.hour12)}</div>
           <div class="col grow">
