@@ -1,6 +1,6 @@
 # Templates
 
-**Route:** `/templates` (five tabs) · **Sidebar:** Make · **Verification:** screen and tabs captured live (VERIFIED). Creating a design system and editing defaults were NOT exercised (code and Walkthrough only). The page's own title reads "Template library".
+**Route:** `/templates` (five tabs) · **Menu:** Make · **Verification:** screen and tabs captured live (VERIFIED). Creating a design system and editing defaults were NOT exercised (code and Walkthrough only). The page's own title reads "Template library".
 
 ![Templates, product types](../images/templates.png)
 

@@ -62,7 +62,7 @@ Stored in the **macOS Keychain** (service `digital-asset-factory`; the name must
 Used for the boxes you draw on reject notes. Default NVIDIA `meta/llama-3.2-90b-vision-instruct`; never run live.
 
 ## Cost
-Estimated from the AI price table (Settings → Generation → Advanced), not from invoices. Plans stop when their estimated cost passes the limit.
+Estimated from the AI price table (Settings → AI → Generation → Advanced), not from invoices. Plans stop when their estimated cost passes the limit.
 
 ---
 **Previous:** [QA checks](03-qa-checks.md) · **Next:** [Files and formats](05-files-and-formats.md)

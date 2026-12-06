@@ -73,7 +73,7 @@ export function ProductDetail() {
   );
 }
 
-/** Shown when the packaged license no longer matches Settings → License text (owner, 2026-12-05). */
+/** Shown when the packaged license no longer matches Settings → Selling → License text (owner, 2026-12-05). */
 function LicenseBanner({ versionId, reload }: { versionId: string; reload: () => void }) {
   const st = useApi<{ ok: boolean; problems: string[]; label: string }>(`/versions/${versionId}/license`);
   const toast = useToast();

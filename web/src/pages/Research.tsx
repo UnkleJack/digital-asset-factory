@@ -191,7 +191,7 @@ function OpportunityDrawer({ id, onClose }: { id: string; onClose: () => void })
                   <span className="right">{f.value ?? '—'} <Evidence kind={f.evidence} /></span>
                 </div>
               )) : <p className="muted">Press Re-score to compute a score from the evidence below.</p>}
-              {latest && <p className="small muted">Thresholds when scored: score ≥ {latest.thresholds.minScore}, confidence ≥ {latest.thresholds.minConfidence}. These are starting points you can change in Settings → Scoring. Unknown factors are left out of the score and lower the confidence.</p>}
+              {latest && <p className="small muted">Thresholds when scored: score ≥ {latest.thresholds.minScore}, confidence ≥ {latest.thresholds.minConfidence}. These are starting points you can change in Settings → Quality & rules → Scoring. Unknown factors are left out of the score and lower the confidence.</p>}
             </Card>
             <Card title="Your ratings" actions={<ActionButton className="small primary" disabled={!inputs} onClick={async () => { await api(`/opportunities/${id}`, { method: 'PATCH', body: { inputs: ins } }); await api(`/opportunities/${id}/score`, { body: {} }); setInputs(null); st.reload(); }}>Save & re-score</ActionButton>}>
               <p className="small muted" style={{ marginTop: 0 }}>Optional. A rating you enter overrides derived values for that factor. Say honestly where it comes from.</p>
@@ -268,7 +268,7 @@ function Rules() {
       <table className="t"><tbody>{Object.entries(d.rules).map(([k, v]: any) => <tr key={k}><td><b>{label(k)}</b></td><td>{v}</td></tr>)}</tbody></table>
       <h3 style={{ marginTop: 14 }}>Current weights and thresholds</h3>
       <pre>{JSON.stringify(d.settings, null, 2)}</pre>
-      <p className="small muted">Change them in Settings → Scoring. Thresholds are starting points, not rules.</p>
+      <p className="small muted">Change them in Settings → Quality & rules → Scoring. Thresholds are starting points, not rules.</p>
     </Card>
   )}</Async>;
 }

@@ -465,7 +465,7 @@ const TagSuggestions = z.object({ tags: z.array(z.object({ kind: z.enum(['theme'
 /** AI proposes extra tags (other buyers, occasions, styles) so a product can join more kinds of packs. Nothing is saved. */
 export async function suggestTags(app: AppContext, productId: string): Promise<Tag[]> {
   const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
-  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'Tag suggestions need an AI provider key (Settings → AI providers).');
+  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'Tag suggestions need an AI provider key (Settings → AI).');
   const title = app.db.value<string>('SELECT title FROM products WHERE id = ?', productId);
   if (!title) throw notFound('Product', productId);
   const have = productTags(app, productId);

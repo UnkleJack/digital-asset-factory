@@ -23,7 +23,7 @@ Alphabetical. Each term is also explained where it first appears. **Verification
 
 **D–H**
 
-- **Daily call limit.** A cap on AI calls per provider per day (Settings → Generation → pacing) to stay inside free allowances.
+- **Daily call limit.** A cap on AI calls per provider per day (Settings → AI → Generation → pacing) to stay inside free allowances.
 - **Dated / undated.** A planner with real printed dates, or generic pages.
 - **Deliverable.** A file the customer receives, as opposed to internal files (marketing kit, manifest).
 - **Design system.** A set of colours, fonts and layout rules.

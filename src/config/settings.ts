@@ -61,7 +61,7 @@ All designs are copyright {{year}} {{shopName}}. Fonts are licensed under the SI
 /*
  * DRAFT wording for the two extra license tiers (2026-11-17). The owner has not written or approved these, and a
  * license decides what a buyer is allowed to do, so QA raises a warning ("license_draft") on any product that ships
- * one of these unchanged. Edit the text in Settings → License text, and the warning goes away.
+ * one of these unchanged. Edit the text in Settings → Selling → License text, and the warning goes away.
  */
 export const LICENSE_CLASSROOM_DRAFT = `CLASSROOM USE LICENSE
 
@@ -346,7 +346,7 @@ export const SettingsSchema = z.object({
   }).prefault({}),
   marketplaces: z.object({
     // Master Publishing lock (owner's decision, 2026-12-05). false = LOCKED: nothing is posted, exported or pulled.
-    // Locked is the default for now; the owner unlocks it deliberately (Publishing page or Settings → Marketplaces).
+    // Locked is the default for now; the owner unlocks it deliberately (Publishing page or Settings → Selling → Marketplaces).
     publishingEnabled: z.boolean().default(false),
     etsy: z.object({
       enabled: z.boolean().default(true),

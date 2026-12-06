@@ -1,6 +1,6 @@
 # Analytics
 
-**Route:** `/analytics` · **Sidebar:** Sell · **Verification:** screen captured live after entering sample numbers (VERIFIED). CSV import and Gumroad sync were NOT run.
+**Route:** `/analytics` · **Menu:** Sell · **Verification:** screen captured live after entering sample numbers (VERIFIED). CSV import and Gumroad sync were NOT run.
 
 ![Analytics](../images/analytics.png)
 
@@ -18,7 +18,11 @@ A published listing (recorded in Publishing status) to attach numbers to.
 
 ## 5. Understand the interface
 - **Refresh recommendations:** looks for suggestions in your QA history, review decisions, recorded publications and sales. Each has kind, title, reasoning, evidence and confidence; **Accept** or **Dismiss** records your choice. They are suggestions only. Live, with no sales: "No recommendations yet. They need evidence."
-- **Production (last 30 days):** versions produced, average time to review-ready, estimated AI cost, failed jobs, **QA failure rate by product type** (live: Daily planner 1/3 (33%)), and **review decisions** by type.
+- **Last 12 weeks** (charts, added 2026-12-06; weeks run Monday to Sunday). Hover a week for its numbers, or open **Show as a table** under a chart.
+  - **Products made and approved, per week:** bars for versions made, approved and rejected.
+  - **QA failure rate by product type:** one bar per type, with "failed of runs" beside it.
+  - **Orders per week, by source** and **Revenue per week, by source:** one line per source. Sources are never added together; **estimates are dashed**. A week with nothing recorded is drawn at 0.
+- **Production (last 30 days):** versions produced, average time to review-ready, estimated AI cost, failed jobs, and **review decisions** by type.
 - **Sales and engagement by source:** totals per source (marketplace API, CSV import, **Entered manually**, estimate) and metric. Below: published listings per marketplace.
 - **By product** (once there are sales): orders, revenue and views per product and source.
 - **Import sales CSV:** pick the marketplace and choose the file. It needs a date column and a column identifying the listing (listing ID, address or title). Quantity, revenue, views and favourites are read when present. Rows are matched to listings you recorded as published; problem rows are listed by row number.
@@ -47,7 +51,7 @@ After entering views 240, orders 6 and revenue 2394 (cents), the table showed *E
 | --- | --- |
 | Listing missing from the picker | Record its publication first |
 | CSV rows rejected | Fix the date or listing column; rows are listed by number |
-| No recommendations | The thresholds in Settings → Analytics need more evidence |
+| No recommendations | The thresholds in Settings → Selling → Analytics need more evidence |
 
 ## 11. What happens next
 Use what you learn in [Research & opportunities](04-research-and-opportunities.md). Lesson: [Review analytics](../D-lessons/13-review-analytics.md).

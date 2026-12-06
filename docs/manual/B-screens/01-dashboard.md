@@ -1,11 +1,11 @@
 # Dashboard
 
-**Route:** `/` · **Sidebar:** top group · **Verification:** screen captured live from a throwaway copy (VERIFIED). Banner behaviour read from the code (VERIFIED, code).
+**Route:** `/` · **Menu:** top (⌂) · **Verification:** screen captured live from a throwaway copy (VERIFIED). Banner behaviour read from the code (VERIFIED, code).
 
 ![Dashboard with sample data](../images/dashboard.png)
 
 ## 1. What this screen is
-A summary of what the factory is doing right now. It refreshes itself every few seconds, so you can leave it open.
+The start screen: a big button for every screen, in five groups. Below it, a summary of what the factory is doing right now. It refreshes itself every few seconds, so you can leave it open.
 
 ## 2. Why it exists
 So you do not have to open eight screens to find out whether anything needs you. Each number is a doorway to the list behind it, and each coloured banner names a problem and links to its fix.
@@ -18,14 +18,16 @@ Nothing. A brand-new copy shows zeros and a yellow banner. That is normal.
 
 ## 5. Understand the interface
 
-**Top right:** **New product** opens the New product window on the Product library.
+**Top right:** **💡 Idea** saves an idea at once; **New product** opens the New product window on the Product library.
+
+**The start screen** (added 2026-12-06): every screen as a big button in five groups, **Make**, **Review**, **Sell**, **Learn** and **Settings**, each with a one-line hint and a green number when something is waiting there. The top right of the panel names the AI model that is writing (or "AI not configured"). The full list of groups is in [First run and navigation](../A-start-here/02-first-run-and-navigation.md#the-start-screen-and-the-slim-menu). Below the buttons, under **Factory status**, come the banners, tiles and cards described next.
 
 **Banners** (each shows only when it applies)
 
 | Banner | Means | Fix |
 | --- | --- | --- |
-| **AI text generation is not active** | No text AI key works. Products are made from the built-in content library and are labelled that way in their provenance. | The link opens Settings → AI providers |
-| **Google Chrome was not found** | PDFs cannot be made. | Install Chrome, or set its path in Settings → Rendering |
+| **AI text generation is not active** | No text AI key works. Products are made from the built-in content library and are labelled that way in their provenance. | The link opens Settings → AI |
+| **Google Chrome was not found** | PDFs cannot be made. | Install Chrome, or set its path in Settings → Making → Rendering |
 | **N listing(s) need reconciliation** | A publish attempt had an unknown result. | Opens Publishing status; see [Publishing status](16-publishing-status.md) |
 
 **Eight number tiles** (each is a link to the matching list)
@@ -69,7 +71,7 @@ On the throwaway copy after making a set of samples: 22 total products, 17 pendi
 | Problem | Do this |
 | --- | --- |
 | All numbers frozen | The app server may have stopped. Check Terminal; restart with `npm start`. |
-| Chrome banner | Install Chrome in /Applications, or Settings → Rendering → Chrome path. |
+| Chrome banner | Install Chrome in /Applications, or Settings → Making → Rendering → Chrome path. |
 | Tiles say 0 but you have products | Check you are on the right copy of the app (port and data folder). |
 
 ## 11. What happens next

@@ -39,7 +39,7 @@ function Lessons() {
   const s = status.data;
   return (
     <Card title="Repeat problems the AI keeps in mind" actions={
-      <ActionButton className="primary" disabled={!s?.aiReady || s?.running || !s?.totalNotes} title={!s?.aiReady ? 'Needs an AI provider key (Settings → AI providers)' : !s?.totalNotes ? 'No notes yet' : ''} onClick={async () => { const r = await api('/ai-notes/digest', { body: {} }); reload(); return r; }} successText="Read your notes and updated the list">Read my notes now</ActionButton>
+      <ActionButton className="primary" disabled={!s?.aiReady || s?.running || !s?.totalNotes} title={!s?.aiReady ? 'Needs an AI provider key (Settings → AI)' : !s?.totalNotes ? 'No notes yet' : ''} onClick={async () => { const r = await api('/ai-notes/digest', { body: {} }); reload(); return r; }} successText="Read your notes and updated the list">Read my notes now</ActionButton>
     }>
       {s && (
         <p className="small muted" style={{ marginTop: 0 }}>

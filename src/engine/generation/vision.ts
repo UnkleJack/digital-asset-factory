@@ -2,7 +2,7 @@
 // words, what is inside it, so the text-only parts of the Factory (the reason check, revision notes, the
 // learning brief) can use a visual reference.
 //
-// It is off until Settings → AI providers names a provider AND a model. No model is assumed to read
+// It is off until Settings → AI names a provider AND a model. No model is assumed to read
 // pictures: the owner picks one. Anthropic uses its own Messages API; every other provider uses the same
 // OpenAI-compatible /chat/completions shape as text, with the pictures sent as base64 `image_url` parts.
 import Anthropic from '@anthropic-ai/sdk';
@@ -58,9 +58,9 @@ export class SettingsVisionProvider implements VisionProvider {
   async status(): Promise<VisionStatus> {
     if (this.paused()) return { ready: false, why: 'AI is paused (Settings → General → Master switches).' };
     const v = this.settings().vision;
-    if (v.provider === 'off') return { ready: false, why: 'No picture-reading AI is set up (Settings → AI providers → Picture-reading AI).' };
-    if (!v.model) return { ready: false, why: `Type the name of a ${VISION_LABELS[v.provider]} model that can read pictures (Settings → AI providers → Picture-reading AI).` };
-    if (!(await this.secrets.get(this.keyName(v.provider)))) return { ready: false, why: `No ${VISION_LABELS[v.provider]} key is saved (Settings → AI providers).` };
+    if (v.provider === 'off') return { ready: false, why: 'No picture-reading AI is set up (Settings → AI → Picture-reading AI).' };
+    if (!v.model) return { ready: false, why: `Type the name of a ${VISION_LABELS[v.provider]} model that can read pictures (Settings → AI → Picture-reading AI).` };
+    if (!(await this.secrets.get(this.keyName(v.provider)))) return { ready: false, why: `No ${VISION_LABELS[v.provider]} key is saved (Settings → AI).` };
     return { ready: true, provider: v.provider, model: v.model };
   }
 

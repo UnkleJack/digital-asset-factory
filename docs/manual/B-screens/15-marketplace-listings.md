@@ -1,6 +1,6 @@
 # Marketplace listings
 
-**Route:** `/listings` · **Sidebar:** Sell · **Verification:** list and editor captured live (VERIFIED). Rules and fee numbers read from the code (VERIFIED, code); fee numbers were read from the marketplaces' pages on 2026-11-17 and only you can confirm they still match.
+**Route:** `/listings` · **Menu:** Sell · **Verification:** list and editor captured live (VERIFIED). Rules and fee numbers read from the code (VERIFIED, code); fee numbers were read from the marketplaces' pages on 2026-11-17 and only you can confirm they still match.
 
 ![Marketplace listings](../images/listings.png)
 
@@ -32,7 +32,7 @@ A packaged product with listings. Marketplaces: **Etsy**, **Gumroad**, **Generic
 - Rule problems in red, and who wrote the copy.
 - **Save changes** (greyed until you change something), **Close**.
 
-**Etsy's default rules (Settings → Marketplaces):** title 10 to 140 characters, description at least 150, up to 13 tags of at most 20 characters, 1 to 10 images, up to 5 files of at most 20 MB, minimum price 20 cents. Some limits could not be confirmed from Etsy's own pages; you can change them in Settings. **A tag longer than 20 characters is dropped automatically** and noted in QA ("Dropped tag longer than 20 characters"), which is why a listing can end with fewer tags than you expect.
+**Etsy's default rules (Settings → Selling → Marketplaces):** title 10 to 140 characters, description at least 150, up to 13 tags of at most 20 characters, 1 to 10 images, up to 5 files of at most 20 MB, minimum price 20 cents. Some limits could not be confirmed from Etsy's own pages; you can change them in Settings. **A tag longer than 20 characters is dropped automatically** and noted in QA ("Dropped tag longer than 20 characters"), which is why a listing can end with fewer tags than you expect.
 
 ## 6. Step-by-step: fix an invalid listing
 1. Filter **Status: Invalid**. Click the row.

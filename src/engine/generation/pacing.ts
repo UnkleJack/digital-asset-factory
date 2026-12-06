@@ -33,7 +33,7 @@ export class Pacer {
       const day = new Date(this.now());
       day.setUTCHours(0, 0, 0, 0);
       const used = this.callsToday(provider, day.toISOString());
-      if (used >= limit) return `reached today's limit of ${limit} calls set in Settings → Generation → pacing`;
+      if (used >= limit) return `reached today's limit of ${limit} calls set in Settings → AI → Generation → pacing`;
     }
     return null;
   }

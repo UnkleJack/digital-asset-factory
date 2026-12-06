@@ -148,7 +148,7 @@ const Digest = z.object({
 /** The AI reads every note and rewrites the repeat-problems list. Pinned and owner-written lessons are kept. */
 export async function digestNotes(app: AppContext, startedBy: 'auto' | 'manual'): Promise<{ notesRead: number; lessons: Lesson[] }> {
   const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
-  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'Reading your notes needs an AI provider key (Settings → AI providers).');
+  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'Reading your notes needs an AI provider key (Settings → AI).');
   // A read-through that crashed mid-way would block the next one forever; treat anything older than 15 minutes as dead.
   const stale = new Date(Date.now() - 15 * 60_000).toISOString();
   app.db.run("UPDATE note_digests SET status = 'failed', error = 'Did not finish', finished_at = ? WHERE status = 'running' AND started_at < ?", new Date().toISOString(), stale);

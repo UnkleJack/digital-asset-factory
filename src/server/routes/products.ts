@@ -116,7 +116,7 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     return { productId: product.id, versionId: version.id, batchId };
   });
 
-  // License currency (owner, 2026-12-05): products whose packaged license no longer matches Settings → License text.
+  // License currency (owner, 2026-12-05): products whose packaged license no longer matches Settings → Selling → License text.
   const repackage = (versionId: string): string => {
     const v = getVersion(app.db, versionId);
     if (v.status === 'in_progress') throw conflict('This version is still being made. Wait for it to finish, then repackage.');

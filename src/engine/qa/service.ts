@@ -267,14 +267,14 @@ export async function runReleaseQa(app: AppContext, versionId: string): Promise<
   // The license in LICENSE.txt, inside the ZIP and on the PDF's last page must all match the current License text.
   if (license) {
     const lic = licenseStatus(app, versionId);
-    add('license_current', 'hard', lic.ok, lic.ok ? 'The license matches Settings → License text in LICENSE.txt, the ZIP and the PDF' : `This product ${NEEDS_REPACKAGING}: ${lic.problems.join('; ')}`, lic.problems);
+    add('license_current', 'hard', lic.ok, lic.ok ? 'The license matches Settings → Selling → License text in LICENSE.txt, the ZIP and the PDF' : `This product ${NEEDS_REPACKAGING}: ${lic.problems.join('; ')}`, lic.problems);
   }
-  // The classroom and commercial licenses ship with draft wording nobody has approved. Edit it in Settings → License text.
+  // The classroom and commercial licenses ship with draft wording nobody has approved. Edit it in Settings → Selling → License text.
   const tier = getSpec(app.db, getVersion(app.db, versionId).spec_id).license_tier;
   if (tier !== 'personal') {
     const draft = tier === 'classroom' ? LICENSE_CLASSROOM_DRAFT : LICENSE_COMMERCIAL_DRAFT;
     const current = tier === 'classroom' ? s.licensing.classroomLicenseText : s.licensing.commercialLicenseText;
-    add('license_draft', 'warning', current !== draft, current !== draft ? `The ${tier} license text has been edited in Settings` : `This product ships the ${tier} license, and its wording in Settings → License text is still the unreviewed draft. Read it and change it to what you want buyers to be allowed to do.`);
+    add('license_draft', 'warning', current !== draft, current !== draft ? `The ${tier} license text has been edited in Settings` : `This product ships the ${tier} license, and its wording in Settings → Selling → License text is still the unreviewed draft. Read it and change it to what you want buyers to be allowed to do.`);
   }
   if (!zip || !app.assets.exists(zip)) add('package_zip', 'hard', false, 'No customer ZIP package');
   else {

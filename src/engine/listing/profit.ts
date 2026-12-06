@@ -2,7 +2,7 @@ import type { AppContext } from '../../app/context.ts';
 
 /*
  * What a listing would earn after the marketplace takes its fees (owner's pick from the ChatGPT review, 2026-11-17).
- * The fee numbers live in Settings → Marketplaces → fees, never in this file. The defaults there were read from the
+ * The fee numbers live in Settings → Selling → Marketplaces → fees, never in this file. The defaults there were read from the
  * marketplaces' own help pages on 2026-11-17 (Etsy: listing fee, transaction fee, US Etsy Payments rate; Gumroad:
  * direct and Discover rates). Nothing here is invented: when a marketplace has no fee numbers, or the price isn't in
  * US dollars, the answer is "unavailable" with the reason, never a guess.
@@ -73,7 +73,7 @@ export function estimateProfit(app: AppContext, l: ListingLike): ProfitEstimate 
     };
   }
   const f = fees.generic;
-  if (!f.known) return none('No fee numbers are set for this marketplace. Add them in Settings → Marketplaces → fees to see an estimate.');
+  if (!f.known) return none('No fee numbers are set for this marketplace. Add them in Settings → Selling → Marketplaces → fees to see an estimate.');
   return {
     ...base, available: true,
     scenarios: [scenario('Per sale', p, [{ label: `Fee (${f.percent}% + ${(f.fixedCents / 100).toFixed(2)})`, cents: pct(p, f.percent) + f.fixedCents }])],

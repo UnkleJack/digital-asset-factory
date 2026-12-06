@@ -29,7 +29,7 @@ All twelve are exercises with sample data. Make them in your real copy only when
 
 ## 2. Ocean Friends Illustrated Coloring Book
 
-> **Can:** illustrated coloring pages with theme Ocean (needs an image provider). **Cannot:** be made with no image provider, and offline it has only 6 scenes per theme. **Do:** test an image provider first (Settings → AI providers → Test image provider), then 6 pages. Inspect every picture: QA never sees what is drawn. NOT VERIFIED live.
+> **Can:** illustrated coloring pages with theme Ocean (needs an image provider). **Cannot:** be made with no image provider, and offline it has only 6 scenes per theme. **Do:** test an image provider first (Settings → AI → Test image provider), then 6 pages. Inspect every picture: QA never sees what is drawn. NOT VERIFIED live.
 
 ## 3. Mission: Space Rescue Maze Pack
 

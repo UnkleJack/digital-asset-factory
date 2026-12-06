@@ -1,6 +1,6 @@
 # Rework
 
-**Route:** `/rework` · **Sidebar:** Sell · **Verification:** screen captured and read live with a QA-failed item and a regenerated item (VERIFIED). **Add note**, **Mark fixed** and **Put back** were NOT clicked.
+**Route:** `/rework` · **Menu:** Review · **Verification:** screen captured and read live with a QA-failed item and a regenerated item (VERIFIED). **Add note**, **Mark fixed** and **Put back** were NOT clicked.
 
 ![Rework](../images/rework.png)
 

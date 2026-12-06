@@ -11,7 +11,7 @@ export const NEEDS_REPACKAGING = 'needs repackaging with correct license';
 export interface LicenseStatus { ok: boolean; problems: string[] }
 
 /**
- * Whether a packaged version carries the license its tier calls for, as Settings → License text says it now,
+ * Whether a packaged version carries the license its tier calls for, as Settings → Selling → License text says it now,
  * in all three places: LICENSE.txt, the LICENSE.txt inside the ZIP, and the license page at the end of the PDF.
  * The year printed is the year it was packaged, so a new calendar year alone never marks a product stale.
  */
@@ -45,7 +45,7 @@ export function licenseStatus(app: AppContext, versionId: string): LicenseStatus
 
 /**
  * Current versions of active products that have been packaged and whose license is missing or out of date.
- * Shown as "needs repackaging with correct license" in Settings → License text and on the product page.
+ * Shown as "needs repackaging with correct license" in Settings → Selling → License text and on the product page.
  */
 export function versionsNeedingRepackaging(app: AppContext): { productId: string; versionId: string; title: string; problems: string[] }[] {
   const rows = app.db.all<{ product_id: string; version_id: string; title: string }>(

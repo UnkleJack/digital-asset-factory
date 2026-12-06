@@ -1,6 +1,6 @@
 # Notes for the AI
 
-**Route:** `/ai-notes` · **Sidebar:** Sell · **Verification:** screen captured and read live with no notes (VERIFIED). Reading notes needs an AI key and was NOT run (NOT VERIFIED).
+**Route:** `/ai-notes` · **Menu:** Learn · **Verification:** screen captured and read live with no notes (VERIFIED). Reading notes needs an AI key and was NOT run (NOT VERIFIED).
 
 ![Notes for the AI](../images/ai-notes.png)
 

@@ -31,7 +31,7 @@ Default Etsy rules: title 10 to 140 characters; description at least 150; 13 tag
 Not included: advertising, tax, refunds, currency conversion, your production cost. USD only; other currencies show "not available". Numbers were read from the marketplaces' pages on 2026-11-17; **only you can confirm they still match**.
 
 ## License tiers
-Each product is **personal** (the original), **classroom** or **commercial**. The download's `LICENSE.txt` and the listing note follow it. Classroom and commercial wording is an **unreviewed draft** written by Claude; QA warns (`license_draft`) until you edit it in Settings → License text. What "commercial" lets a buyer do is your decision (Constitution item J); a lawyer's read is worth it before many sales.
+Each product is **personal** (the original), **classroom** or **commercial**. The download's `LICENSE.txt` and the listing note follow it. Classroom and commercial wording is an **unreviewed draft** written by Claude; QA warns (`license_draft`) until you edit it in Settings → Selling → License text. What "commercial" lets a buyer do is your decision (Constitution item J); a lawyer's read is worth it before many sales.
 
 ## Marketing kit
 Three Pinterest pins, pin copy, a launch email and social captions with a 20-second video script, built from the product's real contents with no AI and no claims about sales or reviews. Internal; never in the download.

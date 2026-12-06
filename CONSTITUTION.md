@@ -146,6 +146,9 @@ Adopted 2026-11-03.
 | Idea inbox | `src/engine/ideas/service.ts` (job `structure_idea`), `src/server/routes/ideas.ts`, `web/src/ideas.tsx`; migration 021 |
 | Product settings tabs, hints and pick-lists | `src/engine/producttypes/options.ts` (returned by `describeType`) |
 | "In short" summaries in the Instructions pop-up | `web/src/pages/screenSummaries.ts` |
+| The menu: start-screen buttons and the slim menu | `web/src/nav.tsx` (`NAV_GROUPS`, one list for both; `StartPanel` on the Dashboard, `Nav` on every page) |
+| Settings tabs and which parts each holds | `TABS`, `PARTS` and `tabOf` in `web/src/pages/Settings.tsx` (old `?tab=` links still land on the right part) |
+| Analytics charts | `web/src/charts.tsx` (hand-built SVG); weekly numbers from `weeklySeries` in `src/engine/analytics/service.ts` |
 | Tests | `tests/` (`npm test`) |
 | Mac Dock app (`npm run make-mac-app`) | `src/ops/macApp.ts` (bundle and launcher), `src/ops/macIcon.ts` (GAGE icon), `scripts/make-mac-app.ts`; built into `dist-mac/` (not in git) |
 | Security policy (how to report a problem privately) | `SECURITY.md` |
@@ -275,6 +278,11 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
   - **Shorter descriptions** (item 10): one line under each page title; each Instructions pop-up opens with an "In short" of three or four lines, the full chapter one click below.
   - **Idea inbox** (item 14, migration 021): 💡 Idea on the Dashboard and Product library saves an idea at once; a background job makes it into a product with the type the owner picked or one an AI picks, or leaves it as "Needs a type" with no AI. New product no longer waits on its variations. Production jobs shows each waiting step's place in line.
   - **Product settings** (item 5): only the chosen type's settings, on tabs by what they change, each with a hint; pick-lists for cleaning rooms, inventory rooms, word-search and to-do topics (the rooms and the word-search topic never showed on the form before); five more cleaning rooms, eleven more inventory rooms and five more word-search topics.
+  - **Spelling fix found on the way:** the new travel topic had ROADTRIP, which the Mac dictionary doesn't know, so about 1 word search in 14 got a yellow spelling flag and could not be approved without accepting it. Now VOYAGE, and postcard, paperwork, outgrown, bodysuit, fridge, sleepwear, sunscreen and toothpaste are known words (five were already in the checklists). A test runs every built-in list through the spelling check.
+- **Stage 3 of the owner's 2026-12-05 list** (branch `claude/stage-3-navigation`).
+  - **Start screen and slim menu** (item 6): the Dashboard opens with every screen as a big button in five groups (Make, Review, Sell, Learn, Settings), each with a one-line hint and its live count. The sidebar is a slim icon menu in the same groups; the arrow at its top shows the names (remembered on the computer). The AI model name moved onto the start screen, where it wraps instead of being cut off.
+  - **Settings in 8 tabs, not 16** (items 11, 20): General; AI (providers and Generation); Integrations; Making (Rendering, Packing, Scheduler); Quality & rules (QA, Scoring, Compliance); Selling (Marketplaces and fees, License text, New editions, Analytics suggestions); Backups; System. Each part keeps its own Save. Old links such as `?tab=qa` open the new tab and scroll to the part; every "Settings → ..." message in the app and the docs names the new path.
+  - **Analytics charts** (item 19): the last 12 weeks, Monday to Sunday: products made, approved and rejected per week; QA failure rate per product type; orders and revenue per week with one line per sales source (never added together; estimates dashed). Every chart has a hover read-out and a "Show as a table" view. Colours are the validated reference palette, stepped for light and dark themes.
 
 **Built but not proven live**
 - Of the AI providers, only NVIDIA text has worked with a real key (2026-11-05). On 2026-11-04 and 2026-11-05 the log showed the others failing:
@@ -347,3 +355,4 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 | 2026-11-18 | Articles 7 and 8 updated for fixing a blocked product from the Build a pack window. |
 | 2026-12-05 | Articles 7, 8 and 9 updated for stage 1 of the owner's 43-item list: Publishing lock, sharp arcade text, longer AI answers, archived missions, arcade OPTIONS, logs as pop-ups, license in every package, rolling backup. |
 | 2026-12-05 | Articles 7 and 8 updated for stage 2: preview tabs and downloads, themes and text size, the General tab with Pause AI, shorter descriptions, the idea inbox (migration 021), and product settings tabs. |
+| 2026-12-06 | Articles 7 and 8 updated for stage 3: start screen and slim menu, Settings in eight tabs, Analytics charts; the stage 2 spelling fix. Article 3 is unchanged: the first screen is still called Dashboard (renaming it Home is the owner's call). |

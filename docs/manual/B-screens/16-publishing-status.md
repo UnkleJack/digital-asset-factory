@@ -1,6 +1,6 @@
 # Publishing status
 
-**Route:** `/publishing` · **Sidebar:** Sell · **Verification:** screen captured live. Export, the two direct-publish refusals, a bad link, and recording a publication were exercised through the app's API (VERIFIED). Direct Gumroad posting was NOT run (it is switched off by default and has never been proven against a live account: NOT VERIFIED).
+**Route:** `/publishing` · **Menu:** Sell · **Verification:** screen captured live. Export, the two direct-publish refusals, a bad link, and recording a publication were exercised through the app's API (VERIFIED). Direct Gumroad posting was NOT run (it is switched off by default and has never been proven against a live account: NOT VERIFIED).
 
 ![Publishing status](../images/publishing.png)
 
@@ -50,7 +50,7 @@ An **approved** listing. Without one the row says **Needs approval**.
 - Export built a ZIP and returned its id.
 - Recording `https://example.com/not-etsy` returned **"That URL is not an address on Etsy"**.
 - Recording an `etsy.com` address changed the listing to **Published (manual, unverified)**; the Dashboard and Analytics now count it.
-- Pressing **Publish directly** on Etsy returned: *"Etsy direct publishing is not available... Use the export package and then record the publication."* On Gumroad (off) it returned: *"Gumroad direct publishing is off. Turn it on in Settings → Marketplaces → Gumroad → 'Auto publish enabled'..."*
+- Pressing **Publish directly** on Etsy returned: *"Etsy direct publishing is not available... Use the export package and then record the publication."* On Gumroad (off) it returned: *"Gumroad direct publishing is off. Turn it on in Settings → Selling → Marketplaces → Gumroad → 'Auto publish enabled'..."*
 
 ## 8. Practical example (sample)
 The sample mandala: exported for Etsy, then recorded with a made-up `etsy.com/listing/...` address. **Sample data: no real listing was created.**

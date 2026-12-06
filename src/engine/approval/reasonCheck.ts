@@ -50,7 +50,7 @@ export async function checkReason(app: AppContext, text: string, kind: ReasonKin
   // Plain keyboard-mash is refused here without asking the AI.
   if (obviousGibberish(t)) return { status: 'refused', message: `That doesn't read as real words. ${FRIENDLY}`, checkedBy: 'built-in' };
   const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
-  if (mode.mode !== 'ai') return { status: 'unavailable', why: 'No AI provider is set up (Settings → AI providers).' };
+  if (mode.mode !== 'ai') return { status: 'unavailable', why: 'No AI provider is set up (Settings → AI).' };
   try {
     const r = await structuredCall(app, {
       purpose: 'approval:reason-check',

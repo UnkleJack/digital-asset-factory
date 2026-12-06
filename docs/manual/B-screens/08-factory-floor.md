@@ -1,6 +1,6 @@
 # Factory floor
 
-**Route:** `/packing` · **Sidebar:** Make · **Verification:** screen captured live after approving four products (VERIFIED). Building a full pack from a cart was NOT exercised; a pack was built through **Build a pack** instead (VERIFIED).
+**Route:** `/packing` · **Menu:** Review · **Verification:** screen captured live after approving four products (VERIFIED). Building a full pack from a cart was NOT exercised; a pack was built through **Build a pack** instead (VERIFIED).
 
 ![Factory floor](../images/factory-floor.png)
 
@@ -14,7 +14,7 @@ Packs sell for more than single items, and sorting by hand is dull work.
 Glance at it after you approve products. Use **Build a pack** on the Product library when you want to choose the contents yourself.
 
 ## 4. Before you begin
-Only **approved** products get in, and only once any QA warnings are accepted. Nothing unapproved passes the gate. Defaults (Settings → Packing): 6 carts open at once, pack size 8, at least 4, full carts pack themselves.
+Only **approved** products get in, and only once any QA warnings are accepted. Nothing unapproved passes the gate. Defaults (Settings → Making → Packing): 6 carts open at once, pack size 8, at least 4, full carts pack themselves.
 
 ## 5. Understand the interface
 - **Status strip:** "N on the conveyor" (still being made), "N of 6 carts in use", "N waiting in the backlog", and the pack settings with a **change** link.

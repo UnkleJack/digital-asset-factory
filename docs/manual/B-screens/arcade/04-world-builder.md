@@ -47,7 +47,7 @@ The new world appeared on SPARKS's Hub with 0%, TASKS LEFT 2, WORK LEFT 5.
 ## 10. Troubleshooting
 | Symptom | Fix |
 | --- | --- |
-| "No working AI provider" | Add a key in Settings → AI providers |
+| "No working AI provider" | Add a key in Settings → AI |
 | World not on the Hub | The picked character has no open task in it |
 | Draft FAILED | Read the reason; DISCARD and retry |
 

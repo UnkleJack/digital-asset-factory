@@ -202,7 +202,7 @@ export function gumroadClientFor(app: AppContext): GumroadClient {
  * The Gumroad adapter bound to this app's token, settings and files. Direct publishing is
  * "unverified" until a real product has been created with a real token and checked in the
  * Gumroad dashboard; until then it only runs when the operator has turned on
- * Settings → Marketplaces → Gumroad → auto publish enabled.
+ * Settings → Selling → Marketplaces → Gumroad → auto publish enabled.
  */
 export function boundGumroadAdapter(app: AppContext): MarketplaceAdapter {
   const client = gumroadClientFor(app);

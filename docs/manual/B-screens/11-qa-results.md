@@ -1,6 +1,6 @@
 # QA results
 
-**Route:** `/qa` · **Sidebar:** Make · **Verification:** screen captured live with a real failing check (VERIFIED). Check meanings read from the code (VERIFIED, code). The full list of checks is in [QA checks](../E-reference/03-qa-checks.md).
+**Route:** `/qa` · **Menu:** Review · **Verification:** screen captured live with a real failing check (VERIFIED). Check meanings read from the code (VERIFIED, code). The full list of checks is in [QA checks](../E-reference/03-qa-checks.md).
 
 ![QA results](../images/qa-results.png)
 
@@ -46,7 +46,7 @@ A passing mandala run shows lines like "6 designs for 6 pages", "PDF opens; 7 pa
 | Symptom | Fix |
 | --- | --- |
 | A hard failure you cannot explain | Read the message; look at the product page QA tab |
-| Spelling warning on a real word | Add the word to Settings → QA → spelling allowlist |
+| Spelling warning on a real word | Add the word to Settings → Quality & rules → QA → spelling allowlist |
 | "Spelling not checked: no system dictionary" | The Mac has no dictionary file; spelling is skipped |
 
 ## 11. What happens next

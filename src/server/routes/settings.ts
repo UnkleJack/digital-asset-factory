@@ -78,7 +78,7 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
       }
       if (provider === 'text') {
         const selected = app.settings.get('generation').textProvider;
-        if (selected === 'deterministic') return { ok: false, provider: selected, ms: 0, error: 'Text generation is set to "deterministic" in Settings → Generation; there is no API to test. Pick a provider there first.' };
+        if (selected === 'deterministic') return { ok: false, provider: selected, ms: 0, error: 'Text generation is set to "deterministic" in Settings → AI → Generation; there is no API to test. Pick a provider there first.' };
         const r = await structuredCall(app, { purpose: 'provider-test', schema: z.object({ ok: z.boolean(), word: z.string() }), system: 'Reply with the requested JSON only.', prompt: 'Return ok=true and word="ready".', maxTokens: 2000, trace: {} });
         const servedBy = r.provenance.generator;
         audit(app.db, 'user', 'provider.tested', 'provider', servedBy, { ok: true, selected });

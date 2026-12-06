@@ -298,7 +298,7 @@ function CreditMeter({ credits, error }: { credits?: ArcadeData['credits']; erro
   const tag = credits.live ? 'LIVE' : 'TEST';
   const title = credits.live
     ? `AI calls left today at ${credits.bottleneck}, the provider with the least room.${credits.unknown.length ? ` No daily limit is set for ${credits.unknown.join(', ')}, so they can't be counted.` : ''}`
-    : 'Test number from Settings: no AI provider here reports a daily limit yet (Settings → Generation → pacing).';
+    : 'Test number from Settings: no AI provider here reports a daily limit yet (Settings → AI → Generation → pacing).';
   return (
     <div className={`credit-meter${zero ? ' zero' : low ? ' low' : ''}`} aria-label={`Credits ${credits.value}, ${credits.live ? 'live' : 'test data'}${zero ? ', no credits' : low ? ', low' : ''}. Earned credits ${credits.earned}`}>
       <span className="led-label">CREDITS</span>

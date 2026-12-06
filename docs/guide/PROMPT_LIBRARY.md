@@ -260,7 +260,7 @@ Ready to paste into the Factory's Brief box and the three brief fields on the Ne
 - **Product type:** illustrated-coloring
 - **Preset to start from:** None yet
 - **Not covered yet:** No preset for this type. The Geometric coloring book preset belongs to a different type, geometric pattern art.
-- **Settings:** pages 8 (up to 20), fit sharp or fill, cover on. Needs an image provider in Settings → AI providers: OpenAI is the default, with ten others and a fallback order.
+- **Settings:** pages 8 (up to 20), fit sharp or fill, cover on. Needs an image provider in Settings → AI: OpenAI is the default, with ten others and a fallback order.
 - **Good audiences:** Kids activities / General adults
 - **License tier:** Personal
 - **What the Brief does here:** The AI writes a list of scene descriptions (under 80 characters each), and the Brief steers that list only. The picture prompt is built in: thick bold outlines for young children, fine outlines otherwise, white background, no text. QA flags gray tones, color and low resolution. It cannot tell what was drawn, so look at every page for cropped parts and odd faces.
@@ -287,7 +287,7 @@ The Factory has no preset for any of these, so you set the type up by hand. The 
 ## License tier notes
 
 - Personal is right for nearly everything here.
-- Classroom and Commercial wording in Settings → License text are still drafts. QA warns until you edit them. Decide what Commercial allows before you sell anything under it.
+- Classroom and Commercial wording in Settings → Selling → License text are still drafts. QA warns until you edit them. Decide what Commercial allows before you sell anything under it.
 - A teacher-facing product only needs Classroom if you want that wording on the listing.
 
 ## Not verified
