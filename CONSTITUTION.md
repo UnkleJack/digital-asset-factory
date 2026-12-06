@@ -134,12 +134,17 @@ Adopted 2026-11-03.
 | Back-office screens | `web/src/pages/` |
 | Settings schema | `src/config/settings.ts` |
 | Hub mode and public access (the access-token sign-in, who counts as local) | `src/server/remote.ts`, used by `src/server/app.ts`; owner guide `docs/PUBLIC_ACCESS.md` |
-| Database migrations | `src/db/migrations/` (001 to 020; 008 is World Builder drafts, from pull request #13, 009 is rework marks, 010 is notes for the AI, from pull request #19, 013 is missions, 014 is tags on imports, 015 is the arcade play loop, from pull request #32, 016 is B.M.O. saved ideas, 017 is boxes on reject notes, 018 is the reason for dropping a refused note, 019 is mission reports, and 020 is the publishing upgrades: the structured brief, the license tier, holds for research and the never-expires mark) |
+| Database migrations | `src/db/migrations/` (001 to 021; 021 is the idea inbox; 008 is World Builder drafts, from pull request #13, 009 is rework marks, 010 is notes for the AI, from pull request #19, 013 is missions, 014 is tags on imports, 015 is the arcade play loop, from pull request #32, 016 is B.M.O. saved ideas, 017 is boxes on reject notes, 018 is the reason for dropping a refused note, 019 is mission reports, and 020 is the publishing upgrades: the structured brief, the license tier, holds for research and the never-expires mark) |
 | Imports and their tags | `src/engine/references/service.ts` (`tagReferences`, `listTags`, `UNTAGGED`), `src/server/routes/references.ts`, `web/src/pages/Imports.tsx` |
 | Master Publishing lock (locked by default) | `src/engine/publishing/lock.ts`; the banner is `web/src/lock.tsx` |
 | License page in every PDF, and the license-currency check | `src/engine/packaging/licensePage.ts`, `src/engine/packaging/licenseCheck.ts` (QA check `license_current`) |
 | Rolling backup, its folder and the look inside | `src/ops/backup.ts`, Settings → Backups (`settings.backups.folder`) |
 | Arcade OPTIONS panel (test credits) | `web/src/arcade/Options.tsx` |
+| Preview tabs and safe downloads | `web/src/previews.tsx` (`openPreview`, `downloadFile`); inline PDFs may be framed by the app's own pages (`src/server/routes/products.ts`, asset file route) |
+| Themes and text size | `web/src/appearance.ts`, `settings.appearance`; theme blocks in `web/src/styles.css` and `web/src/arcade/arcade.css` |
+| Idea inbox | `src/engine/ideas/service.ts` (job `structure_idea`), `src/server/routes/ideas.ts`, `web/src/ideas.tsx`; migration 021 |
+| Product settings tabs, hints and pick-lists | `src/engine/producttypes/options.ts` (returned by `describeType`) |
+| "In short" summaries in the Instructions pop-up | `web/src/pages/screenSummaries.ts` |
 | Tests | `tests/` (`npm test`) |
 | Mac Dock app (`npm run make-mac-app`) | `src/ops/macApp.ts` (bundle and launcher), `src/ops/macIcon.ts` (GAGE icon), `scripts/make-mac-app.ts`; built into `dist-mac/` (not in git) |
 | Security policy (how to report a problem privately) | `SECURITY.md` |
@@ -261,6 +266,14 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
   - **Rolling backup** (items 16 and 17): one backup, updated in place (database copied whole and checked; files copied only when new or changed, removed when the app no longer has them; the previous database copy kept beside it). Settings → Backups chooses its folder (a cloud-synced folder gives an off-computer copy), shows what is inside any backup, and can delete the old full copies. SQLite stays: the database is 6.5 MB; the space is product images.
   - Tests: `tests/publishing-lock.test.ts`, `tests/license-package.test.ts`, `tests/backup-rolling.test.ts`. Chrome cannot start inside Claude's command sandbox, so tests that render are run outside it.
 
+- **Stage 2 of the owner's 2026-12-05 list** (branch `claude/stage-2-foundations`).
+  - **Preview tabs** (items 1, 37, 40): every picture, PDF and file link opens as a tab in an in-app preview dock (minimise, close, Download); nothing opens a new window. Inline PDFs may be framed by the app's own pages only (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`); downloads and every other file keep the sandbox. Found on the owner's Mac: clicking a PDF had been downloading it (Chrome's PDF viewer could not run), and a second download from the same page was held behind a prompt the app window hides. Download now fetches the file and says "Saved to your Downloads folder as …" or the real error; Export package no longer starts an automatic download.
+  - **Themes and text size** (items 3, 11): back office Match my computer, Dark, Light, High contrast, Warm paper; arcade Classic neon, Clean (readable font everywhere), High contrast, Synthwave, all dark. Text size Normal, Large, Extra large for each side; Normal is a step up from before. Settings → General and the arcade's OPTIONS.
+  - **General tab** (item 32): Appearance, Shop, New product defaults, Behavior (rows per list) and Master switches: the Publishing lock and **Pause AI** (`general.aiPaused`), which makes products from the built-in library, runs no image AI, marks the picture-reading AI not ready and makes AI-only features say AI is paused.
+  - **Shorter descriptions** (item 10): one line under each page title; each Instructions pop-up opens with an "In short" of three or four lines, the full chapter one click below.
+  - **Idea inbox** (item 14, migration 021): 💡 Idea on the Dashboard and Product library saves an idea at once; a background job makes it into a product with the type the owner picked or one an AI picks, or leaves it as "Needs a type" with no AI. New product no longer waits on its variations. Production jobs shows each waiting step's place in line.
+  - **Product settings** (item 5): only the chosen type's settings, on tabs by what they change, each with a hint; pick-lists for cleaning rooms, inventory rooms, word-search and to-do topics (the rooms and the word-search topic never showed on the form before); five more cleaning rooms, eleven more inventory rooms and five more word-search topics.
+
 **Built but not proven live**
 - Of the AI providers, only NVIDIA text has worked with a real key (2026-11-05). On 2026-11-04 and 2026-11-05 the log showed the others failing:
   - OpenAI images: out of credits.
@@ -330,3 +343,4 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 | 2026-11-17 | Articles 7, 8 and 9 updated for the publishing upgrades (migration 020): structured brief, license tiers, yearly refresh, marketing kit, competitors by family, profit after fees, Hold for research and clickable month tabs. |
 | 2026-11-17 | Article 8 corrected, as the owner asked: not every product type produces offline. Illustrated coloring needs an image provider, imported coloring needs the owner's pictures, and bundles need approved products. Article 7 lists the owner's operating manual (`docs/manual/`). |
 | 2026-12-05 | Articles 7, 8 and 9 updated for stage 1 of the owner's 43-item list: Publishing lock, sharp arcade text, longer AI answers, archived missions, arcade OPTIONS, logs as pop-ups, license in every package, rolling backup. |
+| 2026-12-05 | Articles 7 and 8 updated for stage 2: preview tabs and downloads, themes and text size, the General tab with Pause AI, shorter descriptions, the idea inbox (migration 021), and product settings tabs. |
