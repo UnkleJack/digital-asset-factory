@@ -11,6 +11,7 @@ import '@fontsource/press-start-2p/400.css';
 import './styles.css';
 import { ToastProvider } from './ui.tsx';
 import { PreviewProvider } from './previews.tsx';
+import { useLoadAppearance } from './appearance.ts';
 import { ImageCatcher } from './imageCatcher.tsx';
 import { useApi } from './api.ts';
 import { Dashboard } from './pages/Dashboard.tsx';
@@ -130,6 +131,7 @@ function NotFound() {
 }
 
 function App() {
+  useLoadAppearance();
   return (
     <BrowserRouter>
       <ToastProvider>

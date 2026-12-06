@@ -464,6 +464,15 @@ export const SettingsSchema = z.object({
     // requests would look local. Requests to a listed address always need the access token. See docs/PUBLIC_ACCESS.md.
     publicHosts: z.array(z.string().trim().max(300).transform(normalizeHost).pipe(z.string().regex(HOSTNAME, 'Use a web address like daf.example.com'))).max(10).default(() => []),
   }).prefault({}),
+  // Appearance (owner, 2026-12-05): the back office and the arcade each have their own theme and text size.
+  appearance: z.object({
+    // 'system' follows the computer's light or dark setting.
+    officeTheme: z.enum(['system', 'dark', 'light', 'contrast', 'paper']).default('system'),
+    officeText: z.enum(['normal', 'large', 'xlarge']).default('normal'),
+    // Every arcade theme is dark (spec G1).
+    arcadeTheme: z.enum(['classic', 'clean', 'contrast', 'synthwave']).default('classic'),
+    arcadeText: z.enum(['normal', 'large', 'xlarge']).default('normal'),
+  }).prefault({}),
   backups: z.object({
     // Where the rolling backup goes (owner, 2026-12-05). Empty = data/backups/rolling on this computer. A full path to a
     // cloud-synced folder (iCloud Drive, Google Drive, Dropbox) gives an off-computer copy with no extra steps.

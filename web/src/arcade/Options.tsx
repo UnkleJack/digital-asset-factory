@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, errorText, useApi } from '../api.ts';
 import { ARCADE_GAME_NAME } from '../../../src/core/brand.ts';
+import { ARCADE_THEMES, TEXT_SIZES, currentAppearance, saveAppearance, type Appearance } from '../appearance.ts';
 
 // The arcade's own OPTIONS panel. The TEST credits number used to live in the back office under Settings,
 // Arcade (owner, 2026-12-05: "remove the arcade tabs out of Settings"), so it sits here now, where it is used.
@@ -12,6 +13,16 @@ export function OptionsPopup({ onClose, onChanged }: { onClose: () => void; onCh
   const [n, setN] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [look, setLook] = useState(currentAppearance);
+  const changeLook = async (patch: Partial<Appearance>) => {
+    setErr(null);
+    try {
+      setLook(await saveAppearance(patch));
+      setSaved('LOOK SAVED');
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  };
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
@@ -49,6 +60,19 @@ export function OptionsPopup({ onClose, onChanged }: { onClose: () => void; onCh
         <button type="button" className="arc-btn small" autoFocus onClick={() => ref.current?.close()}>CLOSE</button>
       </div>
       <div className="popup-body">
+        <h4 className="zone-title small">LOOK</h4>
+        <div className="row-actions">
+          <label className="arc-form"><span>THEME</span>
+            <select value={look.arcadeTheme} onChange={(e) => void changeLook({ arcadeTheme: e.target.value as Appearance['arcadeTheme'] })}>
+              {ARCADE_THEMES.map((t) => <option key={t.id} value={t.id}>{t.label}: {t.hint}</option>)}
+            </select>
+          </label>
+          <label className="arc-form"><span>TEXT SIZE</span>
+            <select value={look.arcadeText} onChange={(e) => void changeLook({ arcadeText: e.target.value as Appearance['arcadeText'] })}>
+              {TEXT_SIZES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </label>
+        </div>
         <h4 className="zone-title small">TEST CREDITS</h4>
         <p className="crt-text">The credit meter shows this test number (marked TEST) until it can read how many AI calls your providers have left today. At 0, ENTER WORLD is locked, so set it to 0 to try the zero-credit lock and above 0 to play again. Allowed: 0 to 99.</p>
         {c ? <p className="fine">THE METER NOW SHOWS {c.value} {c.live ? `FROM LIVE PROVIDER HEADROOM, SO THIS TEST NUMBER IS NOT IN USE RIGHT NOW.` : '(TEST NUMBER).'}</p> : null}

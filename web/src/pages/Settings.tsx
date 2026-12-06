@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ARCADE_THEMES, OFFICE_THEMES, TEXT_SIZES, currentAppearance, onAppearanceChange, saveAppearance, type Appearance } from '../appearance.ts';
 import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
 import { Link, useSearchParams } from 'react-router';
 import { api, errorText, useApi } from '../api.ts';
@@ -41,6 +42,7 @@ export function Settings() {
       {(tab === 'marketplaces' || tab === 'integrations') && <PublishingLockBanner lock={lock} onChange={st.reload} />}
       {tab === 'ai' && <AiProviders onChanged={st.reload} />}
       {tab === 'integrations' && <Integrations onChanged={st.reload} />}
+      {tab === 'general' && <AppearanceCard />}
       {tab === 'licensing' && <LicenseRepackaging />}
       {tab === 'backups' && <Backups />}
       {tab === 'system' && <><System /><div style={{ marginTop: 14 }}><LogButtons /></div><div style={{ marginTop: 14 }}><RemoteAccess /></div></>}
@@ -266,6 +268,52 @@ function Integrations({ onChanged }: { onChanged: () => void }) {
         </Card>
       </div>
     </div>
+  );
+}
+
+/** Appearance (owner, 2026-12-05): a theme and a text size for the back office, and separately for the arcade. */
+function AppearanceCard() {
+  const [look, setLook] = useState(currentAppearance);
+  const [err, setErr] = useState<string | null>(null);
+  const toast = useToast();
+  useEffect(() => onAppearanceChange(() => setLook(currentAppearance())), []);
+  const change = async (patch: Partial<Appearance>) => {
+    setErr(null);
+    try {
+      setLook(await saveAppearance(patch));
+      toast('Saved');
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  };
+  return (
+    <Card title="Appearance">
+      <p className="small muted" style={{ marginTop: 0 }}>The back office and the arcade each keep their own look, so they don't have to match. Changes show straight away.</p>
+      <div className="grid g2">
+        <div className="stack">
+          <b>Back office theme</b>
+          <div className="choice-grid">{OFFICE_THEMES.map((t) => (
+            <button key={t.id} type="button" className={`choice${look.officeTheme === t.id ? ' on' : ''}`} aria-pressed={look.officeTheme === t.id} onClick={() => void change({ officeTheme: t.id })}>
+              <span className={`swatch sw-${t.id}`} aria-hidden="true" /><span><b>{t.label}</b><span className="small muted">{t.hint}</span></span>
+            </button>
+          ))}</div>
+          <b>Back office text size</b>
+          <div className="row">{TEXT_SIZES.map((t) => <button key={t.id} type="button" className={look.officeText === t.id ? 'primary' : ''} aria-pressed={look.officeText === t.id} onClick={() => void change({ officeText: t.id })}>{t.label}</button>)}</div>
+        </div>
+        <div className="stack">
+          <b>Arcade theme</b>
+          <div className="choice-grid">{ARCADE_THEMES.map((t) => (
+            <button key={t.id} type="button" className={`choice${look.arcadeTheme === t.id ? ' on' : ''}`} aria-pressed={look.arcadeTheme === t.id} onClick={() => void change({ arcadeTheme: t.id })}>
+              <span className={`swatch sw-arc-${t.id}`} aria-hidden="true" /><span><b>{t.label}</b><span className="small muted">{t.hint}</span></span>
+            </button>
+          ))}</div>
+          <b>Arcade text size</b>
+          <div className="row">{TEXT_SIZES.map((t) => <button key={t.id} type="button" className={look.arcadeText === t.id ? 'primary' : ''} aria-pressed={look.arcadeText === t.id} onClick={() => void change({ arcadeText: t.id })}>{t.label}</button>)}</div>
+          <p className="small muted" style={{ margin: 0 }}>The arcade's own OPTIONS button changes these too.</p>
+        </div>
+      </div>
+      {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
+    </Card>
   );
 }
 
