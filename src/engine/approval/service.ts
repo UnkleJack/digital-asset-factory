@@ -1,4 +1,5 @@
 import type { AppContext } from '../../app/context.ts';
+import { fixEarlierVersions } from './workbench.ts';
 import { getProduct, getVersion, listingsForVersion, updateVersion, nameOf } from '../../db/repos.ts';
 import { json } from '../../db/sqlite.ts';
 import { createVersion } from '../specification/service.ts';
@@ -85,6 +86,8 @@ export function decide(app: AppContext, itemId: string, input: DecideInput, acto
   const result = decideNow(app, itemId, input, actor);
   const versionId = app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', itemId);
   if (versionId) clearHold(app, versionId, actor, 'decided');
+  // A newer version passed QA and is approved: its older versions leave the Rework page by themselves.
+  if (versionId && input.decision === 'approved') fixEarlierVersions(app, versionId);
   return result;
 }
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reworkRegenerate, reworkDiscard } from '../../engine/approval/workbench.ts';
 import type { FastifyInstance } from 'fastify';
 import type { ServerDeps } from '../app.ts';
 import { getJob, retryJob, cancelJob, mapJob, JOB_CATEGORY, type JobType } from '../../jobs/queue.ts';
@@ -157,6 +158,9 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
 
   s.get('/api/rework', async (req) => reworkList(app, { showFixed: (req.query as Q).showFixed === '1' }));
   s.post('/api/rework/:versionId/fixed', async (req) => markFixed(app, (req.params as P).versionId, true));
+  // The workbench's one-click fixes (owner, 2026-12-05).
+  s.post('/api/rework/:versionId/regenerate', async (req) => reworkRegenerate(app, (req.params as P).versionId, parse(z.object({ notes: z.string().max(4000).optional() }), req.body ?? {}, 'regenerate').notes ?? ''));
+  s.post('/api/rework/:versionId/discard', async (req) => reworkDiscard(app, (req.params as P).versionId));
   s.delete('/api/rework/:versionId/fixed', async (req) => markFixed(app, (req.params as P).versionId, false));
 
   s.get('/api/batches', async (req, reply) => {

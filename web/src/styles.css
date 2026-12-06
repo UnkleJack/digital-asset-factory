@@ -587,3 +587,11 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .field-with-hint .field-hint { font-size: calc(12.5px * var(--text-scale)); color: var(--muted); line-height: 1.4; }
 .license-text { white-space: pre-wrap; max-height: 55vh; overflow: auto; font-family: inherit; font-size: calc(14px * var(--text-scale)); line-height: 1.55; }
 .how-it-works ul { margin: 10px 0 4px; padding-left: 20px; line-height: 1.55; }
+
+/* Rework workbench (#39): pages and notes on the left, one-click fixes on the right. */
+.workbench { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; margin-top: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.wb-pages { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+.wb-page { padding: 0; border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: zoom-in; width: 150px; }
+.wb-page img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.wb-actions { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 900px) { .workbench { grid-template-columns: 1fr; } }

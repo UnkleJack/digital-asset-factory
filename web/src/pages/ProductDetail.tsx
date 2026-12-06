@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LicenseButton } from '../license.tsx';
 import { assetPreview, DownloadButton, FileLink, usePreviews } from '../previews.tsx';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, assetUrl, errorText, useApi } from '../api.ts';
 import { ActionButton, AssetImg, Async, Card, CheckList, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { ago, bytes, fmtDate, generatorLabel, label, money, usd } from '../format.ts';
@@ -18,9 +18,13 @@ export function ProductDetail() {
   const vid = versionId ?? prod.data?.product.current_version_id ?? null;
   const ver = useApi<any>(vid ? `/versions/${vid}` : null, { poll: 4000 });
   const [tab, setTab] = useState('overview');
-  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle'>(null);
+  const [sp, setSp] = useSearchParams();
+  const asked = sp.get('open');
+  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle'>(asked === 'content' || asked === 'design' || asked === 'variation' ? asked : null);
   const nav = useNavigate();
   useEffect(() => setVersionId(null), [id]);
+  // Opened from the Rework workbench with ?open=…: the window is open; drop the word from the address.
+  useEffect(() => { if (asked) { const n = new URLSearchParams(sp); n.delete('open'); setSp(n, { replace: true }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="page">
       <Async state={prod}>{(p) => (
