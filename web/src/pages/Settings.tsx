@@ -37,7 +37,7 @@ export function Settings() {
   const lock = usePublishingLock();
   return (
     <div className="page">
-      <PageHead title="Settings & integrations" sub="Everything is stored locally. API keys are kept in your computer’s secure storage (the macOS Keychain, or encrypted for your Windows account) and are never shown again after you save them." />
+      <PageHead title="Settings & integrations" sub="Stored on this computer. API keys stay in secure storage and are never shown again." />
       <Tabs tabs={TABS} value={tab} onChange={(t) => setSp({ tab: t })} />
       {(tab === 'marketplaces' || tab === 'integrations') && <PublishingLockBanner lock={lock} onChange={st.reload} />}
       {tab === 'ai' && <AiProviders onChanged={st.reload} />}

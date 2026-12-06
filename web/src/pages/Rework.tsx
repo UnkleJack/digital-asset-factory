@@ -44,7 +44,7 @@ export function Rework() {
   const st = useApi<{ machine: Item[]; yours: Item[] }>(`/rework${showFixed ? '?showFixed=1' : ''}`, { poll: 10000 });
   return (
     <div className="page">
-      <PageHead title="Rework" sub="Everything that was rejected or failed, in one place to work through. An item stays here until you press Mark fixed. Nothing is deleted." />
+      <PageHead title="Rework" sub="Everything rejected or failed, until you mark it fixed." />
       <WaitingNotes />
       <div className="row" style={{ marginBottom: 12 }}><ShowDone value={showFixed} onChange={setShowFixed} text="Show items already marked fixed" /></div>
       <Async state={st}>{(d) => (

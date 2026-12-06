@@ -20,7 +20,7 @@ export function Research() {
   const open = sp.get('open');
   return (
     <div className="page">
-      <PageHead title="Research & opportunities" sub="Ideas worth producing, the evidence behind them, and a transparent score. Nothing here is invented: missing data stays “unknown”." actions={<><button onClick={() => setSuggesting(true)}>Suggest ideas with AI</button><button className="primary" onClick={() => setAdding(true)}>Add opportunity</button></>} />
+      <PageHead title="Research & opportunities" sub="Product ideas, the evidence behind each, and its score. Missing data stays “unknown”." actions={<><button onClick={() => setSuggesting(true)}>Suggest ideas with AI</button><button className="primary" onClick={() => setAdding(true)}>Add opportunity</button></>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'opps', label: 'Opportunities' }, { id: 'obs', label: 'Research data' }, { id: 'rules', label: 'How scoring works' }]} />
       {tab === 'opps' && (
         <>

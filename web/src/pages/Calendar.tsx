@@ -56,7 +56,7 @@ export function CalendarPage() {
   const monthMade = (d: any) => (d.made as string[]).filter((iso) => { const x = new Date(iso); return x.getMonth() === cursor.getMonth() && x.getFullYear() === cursor.getFullYear(); }).length;
   return (
     <div className="page">
-      <PageHead title="Production calendar" sub="Daily production plans, what ran, what was missed, and what is coming up." actions={<button className="primary" onClick={() => setEditing({})}>New production plan</button>} />
+      <PageHead title="Production calendar" sub="Daily production plans: what ran, what was missed, what's next." actions={<button className="primary" onClick={() => setEditing({})}>New production plan</button>} />
       <div className="banner info">Scheduled production only happens while the app is running. If the computer is off or asleep at a scheduled time, the run is recorded as missed and the most recent missed run is caught up when the app starts again.</div>
       <div className="made-strip" aria-label="Things made">
         {['Made today', 'Made this week', 'Made this month'].map((t, i) => <div key={t} className="made-box"><div className="made-num">{made.data?.[i] ?? '…'}</div><div className="small muted">{t}</div></div>)}

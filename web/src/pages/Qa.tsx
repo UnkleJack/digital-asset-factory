@@ -13,7 +13,7 @@ export function QaPage() {
   const view = useClearView<any>('qa', runs.data, (r) => r.started_at);
   return (
     <div className="page">
-      <PageHead title="QA results" sub="Automated checks on every version. A failed hard check blocks approval and publication; warnings are shown to the reviewer." />
+      <PageHead title="QA results" sub="Automatic checks on every version. Red blocks approval; yellow needs your OK." />
       <div className="grid g2">
         <Card title="Checks that fail most often">
           <Async state={summary}>{(list) => list.filter((r) => r.failed > 0).length === 0 ? <Empty title="No failures recorded" /> : (

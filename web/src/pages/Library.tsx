@@ -26,7 +26,7 @@ export function Library() {
   const update = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('new'); n.delete('preset'); setSp(n); };
   return (
     <div className="page">
-      <PageHead title="Product library" sub="Every product, its current version and where it is in production." actions={<><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
+      <PageHead title="Product library" sub="Every product and where it is in production." actions={<><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
       <div className="row" style={{ marginBottom: 14 }}>
         <span className="view-switch" role="group" aria-label="View">
           <button className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => update('view', 'gallery')}>Gallery</button>

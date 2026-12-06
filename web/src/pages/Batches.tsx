@@ -16,7 +16,7 @@ export function Batches() {
   const st = usePagedApi<any[]>(`/batches${status ? `?status=${status}` : done ? '' : '?open=1'}`, { poll: 8000 });
   return (
     <div className="page">
-      <PageHead title="Batch approval" sub="Review finished products in batches. Nothing is exported or published without an approval recorded here for the exact version and marketplace listing." />
+      <PageHead title="Batch approval" sub="Approve or reject finished products. Nothing leaves the app without an approval here." />
       <div className="row" style={{ marginBottom: 12 }}><select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">All batches</option><option value="ready_for_review">Ready for review</option><option value="collecting">Still producing</option><option value="closed">Closed</option></select>{!status && <ShowDone value={done} onChange={setDone} text="Show closed batches" />}</div>
       <WaitingNotes />
       <WarningsToAccept />

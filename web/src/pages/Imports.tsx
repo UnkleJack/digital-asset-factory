@@ -117,7 +117,7 @@ export function Imports() {
   const known = useMemo(() => tagCounts([...(images.data ?? []), ...(texts.data ?? [])]).map((c) => c.tag), [images.data, texts.data]);
   return (
     <div className="page">
-      <PageHead title="Imports" sub="Bring in things you made with other tools. Tag them as they come in so like things stay together; one item can carry several tags. Images become coloring-page products; text you like becomes style examples for the AI. Exact duplicates are skipped automatically." />
+      <PageHead title="Imports" sub="Pictures and text you made elsewhere. Tag them to keep like things together." />
       <datalist id="daf-known-tags">{known.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="grid g2">
         <ImageUpload known={known} />

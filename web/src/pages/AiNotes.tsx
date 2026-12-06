@@ -22,7 +22,7 @@ const KIND_PILL: Record<string, string> = { rejected: 'rejected', revision_reque
 export function AiNotes() {
   return (
     <div className="page">
-      <PageHead title="Notes for the AI" sub="Every note you write in review is kept here. After every 10 new notes the AI reads all of them and writes the repeat problems below, which go into every AI prompt. You can edit, pin, delete or add your own." />
+      <PageHead title="Notes for the AI" sub="Your review notes, and the repeat problems the AI learned from them." />
       <WaitingNotes />
       <Lessons />
       <AllNotes />

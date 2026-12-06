@@ -16,7 +16,7 @@ export function Publishing() {
   const toast = useToast();
   return (
     <div className="page">
-      <PageHead title="Publishing status" sub="Export packages, recorded publications and reconciliation. Every action here requires an approval for the exact version and listing." />
+      <PageHead title="Publishing status" sub="Export, post and record what you published. Everything needs an approval first." />
       <PublishingLockBanner lock={lock} onChange={() => { markets.reload(); st.reload(); }} />
       <Async state={markets}>{(list) => (
         <div className="grid g3" style={{ marginBottom: 14 }}>{list.map((m) => (

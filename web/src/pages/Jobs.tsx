@@ -57,7 +57,7 @@ export function Jobs() {
   );
   return (
     <div className="page">
-      <PageHead title="Production jobs" sub="Every background step, its attempts and errors. Transient failures retry automatically with back-off; interrupted jobs resume after a restart." />
+      <PageHead title="Production jobs" sub="Every background step. Failed steps retry by themselves." />
       <div className="row" style={{ marginBottom: 12 }}>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">All statuses</option>{['queued', 'running', 'succeeded', 'failed', 'cancelled'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
         <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type"><option value="">All types</option>{TYPES.map((t) => <option key={t} value={t}>{label(t)}</option>)}</select>
