@@ -572,3 +572,10 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .sections .chip.on .n { color: inherit; }
 .sections details { display: inline-block; }
 .sections details summary { cursor: pointer; color: var(--muted); font-size: calc(13px * var(--text-scale)); list-style: none; padding: 5px 8px; }
+
+/* Factory floor (#24): the plain-words "how it works" panel. */
+.how-it-works { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; margin-bottom: 14px; }
+.how-it-works summary { cursor: pointer; }
+.how-it-works ol { margin: 10px 0 4px; padding-left: 22px; line-height: 1.55; }
+.how-it-works li { margin-bottom: 4px; }
+.how-inline { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: calc(13.5px * var(--text-scale)); line-height: 1.5; }

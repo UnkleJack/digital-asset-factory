@@ -34,6 +34,40 @@ function RefreshCard() {
   );
 }
 
+/** The scheduler's own state (owner, 2026-12-05: "scheduler more robust"): on or off, when it last looked, and sleep gaps. */
+function SchedulerHealthLine() {
+  const st = useApi<any>('/scheduler/health', { poll: 15000 });
+  const h = st.data;
+  const ago = (iso: string) => { const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000)); return s < 90 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; };
+  return (
+    <div className={`banner ${h && !h.enabled ? 'warn' : 'info'}`}>
+      {h ? (h.enabled ? <><b>The scheduler is on.</b> It checks every {h.tickSeconds} s{h.lastTickAt ? `; last check ${ago(h.lastTickAt)}` : ''}. </> : <><b>The scheduler is off</b> (Settings → Making → Scheduler), so no plan runs by itself. Run now still works. </>) : null}
+      Plans only run while the app is open. If the computer is off or asleep at a run's time, that run is recorded as missed, and the most recent one is made when the app is back (within the catch-up window).
+      {h?.lastWakeAt && <div className="small" style={{ marginTop: 4 }}>The app noticed a {h.lastGapMinutes}-minute gap (computer asleep or app paused), up to {fmtDate(h.lastWakeAt)}. Missed runs from that time show below.</div>}
+    </div>
+  );
+}
+
+/** What the next run of a plan would make, chosen exactly as a real run chooses, with nothing made. */
+function PlanPreview({ plan, onClose }: { plan: any; onClose: () => void }) {
+  const st = useApi<any>(`/plans/${plan.id}/preview`);
+  return (
+    <Modal title={`What "${plan.name}" would make next`} onClose={onClose} footer={<button onClick={onClose}>Close</button>}>
+      <Async state={st}>{(d) => (
+        <>
+          <p className="small muted" style={{ marginTop: 0 }}>Chosen the way a real run chooses: open ideas in Research that pass this plan's minimum score ({plan.min_score}) and confidence, not made in the last 30 days, up to {plan.quota} per run and {plan.per_category_max} per category. Nothing is made until the run.</p>
+          {d.picked.length ? (
+            <table className="t"><thead><tr><th>Idea</th><th>Product type</th><th>Category</th><th className="right">Score</th></tr></thead>
+              <tbody>{d.picked.map((c: any) => <tr key={c.id}><td><Link to={`/research?open=${c.id}`}>{c.title}</Link></td><td className="small">{label(c.productType)}</td><td className="small">{c.category}</td><td className="right">{c.score ?? '—'}</td></tr>)}</tbody></table>
+          ) : <Empty title="The next run would make nothing">{d.notes.join(' ') || 'No open idea passes this plan right now.'}</Empty>}
+          {d.picked.length > 0 && d.notes.length > 0 && <p className="small muted">{d.notes.join(' ')}</p>}
+          <p className="small muted" style={{ marginBottom: 0 }}>Looked at {d.considered} open idea{d.considered === 1 ? '' : 's'}.</p>
+        </>
+      )}</Async>
+    </Modal>
+  );
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -44,6 +78,7 @@ export function CalendarPage() {
   const cal = useApi<any>(`/calendar?from=${from.toISOString()}&to=${to.toISOString()}`, { poll: 15000 });
   const plans = useApi<any[]>('/plans', { poll: 15000 });
   const [editing, setEditing] = useState<any | null>(null);
+  const [previewing, setPreviewing] = useState<any | null>(null);
   // Start of today, this week (Sunday, like the grid) and this month, in this computer's time zone.
   const since = useMemo(() => {
     const n = new Date();
@@ -57,7 +92,7 @@ export function CalendarPage() {
   return (
     <div className="page">
       <PageHead title="Production calendar" sub="Daily production plans: what ran, what was missed, what's next." actions={<button className="primary" onClick={() => setEditing({})}>New production plan</button>} />
-      <div className="banner info">Scheduled production only happens while the app is running. If the computer is off or asleep at a scheduled time, the run is recorded as missed and the most recent missed run is caught up when the app starts again.</div>
+      <SchedulerHealthLine />
       <div className="made-strip" aria-label="Things made">
         {['Made today', 'Made this week', 'Made this month'].map((t, i) => <div key={t} className="made-box"><div className="made-num">{made.data?.[i] ?? '…'}</div><div className="small muted">{t}</div></div>)}
       </div>
@@ -80,6 +115,7 @@ export function CalendarPage() {
                 <td>{p.runs.slice(0, 3).map((r: any) => <div key={r.id} className="small"><Pill value={r.status} /> {r.slot.startsWith('manual:') ? 'manual' : fmtDate(r.slot, false)} · {r.products_created} made{r.batch_id && <> · <Link to={`/batches/${r.batch_id}`}>batch</Link></>}{r.notes?.length ? <div className="muted">{r.notes[r.notes.length - 1]}</div> : null}</div>)}</td>
                 <td className="right"><div className="row" style={{ justifyContent: 'flex-end' }}>
                   <ActionButton className="small" onClick={async () => { await api(`/plans/${p.id}/run`, { method: 'POST', body: {} }); plans.reload(); cal.reload(); }} successText="Production run started">Run now</ActionButton>
+                  <button className="small" onClick={() => setPreviewing(p)} title="See which ideas the next run would make, without making anything">What would it make?</button>
                   <button className="small" onClick={() => setEditing(p)}>Edit</button>
                   <ActionButton className="small" onClick={async () => { await api(`/plans/${p.id}`, { method: 'PATCH', body: { enabled: !p.enabled } }); plans.reload(); }}>{p.enabled ? 'Pause' : 'Enable'}</ActionButton>
                 </div></td>
@@ -93,6 +129,7 @@ export function CalendarPage() {
           <CompactList total={d.seasonal.length} shown={d.seasonal.length} noun="seasonal ideas" height={320}><table className="t"><tbody>{d.seasonal.map((o: any) => <tr key={o.id}><td>{o.title}</td><td>{o.seasonal_months.map((m: number) => MONTHS[m - 1]).join(', ')}</td><td><Pill value={o.status} /></td></tr>)}</tbody></table></CompactList>
         </Card>
       ) : null}</Async>
+      {previewing && <PlanPreview plan={previewing} onClose={() => setPreviewing(null)} />}
       {editing && <PlanEditor plan={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); plans.reload(); cal.reload(); }} />}
     </div>
   );

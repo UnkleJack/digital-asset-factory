@@ -8,7 +8,7 @@ import { reworkList, reworkCount, markFixed } from '../../engine/approval/rework
 import { warningHelp } from '../../engine/approval/warningHelp.ts';
 import { unacceptedApprovals } from '../../engine/approval/warnings.ts';
 import { allNotes, addReviewNote, listLessons, addLesson, updateLesson, deleteLesson, notesStatus, digestNotes, maybeDigest, NOTE_KINDS } from '../../engine/generation/notes.ts';
-import { listPlans, createPlan, updatePlan, deletePlan, runPlanNow, nextSlot, dueSlots } from '../../scheduler/scheduler.ts';
+import { listPlans, createPlan, updatePlan, deletePlan, runPlanNow, nextSlot, dueSlots, getPlan, selectCandidates, schedulerHealth } from '../../scheduler/scheduler.ts';
 import { textMode } from '../../engine/generation/service.ts';
 import { adapters } from '../../engine/publishing/adapters.ts';
 import { json } from '../../db/sqlite.ts';
@@ -248,6 +248,14 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     return { ok: true };
   });
   s.post('/api/plans/:id/run', async (req) => ({ planRunId: runPlanNow(app, (req.params as P).id) }));
+  // "What would the next run make?" (owner, 2026-12-05: "scheduler more robust"): the same choice a run makes, with
+  // nothing made. Ideas are scored here when their score is over a day old, exactly as a real run would.
+  s.get('/api/plans/:id/preview', async (req) => {
+    const plan = getPlan(app, (req.params as P).id);
+    const r = selectCandidates(app, plan);
+    return { considered: r.considered, notes: r.notes, picked: r.picked.map((c) => ({ id: c.id, title: c.title, productType: c.productType, category: c.category, score: c.score })) };
+  });
+  s.get('/api/scheduler/health', async () => schedulerHealth(app));
 
   // Totals of things made since each of the given moments (the page sends the start of today, this week and this month in its own time zone).
   s.get('/api/made-counts', async (req) => {
