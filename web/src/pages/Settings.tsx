@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ARCADE_THEMES, OFFICE_THEMES, TEXT_SIZES, currentAppearance, onAppearanceChange, saveAppearance, type Appearance } from '../appearance.ts';
 import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
 import { FIELD_HINTS } from '../explain.ts';
+import { LicenseButton } from '../license.tsx';
 import { Link, useSearchParams } from 'react-router';
 import { api, errorText, setDefaultPageSize, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
@@ -97,7 +98,7 @@ function Part({ part, st }: { part: string; st: any }) {
   if (part === 'backups') return <Backups />;
   if (part === 'system') return <><System /><div style={{ marginTop: 14 }}><LogButtons /></div><div style={{ marginTop: 14 }}><RemoteAccess /></div></>;
   const editor = <Async state={st}>{(d: any) => <SectionEditor key={part} section={part} value={d.settings[part]} onSaved={st.reload} />}</Async>;
-  if (part === 'licensing') return <><LicenseRepackaging /><div style={{ marginTop: 14 }}>{editor}</div></>;
+  if (part === 'licensing') return <><div className="row" style={{ marginBottom: 10 }}><span className="small muted">What a buyer gets, filled in:</span>{['personal', 'classroom', 'commercial'].map((t) => <LicenseButton key={t} tier={t} />)}</div><LicenseRepackaging /><div style={{ marginTop: 14 }}>{editor}</div></>;
   if (part === 'marketplaces') return <><FeeCalculator /><div style={{ marginTop: 14 }}>{editor}</div></>;
   return editor;
 }

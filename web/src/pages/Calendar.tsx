@@ -11,7 +11,14 @@ function RefreshCard() {
   const nav = useNavigate();
   const toast = useToast();
   const d = st.data;
-  if (!d || (!d.items.length && !d.evergreen.length)) return null;
+  if (!d) return null;
+  if (!d.items.length && !d.evergreen.length) {
+    return (
+      <Card title="Due for a new edition">
+        <p className="small muted" style={{ margin: 0 }}>Nothing is due. Dated products (monthly calendars, weekly planners, dated daily planners) appear here once the dates they cover end within {d.leadDays} days. <b>Make next edition</b> then makes the same product with its dates moved on, in its own review batch; <b>Never expires</b> takes a product off this list. The {d.leadDays}-day window is in Settings → Selling → New editions.</p>
+      </Card>
+    );
+  }
   return (
     <Card title={`Due for a new edition${d.items.length ? ` (${d.items.length})` : ''}`}>
       <p className="small muted" style={{ marginTop: 0 }}>Approved dated products whose dates end within {d.leadDays} days or have already ended. A new edition is the same product with its dates moved on by exactly what it covered, in its own review batch. Change the window in Settings → Selling → New editions.</p>

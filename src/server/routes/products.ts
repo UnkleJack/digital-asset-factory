@@ -22,6 +22,8 @@ import { seededRandom } from '../../core/hash.ts';
 import { newId } from '../../core/ids.ts';
 import { makeThumbnail } from '../../storage/thumbnail.ts';
 import { validation, notFound, conflict } from '../../core/errors.ts';
+import { SettingsSchema } from '../../config/settings.ts';
+import { licenseTextFor } from '../../engine/packaging/service.ts';
 import { audit } from '../../logging/logger.ts';
 import { PRESETS } from '../../engine/templates/presets.ts';
 import { BRIEF_MAX, BRIEF_FIELD_MAX } from '../../engine/producttypes/types.ts';
@@ -155,6 +157,15 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     audit(app.db, 'user', 'version.repackaged', 'version', versionId, { reason: NEEDS_REPACKAGING });
     return versionId;
   };
+  // The license a buyer gets, filled in (shop name, year), for the "Read it" pop-up (owner, 2026-12-05: license info as a popup).
+  s.get('/api/license/text', async (req) => {
+    const tier = String((req.query as Q).tier ?? 'personal');
+    if (!['personal', 'classroom', 'commercial'].includes(tier)) throw validation('tier must be personal, classroom or commercial');
+    const l = app.settings.get('licensing');
+    const raw = tier === 'classroom' ? l.classroomLicenseText : tier === 'commercial' ? l.commercialLicenseText : l.licenseText;
+    const draft = (SettingsSchema.parse({}).licensing as Record<string, string>)[tier === 'classroom' ? 'classroomLicenseText' : tier === 'commercial' ? 'commercialLicenseText' : 'licenseText'];
+    return { tier, text: licenseTextFor(app, tier as 'personal' | 'classroom' | 'commercial').text, unreviewedDraft: tier !== 'personal' && raw === draft };
+  });
   s.get('/api/license/needs-repackaging', async () => ({ label: NEEDS_REPACKAGING, items: versionsNeedingRepackaging(app) }));
   s.get('/api/versions/:id/license', async (req) => ({ label: NEEDS_REPACKAGING, ...licenseStatus(app, (req.params as P).id) }));
   s.post('/api/versions/:id/repackage', async (req) => ({ versionId: repackage((req.params as P).id) }));

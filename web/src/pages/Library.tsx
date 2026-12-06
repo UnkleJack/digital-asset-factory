@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MADE_BY, MadeByBadge } from '../madeBy.tsx';
+import { LicenseButton } from '../license.tsx';
 import { IdeaButton, IdeaInbox } from '../ideas.tsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, useApi, usePagedApi, errorText } from '../api.ts';
@@ -390,7 +391,7 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
                 <label className="f">Theme<select value={f.themeId} onChange={(e) => setF({ ...f, themeId: e.target.value })}><option value="">None</option>{themes.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
                 <label className="f">Paper size<select value={f.size} onChange={(e) => setF({ ...f, size: e.target.value })}>{['letter', 'a4', 'a5', 'half-letter', 'legal'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></label>
                 <label className="f">Orientation<select value={f.orientation} onChange={(e) => setF({ ...f, orientation: e.target.value })}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
-                <label className="f">License<select value={f.licenseTier} onChange={(e) => setF({ ...f, licenseTier: e.target.value })}><option value="personal">Personal use</option><option value="classroom">Classroom use</option><option value="commercial">Commercial use</option></select><span className="field-help">Which license comes in the download. The wording of each is in Settings → Selling → License text.</span></label>
+                <label className="f">License<select value={f.licenseTier} onChange={(e) => setF({ ...f, licenseTier: e.target.value })}><option value="personal">Personal use</option><option value="classroom">Classroom use</option><option value="commercial">Commercial use</option></select><span className="field-help">Which license comes in the download. <LicenseButton tier={f.licenseTier} className="linkish">Read it</LicenseButton></span></label>
                 <label className="f">Who it is for (optional)<input maxLength={200} value={f.customer} placeholder="e.g. College students juggling four classes" onChange={(e) => setF({ ...f, customer: e.target.value })} /></label>
                 <label className="f">The problem it solves (optional)<input maxLength={200} value={f.problem} placeholder="e.g. Missed deadlines" onChange={(e) => setF({ ...f, problem: e.target.value })} /></label>
                 <label className="f">What makes it different (optional)<input maxLength={200} value={f.differentiation} placeholder="e.g. Shows which assignment to do first" onChange={(e) => setF({ ...f, differentiation: e.target.value })} /></label>

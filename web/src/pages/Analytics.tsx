@@ -37,6 +37,9 @@ export function Analytics() {
     <div className="page">
       <PageHead title="Analytics" sub="Production and sales numbers. Sales from different sources are never added together." actions={<ActionButton onClick={async () => { const r = await api('/recommendations/refresh', { body: {} }); toast(`${r.created} new recommendation(s)`); recs.reload(); }}>Refresh recommendations</ActionButton>} />
       <Card title="Recommendations" actions={<span className="small muted">Suggestions only — nothing changes until you act on them.</span>}>
+        <details className="small" style={{ marginBottom: 8 }}><summary className="muted">What are these, and what do Accept and Dismiss do?</summary>
+          <p style={{ margin: '6px 0 0' }}>The app looks at your QA history, review decisions, recorded publications and sales, and suggests what to do next: make more of a type that sells, fix a product type that keeps failing QA, bundle a group of approved products, retire a listing that gets no views, or try a type you have never made. <b>Accept</b> and <b>Dismiss</b> only record your choice; neither changes anything else, so you still do the work yourself. A dismissed suggestion can come back at a later refresh if its reason still holds. The app refreshes every few hours (Settings → Selling → Analytics), and <b>Refresh recommendations</b> does it now.</p>
+        </details>
         <Async state={recs}>{(list) => list.length === 0 ? <Empty title="No recommendations yet">They need evidence: QA history, review decisions, recorded publications and sales data.</Empty> : (
           <CompactList total={list.length} shown={list.length} noun="recommendations"><table className="t"><tbody>{list.map((r) => (
             <tr key={r.id}>
