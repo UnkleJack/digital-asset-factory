@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { checkHelp } from './explain.ts';
 import { assetUrl, errorText, thumbUrl } from './api.ts';
 import { label } from './format.ts';
 
@@ -121,7 +122,7 @@ export function CheckList({ results }: { results: { check_code: string; severity
       {results.map((r, i) => {
         const ok = !!r.passed;
         const cls = ok ? 'ok' : r.severity === 'hard' ? 'bad' : 'warn';
-        return <div key={i} className="check-row"><span className={`ic ${cls}`}>{ok ? '✓' : r.severity === 'hard' ? '✕' : '!'}</span><span><b>{label(r.check_code.replace(/:.*/, ''))}</b>{r.check_code.includes(':') ? ` (${r.check_code.split(':')[1]})` : ''} — {r.message}</span></div>;
+        return <div key={i} className="check-row"><span className={`ic ${cls}`}>{ok ? '✓' : r.severity === 'hard' ? '✕' : '!'}</span><span title={checkHelp(r.check_code) ? `${checkHelp(r.check_code)!.what} Fix: ${checkHelp(r.check_code)!.fix}` : undefined}><b>{checkHelp(r.check_code)?.name ?? label(r.check_code.replace(/:.*/, ''))}</b>{r.check_code.includes(':') ? ` (${r.check_code.split(':')[1]})` : ''} — {r.message}</span></div>;
       })}
     </div>
   );
