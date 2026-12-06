@@ -155,7 +155,7 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
 
       return {
         text: opts.textProvider ?? routedText,
-        vision: opts.visionProvider ?? new SettingsVisionProvider(() => settings.get('generation'), secrets),
+        vision: opts.visionProvider ?? new SettingsVisionProvider(() => settings.get('generation'), secrets, () => settings.get('general').aiPaused),
         image: opts.imageProvider ?? routedImage,
         imageOpenAI: openAiImage,
         imageReplicate: replicateImage,

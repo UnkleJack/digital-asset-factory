@@ -13,7 +13,7 @@ export function Analytics() {
   const toast = useToast();
   return (
     <div className="page">
-      <PageHead title="Analytics" sub="Production and sales evidence. Sales from different sources are reported separately and never added together." actions={<ActionButton onClick={async () => { const r = await api('/recommendations/refresh', { body: {} }); toast(`${r.created} new recommendation(s)`); recs.reload(); }}>Refresh recommendations</ActionButton>} />
+      <PageHead title="Analytics" sub="Production and sales numbers. Sales from different sources are never added together." actions={<ActionButton onClick={async () => { const r = await api('/recommendations/refresh', { body: {} }); toast(`${r.created} new recommendation(s)`); recs.reload(); }}>Refresh recommendations</ActionButton>} />
       <Card title="Recommendations" actions={<span className="small muted">Suggestions only — nothing changes until you act on them.</span>}>
         <Async state={recs}>{(list) => list.length === 0 ? <Empty title="No recommendations yet">They need evidence: QA history, review decisions, recorded publications and sales data.</Empty> : (
           <CompactList total={list.length} shown={list.length} noun="recommendations"><table className="t"><tbody>{list.map((r) => (

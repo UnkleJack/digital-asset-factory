@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SCREEN_SUMMARIES } from './screenSummaries.ts';
 import { Link, useLocation } from 'react-router';
 import { api, useApi } from '../api.ts';
 import { GuideText } from '../arcade/Missions.tsx';
@@ -22,7 +23,7 @@ export function MissionsPage() {
     <div className="page">
       <PageHead
         title="Missions"
-        sub="Learn the whole Foundry, one screen at a time. There's one mission per chapter of the walkthrough guide, plus locked ones for things still being built. Progress is shared with the arcade's MISSIONS tab."
+        sub="Learn the Foundry one screen at a time. Progress is shared with the arcade."
         actions={<Link className="btn" to="/arcade">Open in the arcade</Link>}
       />
       <Async state={state}>{(d) => {
@@ -101,12 +102,22 @@ export function MissionsPage() {
 }
 
 function InstructionsModal({ mission, onClose }: { mission: Mission; onClose: () => void }) {
+  const summary = SCREEN_SUMMARIES[mission.id];
   const state = useApi<Instructions>(`/arcade/missions/${mission.id}/instructions`);
   return (
     <Modal title={`Mission ${String(mission.number).padStart(2, '0')}: ${mission.title}`} onClose={onClose} wide>
-      <div className="guide-text office" style={{ maxHeight: '65vh', overflowY: 'auto' }}>
-        <Async state={state}>{(d) => <GuideText text={d.text} />}</Async>
-      </div>
+      {summary && (
+        <div className="banner info" style={{ marginBottom: 10 }}>
+          <b>In short</b>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>{summary.map((line) => <li key={line}>{line}</li>)}</ul>
+        </div>
+      )}
+      <details open={!summary}>
+        <summary className="small" style={{ cursor: 'pointer', marginBottom: 6 }}>{summary ? 'Read the full guide for this screen' : 'The guide for this screen'}</summary>
+        <div className="guide-text office" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
+          <Async state={state}>{(d) => <GuideText text={d.text} />}</Async>
+        </div>
+      </details>
       {state.data && <p className="small muted">From {state.data.source}.</p>}
     </Modal>
   );

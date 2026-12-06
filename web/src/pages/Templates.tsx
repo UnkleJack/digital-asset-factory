@@ -11,7 +11,7 @@ export function Templates() {
   const setTab = (t: string) => setSp({ tab: t });
   return (
     <div className="page">
-      <PageHead title="Template library" sub="Reusable product types, layouts, design systems, audiences and themes." />
+      <PageHead title="Template library" sub="Product types, design systems, audiences and themes you reuse." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'types', label: 'Product types' }, { id: 'designs', label: 'Design systems' }, { id: 'audiences', label: 'Audiences' }, { id: 'themes', label: 'Themes' }, { id: 'categories', label: 'Categories' }]} />
       {tab === 'types' && <Types />}
       {tab === 'designs' && <Designs />}
@@ -54,7 +54,7 @@ function TemplateEditor({ tpl, type, designs, onClose, onSaved }: { tpl: any; ty
     <Modal title={`Defaults for ${type.name}`} wide onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" onClick={async () => { await api(`/templates/${tpl.id}`, { method: 'PATCH', body: { defaultParams: params, defaultDesignSystemId: ds } }); toast('Template saved'); onSaved(); }}>Save</ActionButton></>}>
       <label className="f">Default design system<select value={ds} onChange={(e) => setDs(e.target.value)}>{designs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
       <h3 style={{ marginTop: 14 }}>Default settings</h3>
-      <ParamsEditor defaults={type.defaultParams} fields={type.paramFields} value={params} onChange={setParams} />
+      <ParamsEditor key={type.id} defaults={type.defaultParams} fields={type.paramFields} groups={type.optionGroups} hints={type.paramHints} choices={type.paramChoices} value={params} onChange={setParams} />
     </Modal>
   );
 }

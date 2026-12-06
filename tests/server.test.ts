@@ -13,6 +13,7 @@ import { resolvePaths } from '../src/config/paths.ts';
 import { Db } from '../src/db/sqlite.ts';
 import type { Worker } from '../src/jobs/worker.ts';
 import { tempDir, idle } from './helpers.ts';
+import { openWarnings } from '../src/engine/approval/warnings.ts';
 
 const PORT = 4399;
 const H = { host: `127.0.0.1:${PORT}`, 'x-daf-client': '1', 'content-type': 'application/json' };
@@ -91,13 +92,20 @@ test('API-driven lifecycle: create → review → approve → export → record;
   const file = await call('GET', `/api/assets/${pdf.id}/file`);
   assert.equal(file.statusCode, 200);
   assert.equal(file.headers['content-type'], 'application/pdf');
-  assert.match(String(file.headers['content-security-policy']), /sandbox/);
+  // An inline PDF may be shown in the app's own preview tab, and nowhere else (owner, 2026-12-05).
+  assert.equal(String(file.headers['content-security-policy']), "frame-ancestors 'self'");
+  assert.equal(file.headers['x-frame-options'], 'SAMEORIGIN');
+  // The same PDF as a download, and every other file, keep the locked-down sandbox policy.
+  const dlPdf = await call('GET', `/api/assets/${pdf.id}/file?download=1`);
+  assert.match(String(dlPdf.headers['content-security-policy']), /sandbox/);
+  assert.equal(dlPdf.headers['x-frame-options'], 'DENY');
   assert.ok(file.rawPayload.subarray(0, 5).toString() === '%PDF-');
   const zip = item.files.find((f: { kind: string }) => f.kind === 'package_zip');
   assert.match(String((await call('GET', `/api/assets/${zip.id}/file`)).headers['content-disposition']), /^attachment/);
   const listing = item.listings[0];
   assert.equal((await call('POST', `/api/listings/${listing.id}/export`, {})).statusCode, 403, 'export before approval is refused');
-  assert.equal((await call('POST', `/api/batch-items/${item.item.id}/decision`, { decision: 'approved' })).statusCode, 200);
+  const decision = await call('POST', `/api/batch-items/${item.item.id}/decision`, { decision: 'approved' });
+  assert.equal(decision.statusCode, 200, `${decision.body} ${JSON.stringify(openWarnings(app, item.version.id))}`);
   const exp = await call('POST', `/api/listings/${listing.id}/export`, {});
   assert.equal(exp.statusCode, 200);
   const pub = await call('POST', `/api/listings/${listing.id}/publish`, {});

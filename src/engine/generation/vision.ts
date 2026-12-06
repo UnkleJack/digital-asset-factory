@@ -43,10 +43,12 @@ export const VISION_LABELS: Record<VisionProviderId, string> = {
 export class SettingsVisionProvider implements VisionProvider {
   private settings: () => Settings['generation'];
   private secrets: SecretStore;
+  private paused: () => boolean;
 
-  constructor(settings: () => Settings['generation'], secrets: SecretStore) {
+  constructor(settings: () => Settings['generation'], secrets: SecretStore, paused: () => boolean = () => false) {
     this.settings = settings;
     this.secrets = secrets;
+    this.paused = paused;
   }
 
   private keyName(p: VisionProviderId) {
@@ -54,6 +56,7 @@ export class SettingsVisionProvider implements VisionProvider {
   }
 
   async status(): Promise<VisionStatus> {
+    if (this.paused()) return { ready: false, why: 'AI is paused (Settings → General → Master switches).' };
     const v = this.settings().vision;
     if (v.provider === 'off') return { ready: false, why: 'No picture-reading AI is set up (Settings → AI providers → Picture-reading AI).' };
     if (!v.model) return { ready: false, why: `Type the name of a ${VISION_LABELS[v.provider]} model that can read pictures (Settings → AI providers → Picture-reading AI).` };

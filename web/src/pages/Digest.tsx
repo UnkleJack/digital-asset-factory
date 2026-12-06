@@ -15,7 +15,7 @@ export function Digest() {
   const view = useClearView<any>('digest', st.data?.runs, (r) => r.created_at, (r) => !['sent', 'failed'].includes(r.status));
   return (
     <div className="page">
-      <PageHead title="Research digest" sub="Every few days the app searches the web for what's selling, checks the competitor shops you list, puts new product ideas through three rounds of critique, and emails you the result." actions={<ActionButton className="primary" onClick={async () => { await api('/digest/run-now', { body: {} }); toast('Digest started — it takes a few minutes'); st.reload(); }}>Run a digest now</ActionButton>} />
+      <PageHead title="Research digest" sub="Every few days by email: what's selling, your competitors, and vetted ideas." actions={<ActionButton className="primary" onClick={async () => { await api('/digest/run-now', { body: {} }); toast('Digest started — it takes a few minutes'); st.reload(); }}>Run a digest now</ActionButton>} />
       <Async state={st}>{(d) => (
         <div className="grid g3" style={{ marginBottom: 14 }}>
           <Card title="Schedule"><div className="kv"><span>Last emailed</span><span>{d.lastSentAt ? `${fmtDate(d.lastSentAt)} (${ago(d.lastSentAt)})` : 'never'}</span><span>Next due</span><span>{d.nextDueAt ? fmtDate(d.nextDueAt) : 'turned off'}</span><span>Running now</span><span>{d.running ? <Pill value="running" text="Yes" /> : 'No'}</span></div></Card>

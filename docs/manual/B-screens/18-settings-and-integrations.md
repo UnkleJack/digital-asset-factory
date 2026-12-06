@@ -20,11 +20,11 @@ Know which keys you have. A key is a password for one service. Never paste one i
 
 **The 16 tabs:** General, AI providers, Integrations, Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, New editions, Compliance, Analytics, Backups, System. (The Arcade tab moved into the arcade as its **OPTIONS** button, and Logs & audit became two buttons on System, on 2026-12-05.)
 
-**Plain form tabs** (General, Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, New editions, Compliance, Analytics) are built from the settings themselves: a one-line explanation, **Save**, and **Reset to defaults** (asks first). Boxes marked "one per line" take a list; boxes marked "(JSON)" say "not valid JSON yet" until complete.
+**Plain form tabs** (Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, New editions, Compliance, Analytics) are built from the settings themselves: a one-line explanation, **Save**, and **Reset to defaults** (asks first). Boxes marked "one per line" take a list; boxes marked "(JSON)" say "not valid JSON yet" until complete.
 
 | Tab | What is in it |
 | --- | --- |
-| **General** | Shop name (printed on every footer and in the license), timezone (when plans run), currency, this computer's name |
+| **General** | **Appearance** (a theme and text size for the back office and, separately, the arcade), **Shop** (name printed on every footer and in the license, time zone, currency, this computer's name), **New product defaults**, **Behavior** (rows per list) and **Master switches** (the Publishing lock, and **Pause AI**) |
 | **AI providers** | A write-only key box per provider (free or paid marked, with a "get a key" link, Saved or Not set). **Test text provider**, **Test image provider**, **Test picture-reading AI**: each makes **one real API call** and reports whether it worked, which model answered and how long it took. If your first choice fails and a backup answers, it says so |
 | **Integrations** | Keys for Gumroad, Tavily, Exa, Brave Search, the Gmail app password, and two Etsy keys (not used yet). A **Gumroad** card (allow posting, post automatically on approval, publish immediately or as drafts, **Test token**, **Pull sales now**). An **Email** card (sending Gmail address, From name, **Send a test email**) |
 | **Generation** | First-choice text and image provider, fallback order for each, **allowPaidFallback**, pacing limits, what to do with no key (*deterministic*: use the built-in library; *fail*: stop the job), each provider's model and backup models, the picture-reading AI (Vision), and an Advanced AI price table used only to estimate cost |

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { notFound } from '../../core/errors.ts';
 import type { ProductTypeDefinition } from './types.ts';
+import { optionGroups, paramChoices, PARAM_HINTS } from './options.ts';
 import { monthlyCalendar, weeklyPlanner, dailyPlanner } from './dated.ts';
 import { habitTracker, todoChecklist, cleaningSchedule, homeInventory, guidedJournal, goalPlanner } from './lists.ts';
 import { budgetPlanner, invoiceTemplate } from './structured.ts';
@@ -50,6 +51,10 @@ export function describeType(t: ProductTypeDefinition) {
     importOnly: t.importOnly ?? false,
     defaultParams: t.id === 'bundle' ? { members: [] } : t.defaultParams(new Date()),
     paramFields: paramFields(t),
+    // The New product form's tabs for this type, a hint per setting, and pick-lists (owner, 2026-12-05).
+    optionGroups: t.id === 'bundle' ? [] : optionGroups(t, Object.keys(t.defaultParams(new Date()) as object)),
+    paramHints: PARAM_HINTS,
+    paramChoices: paramChoices(t),
   };
 }
 

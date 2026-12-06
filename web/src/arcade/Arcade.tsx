@@ -10,6 +10,7 @@ import { WorldList, WorldDetail, BuilderScreen, BuilderWorldScreen, ArcadeTabs }
 import { StatsTicker } from './Ticker.tsx';
 import { MissionsScreen } from './Missions.tsx';
 import { OptionsPopup } from './Options.tsx';
+import { ARCADE_SCALE, currentAppearance, onAppearanceChange } from '../appearance.ts';
 import { TaskWorkspace, QaReview, BinScreen, PacksScreen, LeaderboardsScreen, CodexScreen, BmoScreen, type TabDestination } from './Play.tsx';
 import { ARCADE_GAME_NAME, ARCADE_TAGLINE, ENGINE_NAME } from '../../../src/core/brand.ts';
 
@@ -95,6 +96,8 @@ export function Arcade() {
   const [notice, setNotice] = useState<string | null>(null);
   const [coin, setCoin] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [look, setLook] = useState(currentAppearance);
+  useEffect(() => onAppearanceChange(() => setLook(currentAppearance())), []);
   const [worldId, setWorldId] = useState<string | null>(null);
   const [builderWorldId, setBuilderWorldId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
@@ -207,7 +210,7 @@ export function Arcade() {
   }
 
   return (
-    <div className={`arcade-room${reduced ? ' reduced' : ''}`}>
+    <div className={`arcade-room${reduced ? ' reduced' : ''}`} data-arc-theme={look.arcadeTheme} style={{ ['--arc-text' as string]: ARCADE_SCALE[look.arcadeText] ?? 1.15 }}>
       <div className="cabinet">
         <header className="cab-marquee" aria-label={ARCADE_GAME_NAME}>
           <div className="marquee-lights" aria-hidden="true" />

@@ -19,7 +19,7 @@ export function Listings() {
   const lock = usePublishingLock();
   return (
     <div className="page">
-      <PageHead title="Marketplace listings" sub="Listing drafts per product version and marketplace, checked against each marketplace's rules." />
+      <PageHead title="Marketplace listings" sub="Listing drafts for each product and marketplace, checked against its rules." />
       <PublishingLockBanner lock={lock} />
       <div className="row" style={{ marginBottom: 12 }}>
         <select value={market} onChange={(e) => setMarket(e.target.value)} aria-label="Marketplace"><option value="">All marketplaces</option>{['etsy', 'gumroad', 'generic'].map((m) => <option key={m} value={m}>{label(m)}</option>)}</select>

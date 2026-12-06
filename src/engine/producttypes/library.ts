@@ -86,7 +86,16 @@ export const CLEANING: { room: string; tasks: { task: string; freq: 'Daily' | 'W
   { room: 'Bedroom', tasks: [{ task: 'Make the bed', freq: 'Daily' }, { task: 'Change the bed linen', freq: 'Weekly' }, { task: 'Dust nightstands', freq: 'Weekly' }, { task: 'Vacuum under the bed', freq: 'Monthly' }, { task: 'Wash pillows', freq: 'Seasonal' }, { task: 'Rotate the mattress', freq: 'Seasonal' }] },
   { room: 'Entryway', tasks: [{ task: 'Put shoes away', freq: 'Daily' }, { task: 'Sweep the floor', freq: 'Weekly' }, { task: 'Wipe door handles', freq: 'Weekly' }, { task: 'Clean the doormat', freq: 'Monthly' }, { task: 'Sort coats by season', freq: 'Seasonal' }] },
   { room: 'Laundry', tasks: [{ task: 'Start one load', freq: 'Daily' }, { task: 'Fold and put away', freq: 'Weekly' }, { task: 'Clean the lint trap', freq: 'Weekly' }, { task: 'Clean the washer seal', freq: 'Monthly' }, { task: 'Run a machine cleaning cycle', freq: 'Monthly' }] },
+  // More rooms (owner, 2026-12-05). The first six above are the default set when no rooms are picked.
+  { room: 'Dining room', tasks: [{ task: 'Wipe the table', freq: 'Daily' }, { task: 'Sweep under the table', freq: 'Weekly' }, { task: 'Dust chairs and sideboard', freq: 'Weekly' }, { task: 'Wash the table linens', freq: 'Monthly' }, { task: 'Polish wood furniture', freq: 'Seasonal' }] },
+  { room: 'Home office', tasks: [{ task: 'Clear the desk', freq: 'Daily' }, { task: 'Wipe keyboard and mouse', freq: 'Weekly' }, { task: 'Empty the paper bin', freq: 'Weekly' }, { task: 'Dust shelves and screen', freq: 'Weekly' }, { task: 'Sort paperwork', freq: 'Monthly' }] },
+  { room: 'Kids room', tasks: [{ task: 'Put toys back in bins', freq: 'Daily' }, { task: 'Change the bed linen', freq: 'Weekly' }, { task: 'Vacuum the floor', freq: 'Weekly' }, { task: 'Wipe toys and surfaces', freq: 'Monthly' }, { task: 'Sort outgrown clothes', freq: 'Seasonal' }] },
+  { room: 'Garage', tasks: [{ task: 'Sort the recycling', freq: 'Weekly' }, { task: 'Sweep the floor', freq: 'Monthly' }, { task: 'Wipe down shelves', freq: 'Seasonal' }, { task: 'Check for leaks and pests', freq: 'Seasonal' }] },
+  { room: 'Outdoor / patio', tasks: [{ task: 'Sweep the patio', freq: 'Weekly' }, { task: 'Wipe outdoor furniture', freq: 'Monthly' }, { task: 'Clean the grill', freq: 'Monthly' }, { task: 'Wash the outside windows', freq: 'Seasonal' }] },
 ];
+
+/** How many of the CLEANING rooms make the default set when the owner picks none (the original six). */
+export const DEFAULT_CLEANING_ROOMS = 6;
 
 export const INVENTORY_ROOMS = ['Living room', 'Kitchen', 'Primary bedroom', 'Second bedroom', 'Bathroom', 'Home office', 'Garage', 'Storage'];
 export const INVENTORY_COLUMNS = ['Item', 'Room', 'Brand / model', 'Serial no.', 'Purchased', 'Price', 'Warranty', 'Notes'];
@@ -163,6 +172,12 @@ export const WORD_LISTS: Record<string, string[]> = {
   kitchen: ['SPATULA', 'WHISK', 'OVEN', 'KETTLE', 'LADLE', 'COLANDER', 'SKILLET', 'BLENDER', 'TOASTER', 'APRON', 'RECIPE', 'MUFFIN', 'BUTTER', 'FLOUR', 'PANTRY', 'TEAPOT'],
   sports: ['SOCCER', 'TENNIS', 'HOCKEY', 'CRICKET', 'RUGBY', 'SWIMMING', 'CYCLING', 'ARCHERY', 'ROWING', 'KARATE', 'GOLF', 'SKIING', 'RELAY', 'TROPHY', 'REFEREE', 'STADIUM'],
   weather: ['THUNDER', 'LIGHTNING', 'DRIZZLE', 'HAIL', 'FOG', 'SUNSHINE', 'TORNADO', 'CLOUD', 'RAINBOW', 'BREEZE', 'MONSOON', 'FORECAST', 'HUMIDITY', 'SLEET', 'DEWDROP', 'CYCLONE'],
+  // More topics (owner, 2026-12-05: "a bit more ingredients"). 16 words each, letters only, 12 letters at most.
+  farm: ['TRACTOR', 'BARN', 'CHICKEN', 'COW', 'PIG', 'SHEEP', 'GOAT', 'HORSE', 'HAY', 'FARMER', 'ROOSTER', 'DUCK', 'FIELD', 'SILO', 'PLOW', 'FENCE'],
+  garden: ['FLOWER', 'SHOVEL', 'SEED', 'ROSE', 'DAISY', 'SPROUT', 'SOIL', 'WORM', 'BEE', 'LADYBUG', 'WATERING', 'HOSE', 'RAKE', 'TOMATO', 'CARROT', 'SUNFLOWER'],
+  school: ['PENCIL', 'ERASER', 'TEACHER', 'RULER', 'BACKPACK', 'LUNCHBOX', 'LIBRARY', 'CRAYON', 'NOTEBOOK', 'RECESS', 'SCISSORS', 'CHALK', 'DESK', 'LESSON', 'GLUE', 'MARKER'],
+  music: ['GUITAR', 'PIANO', 'DRUM', 'VIOLIN', 'FLUTE', 'TRUMPET', 'MELODY', 'RHYTHM', 'SONG', 'CHORUS', 'BANJO', 'HARP', 'NOTE', 'TEMPO', 'CONCERT', 'SINGER'],
+  travel: ['SUITCASE', 'PASSPORT', 'TICKET', 'AIRPLANE', 'TRAIN', 'MAP', 'HOTEL', 'BEACH', 'CAMERA', 'JOURNEY', 'COMPASS', 'LUGGAGE', 'CRUISE', 'VOYAGE', 'POSTCARD', 'SOUVENIR'],
 };
 
 export function wordListKey(themeName: string | undefined, topic: string | undefined): string {

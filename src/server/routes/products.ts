@@ -234,7 +234,15 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     const download = (req.query as Q).download === '1' || !/^(image\/(png|svg\+xml)|application\/pdf)$/.test(a.mime);
     reply.header('Content-Type', a.mime);
     reply.header('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename="${name}"`);
-    reply.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
+    if (!download && a.mime === 'application/pdf') {
+      // A PDF shown in the app's preview tab (owner, 2026-12-05). Chrome's PDF viewer will not run under a CSP
+      // sandbox, and the default "never in a frame" rule kept it out of the tab, so Chrome downloaded the file
+      // instead of showing it. Our own PDFs may be framed by the app's own pages, nothing else.
+      reply.header('Content-Security-Policy', "frame-ancestors 'self'");
+      reply.header('X-Frame-Options', 'SAMEORIGIN');
+    } else {
+      reply.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
+    }
     reply.header('Cache-Control', 'private, max-age=60');
     return reply.send(createReadStream(app.assets.pathOf(a)));
   });

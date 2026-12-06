@@ -114,6 +114,7 @@ Every back-office screen also has a round **? Instructions** button in the botto
 ![Dashboard](images/01-dashboard.png)
 
 **Top right**
+- **💡 Idea** saves an idea the moment you write it, even when the factory is busy, and makes it into a product in the background ([chapter 6](#6-product-library)).
 - **New product** opens the New product window on the Product library ([chapter 6](#making-a-new-product)).
 
 **Banners** (each one only shows when it applies)
@@ -280,6 +281,10 @@ This tab explains the maths. Each factor is a 0–10 value. The score is the wei
 
 **What it's for:** every product you have, its current version and where it is in production.
 
+### Idea inbox
+
+**💡 Idea** opens a small box: write the idea the way it comes to you, pick a product type or leave it on "Let the AI pick", and **Save**. It's written down at once, however busy the factory is. **Save and add another** (or Cmd+Enter) keeps the box open for the next one. A background step then makes each idea into a product. With no AI to pick the type, it waits in the **Idea inbox** card as **Needs a type**: pick one and press **Make it**. **Discard** drops an idea you changed your mind about; **Open product** goes to what was made.
+
 ### Gallery and List
 
 **Gallery** (the default) shows your newest approved work: the last 5 product types you made, up to 4 approved items of each. Click a card to open that product.
@@ -373,7 +378,7 @@ Click any product title anywhere in the app to open its page.
 - A red "QA failed" banner tells you to fix the problem with Edit content or Change design, or to regenerate from batch review.
 
 **Tabs**
-- **Overview.** Press **Show N page previews** to load the pages, and click one to open it full size. The **Files** card lists each file with **Download**, plus the design, paper and seed. **Production steps** shows each job and its attempts. **Tags** is explained below. **Listing images** load when you press their button.
+- **Overview.** Press **Show N page previews** to load the pages, and click one to open it full size in a preview tab inside the app. The **Files** card lists each file (click its name to preview it in a tab) with **Download**, plus the design, paper and seed. **Production steps** shows each job and its attempts. **Tags** is explained below. **Listing images** load when you press their button.
 - **QA.** Every check from each QA run, with failures and warnings marked.
 
   ![Product QA tab](images/05f-product-qa.png)
@@ -660,8 +665,8 @@ Listings are drafted automatically once a product is packaged.
 - "Export package + manual publishing."
 
 **The list.** Each row shows the product, the marketplace and listing title (click it to open the editor), the status, the approval, the live link if one is recorded (marked "Verified by API" or "Recorded manually — not verified by the app") and the last action.
-- **Export package** builds the upload package for this approval and downloads it. If one already exists for this approval, it's reused.
-- **Download** downloads the package again.
+- **Export package** builds the upload package for this approval. If one already exists for this approval, it's reused. Then press **Download**.
+- **Download** saves the package to your Downloads folder and says so ("Saved to your Downloads folder as …"), or tells you what went wrong.
 - **Record publication** is for after you've put the listing up yourself. Paste the live listing's address and press **Record**. The app records it as "published manually" and doesn't check that it's live. The address has to be on that marketplace's site.
 - **Publish directly** posts the listing through the marketplace's API. It only works where direct posting is built and turned on, which today means Gumroad. Hover over it to see why it's greyed out.
 - **Reconcile** appears when a publish request was sent but the result couldn't be confirmed. Check the marketplace, then either paste the live address and press **It IS live**, or press **It was NOT published**. The app won't retry until you answer, so it can never create a duplicate listing.
@@ -692,9 +697,17 @@ Listings are drafted automatically once a product is packaged.
 
 Each tab is explained below.
 
+### General
+
+- **Appearance.** A theme and a text size for the back office (Match my computer, Dark, Light, High contrast, Warm paper) and, separately, for the arcade (Classic neon, Clean, High contrast, Synthwave). Changes show straight away.
+- **Shop.** Shop name (printed on every footer and in the license), time zone (when plans run), currency, this computer's name. **Save**.
+- **New product defaults.** What the New product form starts with: paper, orientation, black and white, design system, audience, license and which marketplaces get listings. You can still change any of it on each product.
+- **Behavior.** How many rows a list shows before **Load more** (25, 50 or 100).
+- **Master switches.** The **Publishing lock** (locked = nothing is posted, exported or pulled from Gumroad), and **Pause AI**: while paused, no AI is used at all; products are made from the built-in content library and the app's own artwork, and anything only an AI can do says AI is paused.
+
 ### Tabs that are a plain form
 
-General, Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, Compliance and Analytics all work the same way. The form is built from the settings themselves, so each field is labelled with the setting's own name. Each one has:
+Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, Compliance and Analytics all work the same way. The form is built from the settings themselves, so each field is labelled with the setting's own name. Each one has:
 - a one-line explanation at the top,
 - **Save** to keep your changes,
 - **Reset to defaults** to put that tab back the way it shipped (it asks first).

@@ -90,6 +90,25 @@ export const SettingsSchema = z.object({
     currency: z.string().length(3).default('USD'),
     // This computer's name when several share the work (production plans can be pinned to one). Empty = the computer's own name.
     machineName: z.string().trim().max(60).default(''),
+    // Master switch (owner, 2026-12-05): pause every AI call. Products still get made from the built-in content
+    // library and the app's own artwork; anything that only an AI can do says AI is paused.
+    aiPaused: z.boolean().default(false),
+  }).prefault({}),
+  // What a new product starts with (owner, 2026-12-05: "General: overall preferences and standard options").
+  // Empty ids mean the product type's own default. Changeable on every product as before.
+  productDefaults: z.object({
+    paperSize: z.enum(['letter', 'a4', 'a5', 'half-letter', 'legal']).default('letter'),
+    orientation: z.enum(['portrait', 'landscape']).default('portrait'),
+    grayscale: z.boolean().default(false),
+    designSystemId: z.string().max(80).default(''),
+    audienceId: z.string().max(80).default(''),
+    marketplaces: z.array(z.enum(['etsy', 'gumroad', 'generic'])).max(3).default(['etsy']),
+    licenseTier: z.enum(['personal', 'classroom', 'commercial']).default('personal'),
+  }).prefault({}),
+  // How lists behave (owner, 2026-12-05).
+  behavior: z.object({
+    // Rows a list shows before "Load more".
+    pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]).default(50),
   }).prefault({}),
   generation: z.object({
     textProvider: z.enum(['anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface', 'deterministic']).default('nvidia'),
@@ -463,6 +482,15 @@ export const SettingsSchema = z.object({
     // such as daf.promptpimps.com. The tunnel connects from this computer, so without this list its
     // requests would look local. Requests to a listed address always need the access token. See docs/PUBLIC_ACCESS.md.
     publicHosts: z.array(z.string().trim().max(300).transform(normalizeHost).pipe(z.string().regex(HOSTNAME, 'Use a web address like daf.example.com'))).max(10).default(() => []),
+  }).prefault({}),
+  // Appearance (owner, 2026-12-05): the back office and the arcade each have their own theme and text size.
+  appearance: z.object({
+    // 'system' follows the computer's light or dark setting.
+    officeTheme: z.enum(['system', 'dark', 'light', 'contrast', 'paper']).default('system'),
+    officeText: z.enum(['normal', 'large', 'xlarge']).default('normal'),
+    // Every arcade theme is dark (spec G1).
+    arcadeTheme: z.enum(['classic', 'clean', 'contrast', 'synthwave']).default('classic'),
+    arcadeText: z.enum(['normal', 'large', 'xlarge']).default('normal'),
   }).prefault({}),
   backups: z.object({
     // Where the rolling backup goes (owner, 2026-12-05). Empty = data/backups/rolling on this computer. A full path to a

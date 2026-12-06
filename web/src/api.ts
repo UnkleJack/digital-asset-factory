@@ -96,8 +96,14 @@ export function useApi<T = any>(path: string | null, opts: { poll?: number; keep
  * A list that starts with `pageSize` rows and grows by that much on each "Load more".
  * Polling refreshes only the rows already loaded. `path` must not carry its own `limit`.
  */
+/** Rows a list shows before "Load more": Settings → General → Behavior (owner, 2026-12-05). */
+let defaultPageSize = 50;
+export function setDefaultPageSize(n: number): void {
+  if ([25, 50, 100].includes(n)) defaultPageSize = n;
+}
+
 export function usePagedApi<T = any>(path: string | null, opts: { pageSize?: number; poll?: number } = {}) {
-  const size = opts.pageSize ?? 50;
+  const size = opts.pageSize ?? defaultPageSize;
   const [limit, setLimit] = useState(size);
   const base = useRef(path);
   if (base.current !== path) {

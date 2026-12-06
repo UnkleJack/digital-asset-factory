@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { ServerDeps } from '../app.ts';
-import { getJob, retryJob, cancelJob, mapJob } from '../../jobs/queue.ts';
+import { getJob, retryJob, cancelJob, mapJob, JOB_CATEGORY, type JobType } from '../../jobs/queue.ts';
 import { listBatches, batchDetail, decide, itemDetail, holdForResearch, releaseHold, listHolds } from '../../engine/approval/service.ts';
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
 import { reworkList, reworkCount, markFixed } from '../../engine/approval/rework.ts';
@@ -91,7 +91,14 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     const total = app.db.value<number>(`SELECT count(*) FROM jobs j ${w}`, ...args) ?? 0;
     const rows = app.db.all<Record<string, unknown>>(`SELECT j.*, p.title AS product_title FROM jobs j LEFT JOIN products p ON p.id = j.product_id ${w} ORDER BY j.created_at DESC LIMIT ?`, ...args, int(q.limit, 100, 1, LIST_MAX));
     totalHeader(reply, total);
-    return { total, items: rows.map((r) => ({ ...mapJob(r), product_title: r.product_title })), counts: app.db.all('SELECT status, count(*) AS n FROM jobs GROUP BY status') };
+    // Queue position (owner, 2026-12-05): how many waiting jobs of the same kind run before each queued one.
+    const waiting = app.db.all<{ id: string; type: string; priority: number; created_at: string; run_after: string }>("SELECT id, type, priority, created_at, run_after FROM jobs WHERE status = 'queued'");
+    const ahead = (r: Record<string, unknown>): number | null => {
+      if (r.status !== 'queued') return null;
+      const cat = JOB_CATEGORY[r.type as JobType] ?? 'default';
+      return waiting.filter((w) => w.id !== r.id && (JOB_CATEGORY[w.type as JobType] ?? 'default') === cat && (w.priority < Number(r.priority) || (w.priority === Number(r.priority) && w.created_at < String(r.created_at)))).length;
+    };
+    return { total, items: rows.map((r) => ({ ...mapJob(r), product_title: r.product_title, ahead: ahead(r) })), counts: app.db.all('SELECT status, count(*) AS n FROM jobs GROUP BY status') };
   });
   s.get('/api/jobs/:id', async (req) => {
     const job = getJob(app, (req.params as P).id);

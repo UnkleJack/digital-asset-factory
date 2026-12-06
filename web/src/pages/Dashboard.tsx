@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { IdeaButton } from '../ideas.tsx';
 import { useApi } from '../api.ts';
 import { Async, Card, Empty, PageHead, Pill } from '../ui.tsx';
 import { ago, fmtDate, label, providerLabel, usd } from '../format.ts';
@@ -7,7 +8,7 @@ export function Dashboard() {
   const state = useApi<any>('/dashboard', { poll: 5000 });
   return (
     <div className="page">
-      <PageHead title="Dashboard" sub="Factory status at a glance. Updates every few seconds." actions={<Link className="btn primary" to="/library?new=1">New product</Link>} />
+      <PageHead title="Dashboard" sub="Factory status at a glance. Updates every few seconds." actions={<><IdeaButton /><Link className="btn primary" to="/library?new=1">New product</Link></>} />
       <Async state={state}>{(d) => (
         <>
           {d.providers.text.mode !== 'ai' && (
