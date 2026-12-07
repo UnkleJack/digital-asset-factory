@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { assetUrl } from './api.ts';
 import { useToast } from './ui.tsx';
 
@@ -28,6 +28,8 @@ export interface PreviewItem {
 interface PreviewApi {
   openPreview: (item: PreviewItem) => void;
 }
+
+const PdfView = lazy(() => import('./pdfView.tsx'));
 
 const Ctx = createContext<PreviewApi>({ openPreview: () => undefined });
 
@@ -168,7 +170,7 @@ function PreviewBody({ item }: { item: PreviewItem }) {
       .catch(() => setErr('The app server is not responding.'));
   }, [item.url, item.kind]);
   if (item.kind === 'image') return <img className="preview-img" src={item.url} alt={item.title} />;
-  if (item.kind === 'pdf') return <iframe className="preview-frame" src={item.url} title={item.title} />;
+  if (item.kind === 'pdf') return <Suspense fallback={<div className="preview-pdf-status small">Loading the PDF…</div>}><PdfView url={item.url} title={item.title} /></Suspense>;
   if (item.kind === 'text') return err ? <div className="err">Could not open it: {err}</div> : <pre className="preview-text">{text ?? 'Loading…'}</pre>;
   return (
     <div className="preview-other">
