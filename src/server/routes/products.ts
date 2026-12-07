@@ -9,6 +9,7 @@ import { sampleProduct } from '../../engine/specification/sample.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
 import { editVersion } from '../../engine/approval/service.ts';
+import { reworkForProduct } from '../../engine/approval/rework.ts';
 import { createBundle, checkBundleMembers, suggestBundleCopy, createVariation, relatedProducts, setProductStatus } from '../../engine/bundling/service.ts';
 import { productTypes, describeType, productType } from '../../engine/producttypes/registry.ts';
 import { DesignTokensSchema, AudienceProfileSchema, BUILTIN_DESIGN_SYSTEMS, PaperSchema, FONTS, FONT_IDS, FONT_PAIRINGS, type FontId } from '../../engine/templates/library.ts';
@@ -193,6 +194,8 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
       lifecycle: productLifecycle(app, product.id),
       related: relatedProducts(app, product.id),
       batches: app.db.all('SELECT DISTINCT b.id, b.name, b.status FROM approval_items i JOIN approval_batches b ON b.id = i.batch_id WHERE i.product_id = ? ORDER BY b.created_at DESC', product.id),
+      // What still waits on the Rework page for this product; the page shows Regenerate when there is any.
+      rework: reworkForProduct(app, product.id),
     };
   });
 

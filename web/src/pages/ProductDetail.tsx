@@ -13,6 +13,8 @@ import { resumeDraftFor, usePackResume } from '../packDraft.tsx';
 import { ProductTags } from './Packing.tsx';
 import { CompactList, PreviewButton } from '../compact.tsx';
 import { ProfitLine } from '../profit.tsx';
+import { SavedBoxes } from '../reviewBoxes.tsx';
+import { REWORK_REASON, regenerateLabel, regenerateReworkItem } from '../regenerate.ts';
 
 export function ProductDetail() {
   const { id } = useParams();
@@ -24,7 +26,7 @@ export function ProductDetail() {
   const [sp, setSp] = useSearchParams();
   const asked = sp.get('open');
   // A link from the Rework workbench (?open=…) opens that window; otherwise an unfinished pack resumes its window.
-  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle'>(() => (asked === 'content' || asked === 'design' || asked === 'variation' ? asked : resumeDraftFor(window.location.pathname) ? 'bundle' : null));
+  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle' | 'regen'>(() => (asked === 'content' || asked === 'design' || asked === 'variation' ? asked : resumeDraftFor(window.location.pathname) ? 'bundle' : null));
   usePackResume(() => setModal('bundle'));
   const nav = useNavigate();
   useEffect(() => setVersionId(null), [id]);
@@ -36,6 +38,8 @@ export function ProductDetail() {
         <>
           <PageHead title={p.product.title} sub={<>{label(p.product.product_type)} · {p.product.category ?? 'Uncategorized'}{p.product.audience ? ` · ${p.product.audience}` : ''}{p.product.theme ? ` · ${p.product.theme}` : ''} · <Pill value={p.product.status} /></>}
             actions={<>
+              {/* Only for products waiting on the Rework page (failed, failed QA, rejected, sent back). Same action as the Rework workbench. */}
+              {p.rework?.length > 0 && p.product.status === 'active' && <button className="primary" onClick={() => setModal('regen')} title="Make a new version of this product. It goes through QA and then to Batch approval.">Regenerate</button>}
               <button onClick={() => setModal('content')} disabled={!ver.data?.version.content}>Edit content</button>
               <button onClick={() => setModal('design')}>Change design / paper</button>
               <button onClick={() => setModal('variation')}>Make variation</button>
@@ -60,7 +64,7 @@ export function ProductDetail() {
               {['failed', 'qa_failed'].includes(v.version.status) && (
                 <div className="banner bad"><b>{v.version.status === 'qa_failed' ? 'QA failed' : 'Production failed'}:</b> {v.version.error ?? 'see QA results'}
                   {v.version.status === 'failed' && <> · <ActionButton className="small" onClick={async () => { await api(`/versions/${v.version.id}/retry`, { body: {} }); ver.reload(); prod.reload(); }} successText="Retrying">Retry failed step</ActionButton></>}
-                  {v.version.status === 'qa_failed' && <> · Fix it with <b>Edit content</b> or <b>Change design</b>, or regenerate from batch review.</>}
+                  {v.version.status === 'qa_failed' && <> · Fix it with <b>Edit content</b> or <b>Change design</b>, or press <b>Regenerate</b> at the top.</>}
                 </div>
               )}
               <Tabs value={tab} onChange={setTab} tabs={[...(p.product.product_type === 'pixel-sprites' ? [{ id: 'sprites', label: 'Sprite studio' }] : []), { id: 'overview', label: 'Overview' }, { id: 'qa', label: `QA (${label(v.version.qa_status)})` }, { id: 'listings', label: `Listings (${v.listings.length})` }, { id: 'provenance', label: 'Provenance & cost' }, { id: 'history', label: 'History & related' }]} />
@@ -73,12 +77,36 @@ export function ProductDetail() {
               {modal === 'content' && <ContentEditor version={v.version} product={p.product} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} onVariation={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
               {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
               {modal === 'variation' && <VariationEditor product={p.product} spec={v.spec} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
+              {modal === 'regen' && <RegenerateWindow items={p.rework} current={p.versions.find((x: any) => x.id === p.product.current_version_id)} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
               {modal === 'bundle' && <PackBuilder initial={[p.product.id]} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
             </>
           )}</Async>
         </>
       )}</Async>
     </div>
+  );
+}
+
+/**
+ * Regenerate from the product page (owner, 2026-12-07). It is the Rework workbench's Regenerate: the same route, the
+ * same notes and boxes, and the new version goes to Batch approval. When it is approved the Rework item clears itself.
+ */
+function RegenerateWindow({ items, current, onClose, onDone }: { items: any[]; current: any; onClose: () => void; onDone: (newVersionId: string) => void }) {
+  const toast = useToast();
+  const [notes, setNotes] = useState(() => [...new Set(items.flatMap((i) => [i.notes, ...i.myNotes.map((n: any) => n.notes)]).filter(Boolean))].join('\n'));
+  const busy = current?.status === 'in_progress';
+  return (
+    <Modal title="Regenerate" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" disabled={busy} onClick={async () => { const r = await regenerateReworkItem(items[0].versionId, notes); toast(r.message); onDone(r.newVersionId); }}>{regenerateLabel(notes)}</ActionButton></>}>
+      <p className="small muted" style={{ marginTop: 0 }}>Why it needs fixing:</p>
+      <ul className="small" style={{ marginTop: 0 }}>
+        {items.map((i) => <li key={i.versionId}><b>{REWORK_REASON[i.reason] ?? label(i.reason)}</b> · v{i.versionNo}{i.current ? '' : ' (older version)'} · {ago(i.at)}{i.error ? <span style={{ color: 'var(--bad)' }}> · {i.error}</span> : null}<SavedBoxes boxes={i.boxes} /></li>)}
+      </ul>
+      {busy && <div className="banner info">A newer version is being made right now. Check it in Batch approval when it is ready.</div>}
+      <label className="f">What should change <span className="field-help">These notes (and the boxes) guide the new version. Leave empty for a fresh try.</span>
+        <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} />
+      </label>
+      <p className="small muted" style={{ marginBottom: 0 }}>The new version is checked by QA and goes to Batch approval. When you approve it, this product leaves the Rework list by itself.</p>
+    </Modal>
   );
 }
 

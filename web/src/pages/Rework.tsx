@@ -8,6 +8,7 @@ import { ago, label } from '../format.ts';
 import { WaitingNotes, sentText } from '../waitingNotes.tsx';
 import { SavedBoxes, type SavedBox } from '../reviewBoxes.tsx';
 import { useToast } from '../ui.tsx';
+import { REWORK_REASON as REASON, regenerateLabel, regenerateReworkItem } from '../regenerate.ts';
 
 type Item = {
   versionId: string; productId: string; title: string; productType: string; category: string | null; versionNo: number; versions: number; current: boolean;
@@ -38,8 +39,6 @@ function sorted(items: Item[], by: string): Item[] {
     return (desc ? -c : c) || b.at.localeCompare(a.at);
   });
 }
-
-const REASON: Record<string, string> = { failed: 'Production failed', qa_failed: 'Failed QA', rejected: 'Rejected', revision_requested: 'Returned for revision', regenerate_requested: 'Regenerated' };
 
 export function Rework() {
   const [showFixed, setShowFixed] = useState(false);
@@ -127,7 +126,7 @@ function Workbench({ item, onDone }: { item: Item; onDone: () => void }) {
           <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} />
         </label>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <ActionButton className="primary" disabled={busy} onClick={async () => { await api(`/rework/${item.versionId}/regenerate`, { body: { notes } }); toast(notes.trim().length >= 3 ? 'Making a new version with your notes. It will be in Batch approval.' : 'Making a fresh version. It will be in Batch approval.'); onDone(); }}>{notes.trim().length >= 3 ? 'Regenerate with these notes' : 'Regenerate (fresh try)'}</ActionButton>
+          <ActionButton className="primary" disabled={busy} onClick={async () => { toast((await regenerateReworkItem(item.versionId, notes)).message); onDone(); }}>{regenerateLabel(notes)}</ActionButton>
           <Link className="btn" to={`/products/${item.productId}?open=content`}>Edit the words</Link>
           <Link className="btn" to={`/products/${item.productId}?open=design`}>Change design or paper</Link>
           <Link className="btn" to={`/products/${item.productId}?open=variation`}>Make a variation</Link>
