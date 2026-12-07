@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { crc32, deflateSync } from 'node:zlib';
 import { drawIcon, encodePng as encodeSquare } from '../src/ops/macIcon.ts';
 import { decodePng, encodePng, makeThumbnail, resize } from '../src/storage/thumbnail.ts';
 
@@ -57,4 +58,34 @@ test('the thumb route serves a small cached copy and leaves the original alone',
     await server.close();
     await app.close();
   }
+});
+
+// Alert found on 2026-12-06: a small PNG that unpacks to far more than its size says could fill the computer's memory.
+
+function chunk(kind: string, data: Buffer): Buffer {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length, 0);
+  head.write(kind, 4, 'ascii');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
+  return Buffer.concat([head, data, crc]);
+}
+function pngWith(width: number, height: number, packed: Buffer): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // 8 bits
+  ihdr[9] = 2; // RGB
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', packed), chunk('IEND', Buffer.alloc(0))]);
+}
+
+test('a PNG that says it is tiny but unpacks to 50 MB is refused, and a damaged one is too', () => {
+  const honest = pngWith(100, 100, deflateSync(Buffer.alloc(100 * (100 * 3 + 1))));
+  assert.equal(decodePng(honest)?.width, 100, 'an honest picture still reads');
+  const bomb = pngWith(100, 100, deflateSync(Buffer.alloc(50_000_000)));
+  assert.ok(bomb.length < 100_000, `the bomb is only ${bomb.length} bytes`);
+  assert.equal(decodePng(bomb), null);
+  assert.equal(makeThumbnail(bomb, 50), null);
+  const damaged = pngWith(100, 100, Buffer.from('this is not deflate data at all'));
+  assert.equal(decodePng(damaged), null);
 });
