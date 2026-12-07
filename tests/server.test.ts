@@ -110,10 +110,11 @@ test('API-driven lifecycle: create → review → approve → export → record;
   const file = await call('GET', `/api/assets/${pdf.id}/file`);
   assert.equal(file.statusCode, 200);
   assert.equal(file.headers['content-type'], 'application/pdf');
-  // An inline PDF may be shown in the app's own preview tab, and nowhere else (owner, 2026-12-05).
-  assert.equal(String(file.headers['content-security-policy']), "frame-ancestors 'self'");
-  assert.equal(file.headers['x-frame-options'], 'SAMEORIGIN');
-  // The same PDF as a download, and every other file, keep the locked-down sandbox policy.
+  // The preview tab draws PDFs itself from the fetched bytes, so a PDF keeps the same locked-down policy as every
+  // other file: no frames, inline or as a download (2026-12-06).
+  assert.match(String(file.headers['content-security-policy']), /sandbox/);
+  assert.equal(file.headers['x-frame-options'], 'DENY');
+  assert.match(String(file.headers['content-disposition']), /^inline/);
   const dlPdf = await call('GET', `/api/assets/${pdf.id}/file?download=1`);
   assert.match(String(dlPdf.headers['content-security-policy']), /sandbox/);
   assert.equal(dlPdf.headers['x-frame-options'], 'DENY');
