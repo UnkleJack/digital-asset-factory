@@ -58,8 +58,11 @@ function qaFlags(app: AppContext, versionId: string): { checks: string[]; severi
  * rejected, returned for revision or regenerated. Older versions are included. An item leaves the list only
  * when it is marked fixed; `showFixed` brings those back.
  */
-export function reworkList(app: AppContext, opts: { showFixed?: boolean } = {}): { machine: ReworkItem[]; yours: ReworkItem[] } {
+export function reworkList(app: AppContext, opts: { showFixed?: boolean; productId?: string } = {}): { machine: ReworkItem[]; yours: ReworkItem[] } {
   const fixedFilter = opts.showFixed ? '' : 'AND m.version_id IS NULL';
+  // One product only (its detail page). The id is bound, never pasted into the SQL.
+  const productFilter = opts.productId ? 'AND v.product_id = ?' : '';
+  const productArgs = opts.productId ? [opts.productId] : [];
   const base = (extra = '') => `SELECT ${extra}v.id AS version_id, v.product_id, v.version_no, v.status, v.error, v.updated_at, p.title, p.product_type, p.current_version_id,
       (SELECT name FROM categories c WHERE c.id = p.category_id) AS category,
       (SELECT count(*) FROM product_versions v2 WHERE v2.product_id = p.id) AS versions,
@@ -80,16 +83,28 @@ export function reworkList(app: AppContext, opts: { showFixed?: boolean } = {}):
         WHERE d.decision IN (${YOUR_DECISIONS}) AND d.decided_at = (SELECT max(d3.decided_at) FROM approval_decisions d3 WHERE d3.version_id = d.version_id AND d3.decision IN (${YOUR_DECISIONS}))
         GROUP BY d.version_id
       ) d ON d.version_id = v.id
-      WHERE 1 = 1 ${fixedFilter} ORDER BY d.decided_at DESC`,
+      WHERE 1 = 1 ${fixedFilter} ${productFilter} ORDER BY d.decided_at DESC`,
+    ...productArgs,
   ).map((r) => shape(r, r.decision, r.decided_at, r.notes, r.markets ? r.markets.split(',') : []));
 
   const machine = app.db.all<Row>(
     `${base()} WHERE v.status IN ('failed','qa_failed')
-      AND NOT EXISTS (SELECT 1 FROM approval_decisions d WHERE d.version_id = v.id AND d.decision IN (${YOUR_DECISIONS})) ${fixedFilter}
+      AND NOT EXISTS (SELECT 1 FROM approval_decisions d WHERE d.version_id = v.id AND d.decision IN (${YOUR_DECISIONS})) ${fixedFilter} ${productFilter}
       ORDER BY v.updated_at DESC`,
+    ...productArgs,
   ).map((r) => shape(r, r.status, r.updated_at, '', []));
 
   return { machine, yours };
+}
+
+/**
+ * The Rework items still waiting for one product, newest first (owner, 2026-12-07: "there should be a regenerate
+ * button on every item that needs to be edited, on their individual page"). Empty when nothing needs fixing, so the
+ * product page shows Regenerate only for products on the Rework list.
+ */
+export function reworkForProduct(app: AppContext, productId: string): ReworkItem[] {
+  const { machine, yours } = reworkList(app, { productId });
+  return [...machine, ...yours].sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /** How many items wait on the Rework page (for the menu count). */
