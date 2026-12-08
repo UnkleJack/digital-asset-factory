@@ -15,12 +15,8 @@ import { TEXT_PROVIDER_IDS, IMAGE_PROVIDER_IDS } from '../generation/providers.t
 import { estimateProfit, profitWarning } from './profit.ts';
 import type { LicenseTier } from '../producttypes/types.ts';
 
-export const MARKETPLACES = ['etsy', 'gumroad', 'generic'] as const;
-export type Marketplace = (typeof MARKETPLACES)[number];
-
-export function isMarketplace(m: string): m is Marketplace {
-  return (MARKETPLACES as readonly string[]).includes(m);
-}
+import { MARKETPLACES, isMarketplace, type Marketplace } from '../../core/marketplaces.ts';
+export { MARKETPLACES, isMarketplace, type Marketplace };
 
 export function rulesFor(app: AppContext, m: Marketplace): ListingRules {
   return app.settings.get('marketplaces')[m].rules;
@@ -174,7 +170,7 @@ export async function prepareListings(app: AppContext, versionId: string, market
   const images = assets.filter((a) => a.role === 'listing_image').sort((a, b) => (a.page_index ?? 0) - (b.page_index ?? 0));
   const s = app.settings.all();
   // Settings saved before a type existed have no price for it; use the type's built-in default, not a flat 499.
-  const price = s.marketplaces.defaultPriceCents[product.product_type] ?? DEFAULT_PRICES[product.product_type] ?? 499;
+  const price = s.marketplaces.defaultPriceCents[product.product_type] ?? DEFAULT_PRICES[product.product_type] ?? productType(product.product_type).defaultPriceCents ?? 499;
   const mode = await textMode(app);
   const out: ListingRow[] = [];
   for (const m of marketplaces) {
