@@ -26,7 +26,7 @@ const PARTS: Record<string, string[]> = {
   integrations: ['integrations'],
   making: ['rendering', 'packing', 'scheduler'],
   quality: ['qa', 'scoring', 'compliance'],
-  selling: ['marketplaces', 'licensing', 'lifecycle', 'analytics'],
+  selling: ['marketplaces', 'pinterest', 'licensing', 'lifecycle', 'analytics'],
   backups: ['backups'],
   system: ['system'],
 };
@@ -34,7 +34,7 @@ const PARTS: Record<string, string[]> = {
 const PART_TITLES: Record<string, string> = {
   ai: 'AI providers and keys', generation: 'Generation', rendering: 'Rendering (PDFs and previews)', packing: 'Packing (Factory floor)', scheduler: 'Scheduler',
   qa: 'QA checks: finished products', scoring: 'Scoring: product ideas', compliance: 'Compliance: blocked words', marketplaces: 'Marketplaces and fees',
-  licensing: 'License text', lifecycle: 'New editions', analytics: 'Analytics suggestions',
+  pinterest: 'Pinterest boards', licensing: 'License text', lifecycle: 'New editions', analytics: 'Analytics suggestions',
 };
 
 /** Parts drawn by their own panel (no card title of their own), so they get a heading when they share a tab. */
@@ -57,6 +57,7 @@ const HELP: Record<string, string> = {
   marketplaces: 'Fees: the numbers behind the "what you keep" line on listings. Etsy and Gumroad were read from their own pages on 2026-11-17; fees change, so check them again before relying on them, and advertising is not included. The AI disclosure setting controls when Etsy listings get an AI DISCLOSURE paragraph (Etsy requires one for items created with AI). Listing rules per marketplace and default prices per product type (in cents). Rules marked unverified could not be confirmed from official pages; check them against the marketplace.',
   scheduler: 'How often the scheduler checks plans, the catch-up window for runs missed while the app was off, retry policy and concurrency.',
   licensing: 'The license included in a download depends on the license chosen for the product: personal, classroom or commercial. {{shopName}} and {{year}} are filled in automatically. The classroom and commercial texts start as DRAFTS nobody has reviewed. QA warns on any product that ships a draft unchanged, so read them and write what you want buyers to be allowed to do.',
+  pinterest: 'The board each product\'s pins go to in the Pin queue (Publishing page), by product category. Type each name exactly as the board is called on Pinterest. A blank category uses the fallback board. The app never contacts Pinterest: you post the pins yourself and press Mark posted.',
   lifecycle: 'Dated products (monthly calendar, weekly planner, dated daily planner) are listed on the Production calendar for a new edition once the dates they cover end within this many days, or have already ended.',
   compliance: 'Terms that block a product or listing in QA (trademarks, licensed characters, brands). One per line.',
   analytics: 'Minimum evidence before a recommendation is made.',

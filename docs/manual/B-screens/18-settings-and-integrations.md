@@ -22,7 +22,7 @@ Know which keys you have. A key is a password for one service. Never paste one i
 
 **New on 2026-12-06:** **What would I keep?** (Selling): what each marketplace takes from one sale at a price you type, and what is left (published fees only). Rendering, QA, Packing and fee fields each have a plain one-line hint. **License text** has Read buttons for the three licenses.
 
-**The 8 tabs** (since 2026-12-06; there were 16): **General**; **AI** (AI providers, Generation); **Integrations**; **Making** (Rendering, Packing, Scheduler); **Quality & rules** (QA, Scoring, Compliance); **Selling** (Marketplaces and fees, License text, New editions, Analytics); **Backups**; **System**. A tab with several parts lists them at the top; click one to jump to it. An old link such as `/settings?tab=qa` opens the tab that holds that part and scrolls to it. (The Arcade tab moved into the arcade as its **OPTIONS** button, and Logs & audit became two buttons on System, on 2026-12-05.)
+**The 8 tabs** (since 2026-12-06; there were 16): **General**; **AI** (AI providers, Generation); **Integrations**; **Making** (Rendering, Packing, Scheduler); **Quality & rules** (QA, Scoring, Compliance); **Selling** (Marketplaces and fees, Pinterest boards, License text, New editions, Analytics); **Backups**; **System**. A tab with several parts lists them at the top; click one to jump to it. An old link such as `/settings?tab=qa` opens the tab that holds that part and scrolls to it. (The Arcade tab moved into the arcade as its **OPTIONS** button, and Logs & audit became two buttons on System, on 2026-12-05.)
 
 The table below lists each part, in the order of the tabs.
 
@@ -40,6 +40,7 @@ The table below lists each part, in the order of the tabs.
 | **Marketplaces** (Selling) | The **Publishing lock** banner (locked by default: nothing is posted or exported until you unlock it), each marketplace on or off, its listing rules, Gumroad posting options, **default price per product type (cents)**, and **fees** (the numbers behind "what you keep") |
 | **Scheduler** (Making) | How often plans are checked, catch-up window, retries, jobs at once, weekly clean-up of old test copies |
 | **Packing** (Making) | Automatic feeding, carts, pack sizes, how closely tags must match, cooldowns |
+| **Pinterest boards** (Selling) | The Pinterest board for each product category, typed exactly as named on Pinterest, plus a **fallback board** for blank categories and new categories. Used by the Pin queue on Publishing status. Nothing here contacts Pinterest |
 | **License text** (Selling) | A list of products that **need repackaging with correct license** (with **Repackage all**), then the license in a download, one each for personal, classroom and commercial use. `{{shopName}}` and `{{year}}` are filled in. **Classroom and commercial texts are unreviewed drafts**, and QA warns until you edit them. What "commercial" allows is **your** decision |
 | **New editions** (Selling) | Days before a dated product's last date that it appears under "Due for a new edition" (90) |
 | **Compliance** (Quality & rules) | Blocked terms, one per line (trademarks, licensed characters, brands) |

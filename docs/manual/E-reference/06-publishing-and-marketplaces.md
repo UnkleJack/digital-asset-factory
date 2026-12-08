@@ -36,6 +36,8 @@ Each product is **personal** (the original), **classroom** or **commercial**. Th
 ## Marketing kit
 Three Pinterest pins, pin copy, a launch email and social captions with a 20-second video script, built from the product's real contents with no AI and no claims about sales or reviews. Internal; never in the download.
 
+**Pin queue** (2026-12-08): once a listing has a live address, its pins appear under **Pinterest pins** on Publishing status with the full tracked link and the board from Settings → Selling → Pinterest boards. You post each pin on Pinterest yourself and press **Mark posted** (kept in the `pin_posts` table, migration 025). The app never contacts Pinterest. Posting straight from the app through Pinterest's API is planned for later; it needs a Pinterest business account and an approved Pinterest developer app first.
+
 ## Yearly refresh
 Approved dated products (monthly calendar, weekly planner, dated daily planner) appear on the Production calendar when their dates end within 90 days. **Make next edition** moves the dates on by exactly what they covered (once per product); **Never expires** stops the reminder.
 

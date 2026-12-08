@@ -404,7 +404,7 @@ Click any product title anywhere in the app to open its page.
   ![Product QA tab](images/05f-product-qa.png)
 
 - **Listings.** One card per marketplace with its title, price, tags, who wrote the copy and the "what you keep after the marketplace's fees" line. **Edit listing** opens the listing editor ([chapter 15](#15-marketplace-listings)).
-- **Marketing kit** card (on Overview, once the product is packaged). Three Pinterest pins (1000 × 1500) made from the product's real pages, plus three text files: pin copy, a launch email, and social captions with a 20-second video script. Each text includes a tracking ending to add to your listing link so your shop stats show which post brought the visit. It makes no claims about sales, reviews or discounts, none of it goes into the customer's download, and it uses no AI. **Show N Pinterest pins** previews the images.
+- **Marketing kit** card (on Overview, once the product is packaged). Three Pinterest pins (1000 × 1500) made from the product's real pages, plus three text files: pin copy, a launch email, and social captions with a 20-second video script. Each text includes a tracking ending to add to your listing link so your shop stats show which post brought the visit. It makes no claims about sales, reviews or discounts, none of it goes into the customer's download, and it uses no AI. **Show N Pinterest pins** previews the images. Once the product is published, the pins also appear in the **Pinterest pins** queue on [Publishing status](#16-publishing-status) with the full link built for you.
 
   ![Marketing kit](images/05g-marketing-kit.png)
 - **Provenance & cost.** Who or what wrote the content, every AI call with its tokens and estimated cost, and where each file came from. Cost is estimated from the price table in Settings, not from an invoice.
@@ -708,6 +708,8 @@ Listings are drafted automatically once a product is packaged.
 - **Record publication** is for after you've put the listing up yourself. Paste the live listing's address and press **Record**. The app records it as "published manually" and doesn't check that it's live. The address has to be on that marketplace's site.
 - **Publish directly** posts the listing through the marketplace's API. It only works where direct posting is built and turned on, which today means Gumroad. Hover over it to see why it's greyed out.
 - **Reconcile** appears when a publish request was sent but the result couldn't be confirmed. Check the marketplace, then either paste the live address and press **It IS live**, or press **It was NOT published**. The app won't retry until you answer, so it can never create a duplicate listing.
+
+**Pinterest pins** (the card under the list). Once a listing has a live address, that product's three marketing-kit pins wait here. Each one has **Download image** and **Copy** buttons for its title, description and link. The link is the live address with a tracking ending already on it. The board comes from Settings → Selling → Pinterest boards. Post the pin on Pinterest yourself (Create → Pin), then press **Mark posted** here; **Undo** reverses the record. The app never contacts Pinterest, so the Publishing lock doesn't affect this card. Post each pin once: Pinterest treats the same picture with the same link as repetitive.
 
 ---
 
