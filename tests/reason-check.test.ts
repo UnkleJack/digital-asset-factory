@@ -261,7 +261,7 @@ test('note to the AI on any product: Redo with a note and Make variation (owner,
     assert.equal(waiting.json().queued, true);
     const q = listReasonQueue(app).find((x) => x.target === src2.productId)!;
     assert.equal(q.kind, 'variation');
-    const n = count('SELECT count(*) FROM products');
+    const n = count('SELECT count(*) FROM products') ?? 0;
     standInAi(() => PASS);
     makeDue();
     assert.equal((await processReasonQueue(app)).applied, 1);
