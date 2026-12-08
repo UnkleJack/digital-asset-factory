@@ -9,6 +9,7 @@ import { MemorySecretStore } from '../src/config/secrets.ts';
 import { buildServer } from '../src/server/app.ts';
 import { checkReason, obviousGibberish } from '../src/engine/approval/reasonCheck.ts';
 import { submitWithReason, processReasonQueue, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote } from '../src/engine/approval/reasonQueue.ts';
+import { createProduct } from '../src/engine/specification/service.ts';
 import { tempDir } from './helpers.ts';
 
 let app: App;
@@ -143,6 +144,60 @@ test('routes: refused notes are 422 and change nothing; with the AI down they co
     assert.equal((await server.inject({ method: 'GET', url: '/api/reason-queue', headers: H })).json().length, 1);
     assert.equal((await post('/api/batch-items/nope/decision', { decision: 'rejected', notes: 'the title is too small to read' })).statusCode, 404);
     assert.equal((await post('/api/rework/nope/note', { notes: 'qwerty qwerty' })).statusCode, 404);
+  } finally {
+    await server.close();
+  }
+});
+
+test('rework regenerate: notes go through the AI too; a fresh try skips the check (owner, 2026-12-08)', async () => {
+  const server: FastifyInstance = await buildServer({ app, worker: null as never, scheduler: null, port: 4398, startedAt: new Date() });
+  // A product whose only version failed, so it sits on the Rework list.
+  const failedProduct = () => {
+    const { product, version } = createProduct(app, { productType: 'word-search', params: { puzzles: 1 } });
+    app.db.run("UPDATE product_versions SET status = 'failed' WHERE id = ?", version.id);
+    return { productId: product.id, versionId: version.id };
+  };
+  const versions = (productId: string) => app.db.value<number>('SELECT count(*) FROM product_versions WHERE product_id = ?', productId);
+  try {
+    const H = { host: '127.0.0.1:4398', 'x-daf-client': '1', 'content-type': 'application/json' };
+    const post = (url: string, body: unknown) => server.inject({ method: 'POST', url, headers: H, payload: JSON.stringify(body) });
+
+    // Vague notes: refused with the AI's tip, nothing is made.
+    const prompts = standInAi((p) => p.includes('"""make it better"""') ? { intelligible: true, usable: false, tip: 'Which part? e.g. the word list on page 2.' } : PASS);
+    const a = failedProduct();
+    const bad = await post(`/api/rework/${a.versionId}/regenerate`, { notes: 'make it better' });
+    assert.equal(bad.statusCode, 422);
+    assert.match(bad.body, /word list on page 2/);
+    assert.equal(versions(a.productId), 1, 'nothing was made');
+
+    // Specific notes: pass, and the new version is made from them.
+    const ok = await post(`/api/rework/${a.versionId}/regenerate`, { notes: 'The word list font on page 2 is too thin to read' });
+    assert.equal(ok.statusCode, 200);
+    assert.ok(ok.json().newVersionId);
+    assert.equal(app.db.value('SELECT revision_notes FROM product_versions WHERE id = ?', ok.json().newVersionId), 'The word list font on page 2 is too thin to read');
+
+    // Empty notes are a fresh try: no AI call.
+    const b = failedProduct();
+    const before = prompts.length;
+    const fresh = await post(`/api/rework/${b.versionId}/regenerate`, { notes: '' });
+    assert.equal(fresh.statusCode, 200);
+    assert.ok(fresh.json().newVersionId);
+    assert.equal(prompts.length, before, 'a fresh try is not checked');
+
+    // AI down: the regenerate waits in line, nothing is made, and it happens once the AI passes the notes.
+    (app as unknown as { providers: { text: unknown } }).providers = { ...app.providers, text: { ...app.providers.text, isConfigured: async () => false } };
+    const c = failedProduct();
+    const waiting = await post(`/api/rework/${c.versionId}/regenerate`, { notes: 'The maze walls on page 1 are too faint to see' });
+    assert.equal(waiting.json().queued, true);
+    assert.equal(versions(c.productId), 1);
+    assert.equal((await post(`/api/rework/${c.versionId}/regenerate`, { notes: 'The maze walls on page 1 are too faint to see' })).statusCode, 409, 'no second one while the first waits');
+    const q = listReasonQueue(app).find((x) => x.target === c.versionId)!;
+    assert.equal(q.kind, 'regenerate_requested');
+    standInAi(() => PASS);
+    makeDue();
+    const done = await processReasonQueue(app);
+    assert.equal(done.applied, 1);
+    assert.equal(versions(c.productId), 2, 'made once the AI passed the notes');
   } finally {
     await server.close();
   }

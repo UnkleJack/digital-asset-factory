@@ -77,7 +77,7 @@ export function ProductDetail() {
               {modal === 'content' && <ContentEditor version={v.version} product={p.product} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} onVariation={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
               {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
               {modal === 'variation' && <VariationEditor product={p.product} spec={v.spec} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
-              {modal === 'regen' && <RegenerateWindow items={p.rework} current={p.versions.find((x: any) => x.id === p.product.current_version_id)} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
+              {modal === 'regen' && <RegenerateWindow items={p.rework} current={p.versions.find((x: any) => x.id === p.product.current_version_id)} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); if (nid) setVersionId(nid); prod.reload(); }} />}
               {modal === 'bundle' && <PackBuilder initial={[p.product.id]} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
             </>
           )}</Async>
@@ -91,7 +91,7 @@ export function ProductDetail() {
  * Regenerate from the product page (owner, 2026-12-07). It is the Rework workbench's Regenerate: the same route, the
  * same notes and boxes, and the new version goes to Batch approval. When it is approved the Rework item clears itself.
  */
-function RegenerateWindow({ items, current, onClose, onDone }: { items: any[]; current: any; onClose: () => void; onDone: (newVersionId: string) => void }) {
+function RegenerateWindow({ items, current, onClose, onDone }: { items: any[]; current: any; onClose: () => void; onDone: (newVersionId: string | null) => void }) {
   const toast = useToast();
   const [notes, setNotes] = useState(() => [...new Set(items.flatMap((i) => [i.notes, ...i.myNotes.map((n: any) => n.notes)]).filter(Boolean))].join('\n'));
   const busy = current?.status === 'in_progress';
@@ -102,7 +102,7 @@ function RegenerateWindow({ items, current, onClose, onDone }: { items: any[]; c
         {items.map((i) => <li key={i.versionId}><b>{REWORK_REASON[i.reason] ?? label(i.reason)}</b> · v{i.versionNo}{i.current ? '' : ' (older version)'} · {ago(i.at)}{i.error ? <span style={{ color: 'var(--bad)' }}> · {i.error}</span> : null}<SavedBoxes boxes={i.boxes} /></li>)}
       </ul>
       {busy && <div className="banner info">A newer version is being made right now. Check it in Batch approval when it is ready.</div>}
-      <label className="f">What should change <span className="field-help">These notes (and the boxes) guide the new version. Leave empty for a fresh try.</span>
+      <label className="f">What should change <span className="field-help">These notes (and the boxes) guide the new version. The AI checks them first: say which part and what is wrong. Leave empty for a fresh try.</span>
         <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} />
       </label>
       <p className="small muted" style={{ marginBottom: 0 }}>The new version is checked by QA and goes to Batch approval. When you approve it, this product leaves the Rework list by itself.</p>

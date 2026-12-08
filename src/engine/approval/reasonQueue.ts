@@ -11,12 +11,15 @@ import { addReviewNote, addLesson, updateLesson, maybeDigest } from '../generati
 import { decide, type Decision } from './service.ts';
 import { checkReason, type ReasonKind, type BoxHint } from './reasonCheck.ts';
 import { discardBoxes, whereOnPage } from './reviewBoxes.ts';
+import { reworkRegenerate } from './workbench.ts';
 
 export const RETRY_SECONDS = 60;
 
 export type ReasonAction =
   | { action: 'decision'; itemId: string; decision: Exclude<Decision, 'approved'>; notes: string; boxIds?: string[] }
   | { action: 'note'; versionId: string; notes: string }
+  /** Regenerate with notes from the Rework workbench or the product page (owner, 2026-12-08: check these too). */
+  | { action: 'rework_regenerate'; versionId: string; notes: string }
   | { action: 'lesson_add'; text: string }
   | { action: 'lesson_edit'; lessonId: string; text: string };
 
@@ -25,13 +28,13 @@ export type Submitted<T = unknown> = { queued: false; result: T } | { queued: tr
 const QUEUED_MESSAGE = "The AI can't be reached right now, so your note is waiting in line. Nothing has changed yet. It gets checked as soon as the AI is back.";
 
 function kindOf(a: ReasonAction): ReasonKind {
-  return a.action === 'decision' ? a.decision : a.action === 'note' ? 'note' : 'lesson';
+  return a.action === 'decision' ? a.decision : a.action === 'rework_regenerate' ? 'regenerate_requested' : a.action === 'note' ? 'note' : 'lesson';
 }
 function textOf(a: ReasonAction): string {
-  return a.action === 'decision' || a.action === 'note' ? a.notes : a.text;
+  return a.action === 'decision' || a.action === 'note' || a.action === 'rework_regenerate' ? a.notes : a.text;
 }
 function targetOf(a: ReasonAction): string | null {
-  return a.action === 'decision' ? a.itemId : a.action === 'note' ? a.versionId : a.action === 'lesson_edit' ? a.lessonId : null;
+  return a.action === 'decision' ? a.itemId : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : a.action === 'lesson_edit' ? a.lessonId : null;
 }
 
 /** Product title and type, and any boxes drawn with the note, so the check knows what the note is about. */
@@ -42,7 +45,7 @@ function contextOf(app: AppContext, a: ReasonAction): { title?: string; productT
   const withBoxes = <T extends object>(o: T) => (boxes.length ? { ...o, boxes } : o);
   const versionId = a.action === 'decision'
     ? app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', a.itemId)
-    : a.action === 'note' ? a.versionId : undefined;
+    : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : undefined;
   if (!versionId) return withBoxes({});
   const r = app.db.get<{ title: string; product_type: string }>('SELECT p.title, p.product_type FROM product_versions v JOIN products p ON p.id = v.product_id WHERE v.id = ?', versionId);
   return withBoxes(r ? { title: r.title, productType: r.product_type } : {});
@@ -51,7 +54,7 @@ function contextOf(app: AppContext, a: ReasonAction): { title?: string; productT
 /** Checks that what the note is attached to exists, so a queued note can't point at nothing. */
 function mustExist(app: AppContext, a: ReasonAction): void {
   if (a.action === 'decision' && !app.db.value('SELECT 1 FROM approval_items WHERE id = ?', a.itemId)) throw notFound('Batch item', a.itemId);
-  if (a.action === 'note' && !app.db.value('SELECT 1 FROM product_versions WHERE id = ?', a.versionId)) throw notFound('Version', a.versionId);
+  if ((a.action === 'note' || a.action === 'rework_regenerate') && !app.db.value('SELECT 1 FROM product_versions WHERE id = ?', a.versionId)) throw notFound('Version', a.versionId);
   if (a.action === 'lesson_edit' && !app.db.value('SELECT 1 FROM note_lessons WHERE id = ?', a.lessonId)) throw notFound('Lesson', a.lessonId);
 }
 
@@ -59,6 +62,7 @@ function apply(app: AppContext, a: ReasonAction): unknown {
   let result: unknown;
   if (a.action === 'decision') result = decide(app, a.itemId, { decision: a.decision, notes: a.notes, boxIds: a.boxIds });
   else if (a.action === 'note') result = addReviewNote(app, a.versionId, a.notes);
+  else if (a.action === 'rework_regenerate') result = reworkRegenerate(app, a.versionId, a.notes);
   else if (a.action === 'lesson_add') result = addLesson(app, a.text);
   else result = updateLesson(app, a.lessonId, { text: a.text });
   // A note was written: once 10 have piled up, the AI reads them all in the background.
@@ -71,6 +75,9 @@ export async function submitWithReason<T = unknown>(app: AppContext, a: ReasonAc
   mustExist(app, a);
   if (a.action === 'decision' && app.db.value("SELECT 1 FROM reason_queue WHERE status = 'waiting' AND target = ? AND action LIKE '%\"decision\"%'", a.itemId)) {
     throw conflict('A decision on this item is already waiting for the AI to check its note.');
+  }
+  if (a.action === 'rework_regenerate' && app.db.value("SELECT 1 FROM reason_queue WHERE status = 'waiting' AND target = ? AND action LIKE '%\"rework_regenerate\"%'", a.versionId)) {
+    throw conflict('A regenerate for this item is already waiting for the AI to check its notes.');
   }
   const ctx = contextOf(app, a);
   const v = await checkReason(app, textOf(a), kindOf(a), ctx);
@@ -167,7 +174,7 @@ export async function resendQueuedNote(app: AppContext, id: string, text: string
   const r = openRow(app, id, ['refused']);
   const old = json<ReasonAction>(r.action, null as unknown as ReasonAction);
   const t = text.trim().slice(0, 4000);
-  const a: ReasonAction = old.action === 'decision' || old.action === 'note' ? { ...old, notes: t } : { ...old, text: t };
+  const a: ReasonAction = old.action === 'decision' || old.action === 'note' || old.action === 'rework_regenerate' ? { ...old, notes: t } : { ...old, text: t };
   const v = await checkReason(app, t, kindOf(a), contextOf(app, a));
   const now = new Date().toISOString();
   if (v.status === 'refused') {
