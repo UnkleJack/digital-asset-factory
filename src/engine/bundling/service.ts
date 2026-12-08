@@ -80,7 +80,7 @@ export interface VariationAxes {
   licenseTier?: LicenseTier;
 }
 
-export function createVariation(app: AppContext, productId: string, input: { axes: VariationAxes; title?: string; marketplaces?: string[]; fonts?: FontChoice; /** Marks this as the next edition of a dated product (yearly refresh). */ edition?: boolean; /** Edited words (the visual editor's Save as a variation). */ content?: unknown }, actor: AuditActor = 'user') {
+export function createVariation(app: AppContext, productId: string, input: { axes: VariationAxes; title?: string; marketplaces?: string[]; fonts?: FontChoice; /** Marks this as the next edition of a dated product (yearly refresh). */ edition?: boolean; /** Edited words (the visual editor's Save as a variation). */ content?: unknown; /** A note to the AI for the new product's words and listing (owner, 2026-12-08). Already checked by the caller. */ note?: string }, actor: AuditActor = 'user') {
   const src = getProduct(app.db, productId);
   if (src.product_type === 'bundle') throw validation('Create a new bundle instead of a bundle variation');
   const v = getVersion(app.db, src.current_version_id!);
@@ -104,7 +104,17 @@ export function createVariation(app: AppContext, productId: string, input: { axe
     words = parsed.data;
     changed.push('words');
   }
-  if (!changed.length) throw validation('A variation must change at least one of: design, audience, theme, paper, parameters, license, seed or the words. A title change alone is not a variation.');
+  // A note to the AI makes the words different, so it counts as a change, but only on products whose words the AI
+  // writes. On the others (mandalas, mazes, patterns, imports...) the AI only writes the listing, so a note alone
+  // would make a copy with a new description.
+  const note = (input.note ?? '').trim().slice(0, 2000);
+  const def = productType(src.product_type);
+  if (note.length >= 3 && def.aiContent && words === undefined) changed.push('AI note');
+  if (!changed.length) {
+    throw validation(note.length >= 3 && !def.aiContent
+      ? 'On this kind of product the AI only writes the listing, not the pages, so a note alone is not a variation. Change the design, audience, theme, paper, settings or license as well.'
+      : 'A variation must change at least one of: design, audience, theme, paper, parameters, license, seed or the words. A title change alone is not a variation.');
+  }
   const { product, version } = createProduct(app, {
     productType: src.product_type, title: input.title, params, paper, designSystemId: ax.designSystemId ?? spec.design_system_id,
     audienceId: ax.audienceId !== undefined ? ax.audienceId : spec.audience_id, themeId: ax.themeId !== undefined ? ax.themeId : spec.theme_id, opportunityId: src.opportunity_id,
@@ -118,7 +128,10 @@ export function createVariation(app: AppContext, productId: string, input: { axe
     const vSpec = getSpec(app.db, version.spec_id);
     updateVersion(app.db, version.id, { content: JSON.stringify(words), content_provenance: JSON.stringify({ generator: 'user_edit', basedOnVersion: v.id, previous: v.content_provenance }), content_signature: contentSignature(src.product_type, vSpec, words), stage: 'content_generated' });
   }
-  app.db.insert('product_relationships', { id: newId('rel'), from_product_id: product.id, to_product_id: src.id, kind: 'variation_of', details: JSON.stringify({ axes: changed, sourceVersionId: v.id, ...(input.edition && { edition: true }) }), created_at: new Date().toISOString() });
+  // The note reaches the AI the same way a "Return for revision" note does: the content prompt and the listing prompt
+  // both read revision_notes (revisionClause in producttypes/types.ts, and listing/service.ts).
+  if (note.length >= 3) updateVersion(app.db, version.id, { revision_notes: note, change_note: 'Variation with a note to the AI' });
+  app.db.insert('product_relationships', { id: newId('rel'), from_product_id: product.id, to_product_id: src.id, kind: 'variation_of', details: JSON.stringify({ axes: changed, sourceVersionId: v.id, ...(input.edition && { edition: true }), ...(note.length >= 3 && { note }) }), created_at: new Date().toISOString() });
   startPipeline(app, version.id, { marketplaces: input.marketplaces });
   audit(app.db, actor, 'product.variation_created', 'product', product.id, { from: src.id, axes: changed });
   return { productId: product.id, versionId: version.id, axes: changed };

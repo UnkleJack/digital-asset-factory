@@ -11,7 +11,7 @@ import { addReviewNote, addLesson, updateLesson, maybeDigest } from '../generati
 import { decide, type Decision } from './service.ts';
 import { checkReason, type ReasonKind, type BoxHint } from './reasonCheck.ts';
 import { discardBoxes, whereOnPage } from './reviewBoxes.ts';
-import { reworkRegenerate } from './workbench.ts';
+import { reworkRegenerate, variationForReview, type VariationRequest } from './workbench.ts';
 
 export const RETRY_SECONDS = 60;
 
@@ -20,6 +20,8 @@ export type ReasonAction =
   | { action: 'note'; versionId: string; notes: string }
   /** Regenerate with notes from the Rework workbench or the product page (owner, 2026-12-08: check these too). */
   | { action: 'rework_regenerate'; versionId: string; notes: string }
+  /** Make variation with a note to the AI (owner, 2026-12-08). The note steers the new product's words and listing. */
+  | { action: 'variation'; productId: string; notes: string; input: VariationRequest }
   | { action: 'lesson_add'; text: string }
   | { action: 'lesson_edit'; lessonId: string; text: string };
 
@@ -28,13 +30,13 @@ export type Submitted<T = unknown> = { queued: false; result: T } | { queued: tr
 const QUEUED_MESSAGE = "The AI can't be reached right now, so your note is waiting in line. Nothing has changed yet. It gets checked as soon as the AI is back.";
 
 function kindOf(a: ReasonAction): ReasonKind {
-  return a.action === 'decision' ? a.decision : a.action === 'rework_regenerate' ? 'regenerate_requested' : a.action === 'note' ? 'note' : 'lesson';
+  return a.action === 'decision' ? a.decision : a.action === 'rework_regenerate' ? 'regenerate_requested' : a.action === 'variation' ? 'revision_requested' : a.action === 'note' ? 'note' : 'lesson';
 }
 function textOf(a: ReasonAction): string {
-  return a.action === 'decision' || a.action === 'note' || a.action === 'rework_regenerate' ? a.notes : a.text;
+  return a.action === 'decision' || a.action === 'note' || a.action === 'rework_regenerate' || a.action === 'variation' ? a.notes : a.text;
 }
 function targetOf(a: ReasonAction): string | null {
-  return a.action === 'decision' ? a.itemId : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : a.action === 'lesson_edit' ? a.lessonId : null;
+  return a.action === 'decision' ? a.itemId : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : a.action === 'variation' ? a.productId : a.action === 'lesson_edit' ? a.lessonId : null;
 }
 
 /** Product title and type, and any boxes drawn with the note, so the check knows what the note is about. */
@@ -45,7 +47,8 @@ function contextOf(app: AppContext, a: ReasonAction): { title?: string; productT
   const withBoxes = <T extends object>(o: T) => (boxes.length ? { ...o, boxes } : o);
   const versionId = a.action === 'decision'
     ? app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', a.itemId)
-    : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : undefined;
+    : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId
+    : a.action === 'variation' ? app.db.value<string>('SELECT current_version_id FROM products WHERE id = ?', a.productId) : undefined;
   if (!versionId) return withBoxes({});
   const r = app.db.get<{ title: string; product_type: string }>('SELECT p.title, p.product_type FROM product_versions v JOIN products p ON p.id = v.product_id WHERE v.id = ?', versionId);
   return withBoxes(r ? { title: r.title, productType: r.product_type } : {});
@@ -56,6 +59,7 @@ function mustExist(app: AppContext, a: ReasonAction): void {
   if (a.action === 'decision' && !app.db.value('SELECT 1 FROM approval_items WHERE id = ?', a.itemId)) throw notFound('Batch item', a.itemId);
   if ((a.action === 'note' || a.action === 'rework_regenerate') && !app.db.value('SELECT 1 FROM product_versions WHERE id = ?', a.versionId)) throw notFound('Version', a.versionId);
   if (a.action === 'lesson_edit' && !app.db.value('SELECT 1 FROM note_lessons WHERE id = ?', a.lessonId)) throw notFound('Lesson', a.lessonId);
+  if (a.action === 'variation' && !app.db.value('SELECT 1 FROM products WHERE id = ?', a.productId)) throw notFound('Product', a.productId);
 }
 
 function apply(app: AppContext, a: ReasonAction): unknown {
@@ -63,6 +67,7 @@ function apply(app: AppContext, a: ReasonAction): unknown {
   if (a.action === 'decision') result = decide(app, a.itemId, { decision: a.decision, notes: a.notes, boxIds: a.boxIds });
   else if (a.action === 'note') result = addReviewNote(app, a.versionId, a.notes);
   else if (a.action === 'rework_regenerate') result = reworkRegenerate(app, a.versionId, a.notes);
+  else if (a.action === 'variation') result = variationForReview(app, a.productId, a.input, a.notes);
   else if (a.action === 'lesson_add') result = addLesson(app, a.text);
   else result = updateLesson(app, a.lessonId, { text: a.text });
   // A note was written: once 10 have piled up, the AI reads them all in the background.
@@ -86,7 +91,7 @@ export async function submitWithReason<T = unknown>(app: AppContext, a: ReasonAc
   const id = newId('rsq');
   const now = new Date();
   app.db.insert('reason_queue', {
-    id, kind: kindOf(a), action: JSON.stringify(a), text: textOf(a).trim().slice(0, 4000), target: targetOf(a), title: ctx.title ?? null,
+    id, kind: a.action === 'variation' ? 'variation' : kindOf(a), action: JSON.stringify(a), text: textOf(a).trim().slice(0, 4000), target: targetOf(a), title: ctx.title ?? null,
     status: 'waiting', attempts: 1, last_error: v.why, created_at: now.toISOString(), next_try_at: new Date(now.getTime() + RETRY_SECONDS * 1000).toISOString(),
   });
   return { queued: true, id, message: QUEUED_MESSAGE };
@@ -174,7 +179,7 @@ export async function resendQueuedNote(app: AppContext, id: string, text: string
   const r = openRow(app, id, ['refused']);
   const old = json<ReasonAction>(r.action, null as unknown as ReasonAction);
   const t = text.trim().slice(0, 4000);
-  const a: ReasonAction = old.action === 'decision' || old.action === 'note' || old.action === 'rework_regenerate' ? { ...old, notes: t } : { ...old, text: t };
+  const a: ReasonAction = old.action === 'decision' || old.action === 'note' || old.action === 'rework_regenerate' || old.action === 'variation' ? { ...old, notes: t } : { ...old, text: t };
   const v = await checkReason(app, t, kindOf(a), contextOf(app, a));
   const now = new Date().toISOString();
   if (v.status === 'refused') {
