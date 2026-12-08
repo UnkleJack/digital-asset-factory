@@ -11,8 +11,13 @@ const withNotes = (notes: string) => notes.trim().length >= 3;
 
 export const regenerateLabel = (notes: string) => (withNotes(notes) ? 'Regenerate with these notes' : 'Regenerate (fresh try)');
 
-/** Makes a new version from a Rework item. It goes through QA and lands in Batch approval. Returns the toast text. */
-export async function regenerateReworkItem(versionId: string, notes: string): Promise<{ newVersionId: string; message: string }> {
-  const r = await api<{ newVersionId: string }>(`/rework/${versionId}/regenerate`, { body: { notes } });
-  return { newVersionId: r.newVersionId, message: withNotes(notes) ? 'Making a new version with your notes. It will be in Batch approval.' : 'Making a fresh version. It will be in Batch approval.' };
+/**
+ * Makes a new version from a Rework item. It goes through QA and lands in Batch approval. Notes are checked by the AI
+ * first (owner, 2026-12-08): a refused note throws with the AI's tip and nothing is made; when the AI can't be reached
+ * the regenerate waits in line (shown under "Waiting for the AI") and newVersionId is null. Returns the toast text.
+ */
+export async function regenerateReworkItem(versionId: string, notes: string): Promise<{ newVersionId: string | null; message: string }> {
+  const r = await api<{ newVersionId?: string; queued?: boolean; message?: string }>(`/rework/${versionId}/regenerate`, { body: { notes } });
+  if (r.queued) return { newVersionId: null, message: r.message ?? 'Waiting for the AI to check your notes. Nothing has been made yet.' };
+  return { newVersionId: r.newVersionId ?? null, message: withNotes(notes) ? 'Making a new version with your notes. It will be in Batch approval.' : 'Making a fresh version. It will be in Batch approval.' };
 }
