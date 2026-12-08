@@ -6,7 +6,7 @@ import type { AppContext } from '../../app/context.ts';
 import { json } from '../../db/sqlite.ts';
 import { newId } from '../../core/ids.ts';
 import { validation, conflict, notFound, errorMessage } from '../../core/errors.ts';
-import { textMode } from '../generation/service.ts';
+import { quickCheckMode } from '../generation/service.ts';
 import { addReviewNote, addLesson, updateLesson, maybeDigest } from '../generation/notes.ts';
 import { decide, type Decision } from './service.ts';
 import { checkReason, type ReasonKind, type BoxHint } from './reasonCheck.ts';
@@ -110,7 +110,7 @@ export async function processReasonQueue(app: AppContext): Promise<{ applied: nu
     const now = () => new Date().toISOString();
     const due = app.db.all<Row>("SELECT * FROM reason_queue WHERE status = 'waiting' AND next_try_at <= ? ORDER BY created_at", now());
     if (!due.length) return out;
-    const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
+    const mode = await quickCheckMode(app).catch(() => ({ mode: 'deterministic' as const }));
     if (mode.mode !== 'ai') {
       app.db.run("UPDATE reason_queue SET next_try_at = ? WHERE status = 'waiting' AND next_try_at <= ?", new Date(Date.now() + RETRY_SECONDS * 1000).toISOString(), now());
       out.stillWaiting = due.length;
