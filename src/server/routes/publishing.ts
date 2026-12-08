@@ -7,6 +7,7 @@ import { updateListing, prepareListings, isMarketplace, withProfit } from '../..
 import { prepareExport, publishListing, recordManualPublication, reconcileListing, publicationStatus, activeApproval } from '../../engine/publishing/service.ts';
 import { adapters } from '../../engine/publishing/adapters.ts';
 import { publishingLocked } from '../../engine/publishing/lock.ts';
+import { pinQueue, markPinPosted, unmarkPinPosted, type PinFilter } from '../../engine/publishing/pins.ts';
 import { adapterForApp, gumroadClientFor, syncGumroadSales, refreshGumroadListings } from '../../engine/publishing/gumroad.ts';
 import { runReleaseQa } from '../../engine/qa/service.ts';
 import { validation, errorMessage } from '../../core/errors.ts';
@@ -94,6 +95,22 @@ export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps
   s.post('/api/listings/:id/reconcile', async (req) => {
     const b = parse(z.object({ outcome: z.enum(['published', 'not_published']), externalUrl: z.string().max(2000).optional(), externalId: z.string().max(300).optional() }), req.body, 'reconciliation');
     return reconcileListing(app, (req.params as P).id, b);
+  });
+  // Pin queue (owner, 2026-12-08: option A). Records only; nothing here contacts Pinterest, so the Publishing lock
+  // does not apply.
+  s.get('/api/pins', async (req) => {
+    const show = (req.query as Q).show;
+    return pinQueue(app, (show === 'posted' || show === 'all' ? show : 'waiting') as PinFilter);
+  });
+  s.post('/api/versions/:id/pins/:no/posted', async (req) => {
+    const b = parse(z.object({ listingId: z.string().min(1), board: z.string().max(200).optional(), pinUrl: z.string().max(500).optional() }), req.body, 'pin');
+    const p = req.params as P;
+    return markPinPosted(app, p.id, int(p.no, 0, 1, 50), b);
+  });
+  s.delete('/api/versions/:id/pins/:no/posted', async (req) => {
+    const p = req.params as P;
+    unmarkPinPosted(app, p.id, int(p.no, 0, 1, 50));
+    return { ok: true };
   });
   s.get('/api/listings/:id/raw', async (req) => getListing(app.db, (req.params as P).id));
 }

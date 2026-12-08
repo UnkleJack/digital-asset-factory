@@ -83,6 +83,17 @@ or claim the files as your own.
 
 All designs are copyright {{year}} {{shopName}}. Fonts are licensed under the SIL Open Font License.`;
 
+/**
+ * The product categories that get a board box under Settings → Selling → Pinterest boards. Keep in step with the
+ * categories in src/engine/producttypes/ (tests/pin-queue.test.ts checks). A category missing here uses the fallback board.
+ */
+export const PIN_BOARD_CATEGORIES = [
+  'Calendars & Planners', 'Productivity', 'Home Organization', 'Journals & Worksheets', 'Finance & Business',
+  'School & Study', 'Coloring Pages', 'Kids Activities', 'Geometric Patterns', 'Game Assets', 'Bundles',
+];
+/** "Calendars & Planners" → "calendars-and-planners": the settings key, which the form shows as "Calendars and planners". */
+export const pinBoardKey = (category: string) => category.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 export const SettingsSchema = z.object({
   general: z.object({
     shopName: z.string().min(1).max(80).default('My Printables Shop'),
@@ -408,6 +419,14 @@ export const SettingsSchema = z.object({
         fixedCents: z.number().int().min(0).default(0),
       }).prefault({}),
     }).prefault({}),
+  }).prefault({}),
+  pinterest: z.object({
+    // Pin queue (owner chose "A now, B later", 2026-12-08): the Factory prepares pins and you post them yourself.
+    // The board each product's pins go to, by product category, typed exactly as the board is named on Pinterest.
+    // Blank means "use the fallback board". Nothing here contacts Pinterest.
+    boards: z.record(z.string(), z.string().trim().max(200)).default(() => Object.fromEntries(PIN_BOARD_CATEGORIES.map((c) => [pinBoardKey(c), '']))),
+    // Used for a category left blank above, and for categories added later (custom product types).
+    fallbackBoard: z.string().trim().max(200).default(''),
   }).prefault({}),
   licensing: z.object({
     // The license a product ships with is chosen per product: personal (this text), classroom or commercial.
