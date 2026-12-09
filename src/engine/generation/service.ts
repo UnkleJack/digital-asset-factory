@@ -86,6 +86,9 @@ export function quickLane(app: AppContext, now = Date.now()): QuickLane {
   return { deadline: now + q.timeoutSeconds * 1000, ...(q.checkProvider !== 'main' ? { first: q.checkProvider, ...(q.checkModel ? { model: q.checkModel } : {}) } : {}) };
 }
 
+/** The token limit a short call is asked again with after its answer was cut off at its own small limit. */
+export const CUT_OFF_RETRY_TOKENS = 4096;
+
 export async function structuredCall<T>(app: AppContext, req: { purpose: string; schema: z.ZodType<T>; system: string; prompt: string; maxTokens?: number; trace: CallTrace; noBrief?: boolean; quick?: boolean }): Promise<{ data: T; provenance: Provenance }> {
   const g = app.settings.get('generation');
   if (app.settings.get('general').aiPaused) throw new ProviderError(g.textProvider, 'unconfigured', 'AI is paused (Settings → General → Master switches). Turn it back on to use this.');
@@ -96,7 +99,7 @@ export async function structuredCall<T>(app: AppContext, req: { purpose: string;
   const promptHash = sha256(`${req.system}\n---\n${req.prompt}`);
   // The setting is the ceiling for long answers: a call that asks for 3000 or more (worlds, listings, research, journals)
   // gets at least the configured limit. Short answers (a reason check, a one-line fix) keep their small limit on purpose.
-  const maxTokens = req.maxTokens === undefined ? g.anthropic.maxTokens : req.maxTokens >= 3000 ? Math.max(req.maxTokens, g.anthropic.maxTokens) : req.maxTokens;
+  let maxTokens = req.maxTokens === undefined ? g.anthropic.maxTokens : req.maxTokens >= 3000 ? Math.max(req.maxTokens, g.anthropic.maxTokens) : req.maxTokens;
   const runIds: string[] = [];
   let lastErr: unknown = null;
   // One deadline for the whole quick check, re-asks after a bad answer included: it's the owner's wait.
@@ -122,7 +125,12 @@ export async function structuredCall<T>(app: AppContext, req: { purpose: string;
       lastErr = err;
       runIds.push(recordRun(app, { trace: req.trace, purpose: req.purpose, provider: provider.id, model: provider.model(), promptHash, settings: runSettings(attempt), usage: null, costUsd: null, costBasis: 'unknown', status: 'failed', error: errorMessage(err), startedAt }));
       if (!(err instanceof ProviderError) || err.kind !== 'invalid_output') throw err;
-      app.log.warn('AI output invalid; asking again', { purpose: req.purpose, attempt, err: errorMessage(err) });
+      // Cut off at the token limit: asking again with the same limit fails the same way (a thinking model such as
+      // NVIDIA's Nemotron Ultra spends a 300-token reason check on thinking every time; 442 cut-offs in the
+      // Mac's December logs). Ask again with room to finish instead.
+      const cutOff = /cut off at the max_tokens limit/.test(err.message);
+      if (cutOff && maxTokens < CUT_OFF_RETRY_TOKENS) maxTokens = Math.min(Math.max(CUT_OFF_RETRY_TOKENS, maxTokens * 4), Math.max(g.anthropic.maxTokens, CUT_OFF_RETRY_TOKENS));
+      app.log.warn('AI output invalid; asking again', { purpose: req.purpose, attempt, err: errorMessage(err), ...(cutOff ? { maxTokens } : {}) });
     }
   }
   throw permanent('ai_invalid_output', `The AI provider returned invalid structured output ${g.invalidOutputRetries + 1} times for ${req.purpose}: ${errorMessage(lastErr)}`);

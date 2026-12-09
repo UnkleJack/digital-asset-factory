@@ -60,6 +60,8 @@ try {
   process.exit(1);
 }
 
+// Retired model names left in saved settings were swapped for their replacements when settings loaded.
+for (const s of app.settings.takeRetiredModelSwaps()) app.log.warn('Settings had a retired AI model; switched to its replacement', { ...s });
 worker.start();
 scheduler.start();
 const refreshHours = app.settings.get('analytics').refreshHours;

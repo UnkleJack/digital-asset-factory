@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { ProviderError } from '../../core/errors.ts';
 import type { Settings } from '../../config/settings.ts';
 import type { SecretName } from '../../config/secrets.ts';
-import type { Pacer } from './pacing.ts';
+import { clockTime, type Pacer } from './pacing.ts';
 
 export interface Usage {
   inputTokens: number | null;
@@ -259,12 +259,20 @@ export class OpenAICompatibleTextProvider implements TextProvider {
     const cfg = q ? { ...this.cfg(), maxRetries: 0, timeoutMs: Math.min(this.cfg().timeoutMs, quickTimeLeft(this.id, q)) } : this.cfg();
     const models = q ? [(q.first === this.id && q.model) || cfg.model] : this.models();
     let lastErr: ProviderError | null = null;
-    for (const [i, model] of models.entries()) {
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i]!;
       try {
         const res = await this.withRetries(key, { ...cfg, model }, req, i < models.length - 1);
         return i > 0 ? { ...res, servedByFallback: true } : res;
       } catch (err) {
         lastErr = err instanceof ProviderError ? err : new ProviderError(this.id, 'server', String(err), err);
+        // The provider says this model is gone. Before giving up on the provider, try the model the app
+        // currently ships as this provider's default, once: a saved setting can be older than the code.
+        const current = this.defaultModel?.();
+        if (isModelGone(lastErr) && current && !models.includes(current)) {
+          models.push(current);
+          this.onRetiredModel(model, current, lastErr);
+        }
         if (i === models.length - 1 || !shouldTryNextModel(lastErr)) break;
         this.onModelFallback(model, lastErr);
       }
@@ -272,8 +280,14 @@ export class OpenAICompatibleTextProvider implements TextProvider {
     throw lastErr!;
   }
 
+  /** The app's current default model for this provider, tried once when a saved model turns out to be retired. */
+  defaultModel: (() => string) | null = null;
+
   /** Called when one model fails and the next model at this provider is tried. */
   onModelFallback: (model: string, err: ProviderError) => void = () => {};
+
+  /** Called when the provider says a saved model no longer exists and the current default is tried instead. */
+  onRetiredModel: (model: string, replacement: string, err: ProviderError) => void = () => {};
 
   /** `hasNextModel`: a backup model is waiting, so a timeout moves on to it instead of waiting on this model again. */
   private async withRetries<T>(key: string, cfg: OpenAICompatibleConfig, req: StructuredRequest<T>, hasNextModel = false): Promise<StructuredResult<T>> {
@@ -386,6 +400,15 @@ export function shouldTryNextModel(err: ProviderError): boolean {
   }
 }
 
+/**
+ * The provider says the model itself is gone or unknown (retired, renamed, never existed), as opposed to the
+ * request being wrong. Wording differs per provider: Groq "does not exist or you do not have access to it",
+ * OpenAI-style "model_not_found", NVIDIA a bare HTTP 404/410.
+ */
+export function isModelGone(err: ProviderError): boolean {
+  return err.kind === 'bad_request' && /does not exist|model_not_found|model not found|no such model|unknown model|not a valid model|decommissioned|no longer (available|supported|served)|has been (retired|removed|deprecated)|HTTP 404|HTTP 410/i.test(err.message);
+}
+
 /** Some OpenAI-compatible models wrap JSON mode output in ```json fences despite instructions; strip it. */
 function stripCodeFence(s: string): string {
   const m = s.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -403,12 +426,53 @@ function stripCodeFence(s: string): string {
 /** Providers billed per call with no free tier. They are never an automatic backup unless allowed. */
 export const PAID_TEXT_PROVIDERS: readonly AiTextProviderId[] = ['anthropic'];
 
+/** Where to buy more credits, for the providers whose billing page is known. */
+const BILLING_URLS: Record<string, string> = {
+  huggingface: 'huggingface.co/settings/billing',
+  openrouter: 'openrouter.ai/settings/credits',
+  anthropic: 'platform.claude.com',
+};
+
+const TEMPORARY_KINDS: ReadonlySet<string> = new Set(['rate_limit', 'timeout', 'server', 'connection']);
+
+/**
+ * What the owner has to do about one provider's failure, in plain words, and whether it fixes itself
+ * (a rest after a rate limit, an outage) or needs them (a bad key, no credits, a model that's gone).
+ */
+export function whatToDo(id: string, err: unknown, opts: { freeAt?: string | null; timeZone?: string } = {}): { temporary: boolean; todo: string } {
+  const label = id === 'anthropic' ? 'Anthropic' : (TEXT_PROVIDER_META as Record<string, { label: string; keysUrl: string }>)[id]?.label ?? id;
+  const keysUrl = (TEXT_PROVIDER_META as Record<string, { keysUrl: string }>)[id]?.keysUrl?.replace(/^https:\/\//, '');
+  const e = err instanceof ProviderError ? err : null;
+  const msg = err instanceof Error ? err.message : String(err);
+  const when = opts.freeAt ? `after ${clockTime(opts.freeAt, opts.timeZone)}` : null;
+  if (e?.kind === 'rate_limit') {
+    if (/today's limit/.test(msg)) return { temporary: true, todo: `${label} used up the daily cap set in Settings → Generation → pacing. Nothing to do: it's used again ${when ?? 'tomorrow'}.` };
+    return { temporary: true, todo: `${label} is resting after too many calls. Nothing to do: it's tried again ${when ?? 'in a few minutes'}.` };
+  }
+  if (e && TEMPORARY_KINDS.has(e.kind)) return { temporary: true, todo: `${label} was down or too slow to answer. Nothing to do: it's tried again later.` };
+  if (e?.kind === 'auth') {
+    if (id === 'openrouter' && /sk-or-/i.test(msg)) return { temporary: false, todo: `OpenRouter: the saved key isn't an OpenRouter key. Paste one that starts with "sk-or-" (make it at openrouter.ai/keys) in Settings → AI providers and keys.` };
+    return { temporary: false, todo: `${label}: the saved key was refused. Paste a new one${keysUrl ? ` (make it at ${keysUrl})` : ''} in Settings → AI providers and keys.` };
+  }
+  if (/credits?\b|quota|billing|payment|insufficient (balance|funds)|HTTP 402/i.test(msg)) {
+    return { temporary: false, todo: `${label} is out of credits. Add some${BILLING_URLS[id] ? ` at ${BILLING_URLS[id]}` : ' on its website'}, or take ${label} out of the backup order in Settings → Generation.` };
+  }
+  if (e && isModelGone(e)) return { temporary: false, todo: `${label}: the model saved in Settings → Generation → ${label} doesn't exist there any more. Pick a current one from ${label}'s model list.` };
+  if (e?.kind === 'budget_exceeded') return { temporary: false, todo: `${label}: the spending limit set in Settings was reached. Raise it, or wait for the next period.` };
+  return { temporary: false, todo: `${label}: check its settings in Settings → Generation → ${label}.` };
+}
+
 /**
  * Every provider in the chain failed. Thrown in place of the last provider's error alone, which
  * named only the final backup (say, Hugging Face out of credits) and hid why the main provider and
- * the other backups failed. The kind is the last error's, so retry and job handling are unchanged.
+ * the other backups failed.
+ *
+ * It ends with what the owner has to do about each one. And it is temporary whenever ANY provider failed for a
+ * temporary reason (resting after a rate limit, down, too slow): the last error alone used to decide that, so
+ * Hugging Face's "buy credits" made a job fail for good while NVIDIA was only resting for ten minutes. When
+ * every temporary failure says when it's free again, retryAt is the earliest of those times.
  */
-export function allProvidersFailed(failures: { id: string; err: unknown }[], lastErr: unknown): ProviderError {
+export function allProvidersFailed(failures: { id: string; err: unknown }[], lastErr: unknown, opts: { freeAt?: (id: string) => string | null; timeZone?: string } = {}): ProviderError {
   const label = (id: string) => (id === 'anthropic' ? 'Anthropic' : (TEXT_PROVIDER_META as Record<string, { label: string }>)[id]?.label ?? id);
   const reason = (id: string, err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
@@ -416,8 +480,21 @@ export function allProvidersFailed(failures: { id: string; err: unknown }[], las
     return own.length > 160 ? `${own.slice(0, 157)}...` : own;
   };
   const lines = failures.map((f) => `${label(f.id)}: ${reason(f.id, f.err)}`);
+  const advice = failures.map((f) => ({ ...f, freeAt: opts.freeAt?.(f.id) ?? null })).map((f) => ({ ...f, ...whatToDo(f.id, f.err, { freeAt: f.freeAt, timeZone: opts.timeZone }) }));
+  const temporary = advice.filter((a) => a.temporary);
   const last = lastErr instanceof ProviderError ? lastErr : null;
-  return new ProviderError('AI', last?.kind ?? 'server', `None of the ${failures.length} providers could answer. ${lines.join(' | ')}`, lastErr);
+  const tempKind = temporary.find((a) => a.err instanceof ProviderError && a.err.kind === 'rate_limit') ? 'rate_limit' : (temporary[0]?.err as ProviderError | undefined)?.kind;
+  const kind = tempKind ?? last?.kind ?? 'server';
+  const times = temporary.map((a) => a.freeAt);
+  const retryAt = temporary.length && times.every((t): t is string => !!t) ? times.sort()[0]! : undefined;
+  const fixes = advice.filter((a) => !a.temporary);
+  const ending = temporary.length
+    ? ` It tries again by itself${retryAt ? ` after ${clockTime(retryAt, opts.timeZone)}` : ''}${fixes.length ? ', but fixing the others gives it backups' : ''}.`
+    : ' Nothing that needs AI works until at least one of these is fixed.';
+  const todo = ` What to do: ${advice.map((a) => a.todo).join(' ')}${ending}`;
+  const out = new ProviderError('AI', kind, `None of the ${failures.length} providers could answer. ${lines.join(' | ')}.${todo}`, lastErr);
+  if (retryAt) out.retryAt = retryAt;
+  return out;
 }
 
 export class RoutedTextProvider implements TextProvider {
@@ -480,7 +557,7 @@ export class RoutedTextProvider implements TextProvider {
       }
       const held = this.pacer?.blocked(p.id);
       if (held) {
-        lastErr = new ProviderError(p.id, 'rate_limit', `skipped: ${held}`);
+        lastErr = this.skipped(p.id, held);
         failures.push({ id: p.id, err: lastErr });
         this.onFallback(p.id, lastErr);
         continue;
@@ -492,15 +569,26 @@ export class RoutedTextProvider implements TextProvider {
         return { ...res, provider: res.provider ?? p.id, servedByFallback: res.servedByFallback || p !== intended };
       } catch (err) {
         if (err instanceof ProviderError && err.kind === 'invalid_output') throw err;
-        if (err instanceof ProviderError && err.kind === 'rate_limit') this.pacer?.rateLimited(p.id);
+        if (err instanceof ProviderError && err.kind === 'rate_limit') {
+          this.pacer?.rateLimited(p.id);
+          err.retryAt ??= this.pacer?.freeAt(p.id) ?? undefined;
+        }
         lastErr = err;
         failures.push({ id: p.id, err });
         this.onFallback(p.id, err);
       }
     }
-    if (failures.length > 1) throw allProvidersFailed(failures, lastErr);
+    if (failures.length > 1) throw allProvidersFailed(failures, lastErr, { freeAt: (id) => this.pacer?.freeAt(id) ?? null, timeZone: this.pacer?.timeZone() });
     if (lastErr) throw lastErr;
     throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No text provider answered.' : 'No AI text provider has an API key (Settings → AI).');
+  }
+
+  /** A provider skipped because the pacer is holding it back; says when it's free again. */
+  private skipped(id: string, why: string): ProviderError {
+    const err = new ProviderError(id, 'rate_limit', `skipped: ${why}`);
+    const at = this.pacer?.freeAt(id);
+    if (at) err.retryAt = at;
+    return err;
   }
 
   /** Per configured provider in the chain: today's usage against its daily ceiling. Null when pacing is off. */

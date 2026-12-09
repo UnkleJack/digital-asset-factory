@@ -78,7 +78,7 @@ test('queue: a note waits while the AI is down, nothing happens, then it is used
   assert.equal(listReasonQueue(app)[0]!.status, 'waiting');
 
   makeDue();
-  assert.deepEqual(await processReasonQueue(app), { applied: 0, refused: 0, failed: 0, stillWaiting: 1 }, 'AI still down: keeps waiting');
+  assert.deepEqual(await processReasonQueue(app), { applied: 0, refused: 0, failed: 0, stillWaiting: 1, stopped: 0 }, 'AI still down: keeps waiting');
   assert.ok(app.db.value<string>('SELECT next_try_at FROM reason_queue')! > new Date().toISOString(), 'next try pushed ~60s out');
 
   standInAi(() => PASS);

@@ -1,5 +1,6 @@
 // Review notes that haven't been used yet:
-//  - waiting: written while the AI couldn't be reached; checked again every 60 seconds.
+//  - waiting: written while the AI couldn't be reached; tried again by itself, waiting longer each time (1 minute
+//    doubling up to 1 hour). After 24 tries it stops trying by itself and shows Try again (owner, 2026-12-09).
 //  - refused: the AI said the reason wasn't good enough. These can't just be dismissed (owner, 2026-11-10):
 //    rewrite it and send it again, or drop its action with a reason (which the AI checks too).
 //  - failed: the note passed but what it was for changed meanwhile (e.g. a newer version). Clear it.
@@ -7,10 +8,10 @@
 import { useState } from 'react';
 import { api, useApi } from './api.ts';
 import { ActionButton, Card, Pill, useToast } from './ui.tsx';
-import { ago, label } from './format.ts';
+import { ago, fmtDate, label } from './format.ts';
 import { ReasonPicks } from './reasons.tsx';
 
-type Queued = { id: string; kind: string; text: string; title: string | null; status: 'waiting' | 'refused' | 'failed'; attempts: number; message: string | null; createdAt: string; nextTryAt: string };
+type Queued = { id: string; kind: string; text: string; title: string | null; status: 'waiting' | 'refused' | 'failed'; attempts: number; message: string | null; lastError?: string | null; createdAt: string; nextTryAt: string | null; stopped?: boolean };
 
 const WHAT: Record<string, string> = { rejected: 'Reject', revision_requested: 'Return for revision', regenerate_requested: 'Regenerate', variation: 'Make variation', note: 'Rework note', lesson: 'Lesson' };
 
@@ -31,7 +32,7 @@ export function WaitingNotes() {
       <p className="small muted" style={{ marginTop: 0 }}>
         Every note is checked by the AI before anything happens, and the item stays as it was until its note passes.
         {refused ? ' A refused note has to be dealt with: rewrite it and send it again, or drop it and say why.' : ''}
-        {waiting ? ' Waiting notes were written while the AI couldn’t be reached; it tries again every 60 seconds.' : ''}
+        {waiting ? ' Waiting notes were written while the AI couldn’t be reached. Each one is tried again by itself, waiting a bit longer every time, and stops after 24 tries so it can’t use up a free tier.' : ''}
       </p>
       {list.map((q) => <Row key={q.id} q={q} reload={st.reload} />)}
     </Card>
@@ -49,6 +50,12 @@ function Row({ q, reload }: { q: Queued; reload: () => void }) {
         <Pill value={q.status === 'waiting' ? 'pending' : 'bad'} text={q.status === 'waiting' ? 'Waiting' : q.status === 'refused' ? 'Refused by the AI' : 'Could not be used'} /> <b>{WHAT[q.kind] ?? label(q.kind)}</b>{q.title ? <> · {q.title}</> : null} · {ago(q.createdAt)}
         {q.status !== 'refused' && <div>“{q.text}”</div>}
         {q.message && <div style={{ color: 'var(--bad)' }}>{q.message}</div>}
+        {q.status === 'waiting' && (
+          <div className="muted">
+            {q.stopped ? <b style={{ color: 'var(--bad)' }}>Stopped trying after {q.attempts} tries.</b> : <>Tried {q.attempts} {q.attempts === 1 ? 'time' : 'times'}; next try {fmtDate(q.nextTryAt)}.</>}
+            {q.lastError ? <details><summary>Why the AI couldn’t check it</summary><div style={{ whiteSpace: 'pre-wrap' }}>{q.lastError}</div></details> : null}
+          </div>
+        )}
       </div>
 
       {mode === 'rewrite' && (
@@ -78,6 +85,11 @@ function Row({ q, reload }: { q: Queued; reload: () => void }) {
 
       {!mode && (
         <div className="row" style={{ marginTop: 6 }}>
+          {q.status === 'waiting' && <ActionButton className={q.stopped ? 'small primary' : 'small'} title="Check this note with the AI now: one try" onClick={async () => {
+            const r = await api<{ status: string; message?: string }>(`/reason-queue/${q.id}/retry`, { method: 'POST' });
+            toast(r.status === 'applied' ? 'Accepted and done' : r.message ?? 'Still waiting for the AI');
+            reload();
+          }}>Try again now</ActionButton>}
           {q.status === 'waiting' && <button className="small" onClick={() => setMode('drop')}>Drop it…</button>}
           {q.status === 'failed' && <ActionButton className="small" onClick={async () => { await api(`/reason-queue/${q.id}`, { method: 'DELETE' }); reload(); }}>OK, clear it</ActionButton>}
         </div>

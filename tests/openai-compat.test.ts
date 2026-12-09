@@ -304,11 +304,18 @@ test('when every provider fails, the error names each one and why, not just the 
   );
   await assert.rejects(router.generateStructured({ schema: Schema, system: 's', prompt: 'p' }), (e: unknown) => {
     assert.ok(e instanceof ProviderError);
-    assert.equal(e.kind, 'bad_request', 'keeps the last error kind so job handling is unchanged');
+    // NVIDIA's 429 is temporary, so the whole failure is: the job tries again instead of failing for good
+    // because the LAST backup (Hugging Face) wanted credits.
+    assert.equal(e.kind, 'rate_limit');
+    assert.equal(e.errorClass, 'transient');
     assert.match(e.message, /AI: None of the 3 providers could answer/);
     assert.match(e.message, /NVIDIA NIM: Too many requests/);
     assert.match(e.message, /Groq: The model `llama-3.3-70b-versatile` does not exist/);
     assert.match(e.message, /Hugging Face: Purchase pre-paid credits/);
+    assert.match(e.message, /What to do: NVIDIA NIM is resting after too many calls\. Nothing to do/);
+    assert.match(e.message, /Groq: the model saved in Settings → Generation → Groq doesn't exist there any more/);
+    assert.match(e.message, /Hugging Face is out of credits\. Add some at huggingface\.co\/settings\/billing/);
+    assert.match(e.message, /It tries again by itself, but fixing the others gives it backups\./);
     return true;
   });
 });

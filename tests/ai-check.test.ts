@@ -15,7 +15,7 @@ before(async () => {
   const secrets = new MemorySecretStore();
   app = bootstrap({ dataDir: tempDir(), secrets, logConsole: false, pacing: false });
   const pics = await mockServer(() => ({ raw: lineArtPng(64, 64), headers: { 'content-type': 'image/png' } }));
-  const nvidia = await mockServer((body) => visionRetired && body?.model === 'meta/llama-3.2-90b-vision-instruct'
+  const nvidia = await mockServer((body) => visionRetired && body?.model === 'example/old-vision-model'
     ? { status: 410, json: { status: 410, title: 'Gone' } }
     : { json: { model: body?.model, choices: [{ message: { content: 'Red.' }, finish_reason: 'stop' }] } });
   servers.push(pics, nvidia);
@@ -23,7 +23,7 @@ before(async () => {
   app.settings.update('generation', {
     pollinations: { ...g.pollinations, baseUrl: pics.url, maxRetries: 0 },
     nvidia: { ...g.nvidia, baseUrl: nvidia.url },
-    vision: { provider: 'nvidia', model: 'meta/llama-3.2-90b-vision-instruct' },
+    vision: { provider: 'nvidia', model: 'example/old-vision-model' },
   });
   await secrets.set('nvidia_api_key', 'nvapi-test-key-123456');
 });
@@ -34,7 +34,7 @@ after(async () => {
 
 test('the chosen picture-reading model is tried first, then the ones seen working', () => {
   const c = visionCandidates(app);
-  assert.deepEqual(c[0], { provider: 'nvidia', model: 'meta/llama-3.2-90b-vision-instruct' });
+  assert.deepEqual(c[0], { provider: 'nvidia', model: 'example/old-vision-model' });
   assert.ok(c.some((x) => x.model === 'nvidia/nemotron-3.5-super-vl-120b-a12b'));
 });
 
@@ -60,7 +60,7 @@ test('a check calls each free AI once, skips the ones with no key, and keeps the
 test('a retired model fails with a plain reason, and "last worked" still shows the earlier pass', async () => {
   visionRetired = true;
   await checkFreeAis(app, 'vision');
-  const old = latestChecks(app).find((r) => r.kind === 'vision' && r.model === 'meta/llama-3.2-90b-vision-instruct')!;
+  const old = latestChecks(app).find((r) => r.kind === 'vision' && r.model === 'example/old-vision-model')!;
   assert.equal(old.ok, false);
   assert.match(old.detail, /has retired/);
   assert.ok(old.last_ok_at, 'the earlier pass is remembered');

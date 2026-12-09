@@ -189,7 +189,7 @@ test('a refused note leaves nothing behind, boxes included; boxes cannot go with
 
 test('the picture-reading AI is off until a model is typed, and sends pictures as image_url parts', async () => {
   const secrets = new MemorySecretStore();
-  const srv = await mockServer(() => ({ json: { model: 'meta/llama-3.2-90b-vision-instruct', choices: [{ message: { content: 'Red.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 9, completion_tokens: 1 } } }));
+  const srv = await mockServer(() => ({ json: { model: 'example/vision-model', choices: [{ message: { content: 'Red.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 9, completion_tokens: 1 } } }));
   servers.push(srv);
   let g = app.settings.get('generation');
   assert.equal(g.vision.provider, 'nvidia', "owner's pick");
@@ -200,13 +200,13 @@ test('the picture-reading AI is off until a model is typed, and sends pictures a
   g = app.settings.get('generation');
   await secrets.set('nvidia_api_key', 'nvapi-test-key-123456');
   assert.match((await v.status() as { why: string }).why, /Type the name/);
-  app.settings.update('generation', { vision: { provider: 'nvidia', model: 'meta/llama-3.2-90b-vision-instruct' } });
+  app.settings.update('generation', { vision: { provider: 'nvidia', model: 'example/vision-model' } });
   g = app.settings.get('generation');
   const png = makePng(4, 4, () => 0);
   const r = await v.describe({ system: 'sys', prompt: 'what is it', images: [png], maxTokens: 20 });
   assert.equal(r.text, 'Red.');
   const body = srv.calls[0]!.body;
-  assert.equal(body.model, 'meta/llama-3.2-90b-vision-instruct');
+  assert.equal(body.model, 'example/vision-model');
   assert.equal(body.max_tokens, 1024, 'room to think, even for a short answer');
   const parts = body.messages[1].content;
   assert.equal(parts[0].type, 'text');
