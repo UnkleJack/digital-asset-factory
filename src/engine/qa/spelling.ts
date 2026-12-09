@@ -18,7 +18,8 @@ etsy gumroad invoice invoices invoicing receipt receipts subtotal subtotals free
 mandala mandalas maze mazes download downloads downloadable downloaded editable fillable customizable reusable worksheet worksheets
 ipad tablet tablets goodnotes notability homeschoolers classroom classrooms unisex giftable keepsake adhd box boxes proud checkpoint checkpoints childcare doormat doormats flashcard flashcards
 google nightstand nightstands workspace workspaces unzip unzipped decor tessellation tessellations truchet guilloche spirograph sierpinski herringbone quatrefoil girih
-postcard postcards paperwork outgrown bodysuit bodysuits fridge fridges sleepwear sunscreen toothpaste`;
+postcard postcards paperwork outgrown bodysuit bodysuits fridge fridges sleepwear sunscreen toothpaste
+freelance onboarding pasta unticked qty thu fri has paid ups`;
 
 let dict: Set<string> | null = null;
 

@@ -40,7 +40,7 @@ const GROUP_OF: Record<string, keyof typeof GROUP_LABELS> = {
   detail: 'style', symmetry: 'style', motifSet: 'style', family: 'style', mode: 'style', density: 'style', invert: 'style', fit: 'style',
   // extras
   copies: 'size', models: 'content', spriteKind: 'content', style: 'style', colourLimit: 'style', sprites: 'size', pixelScale: 'style', sheetColumns: 'style',
-  cover: 'extras', notesPanel: 'extras', monthTabs: 'extras', solutions: 'extras',
+  cover: 'extras', tipsBox: 'extras', notesPanel: 'extras', monthTabs: 'extras', solutions: 'extras',
 };
 const GROUP_ORDER = ['content', 'size', 'dates', 'style', 'extras'];
 
@@ -104,6 +104,7 @@ export const PARAM_HINTS: Record<string, string> = {
   invert: 'Light lines on a dark background.',
   fit: 'Fill the page edge to edge, or keep the picture sharp with a margin.',
   cover: 'Adds a cover page.',
+  tipsBox: 'Adds a short tips box above the first log page.',
   models: 'Your imported 3D models in this pack, in order (Imports → 3D models).',
   copies: 'How many times the whole set of pages repeats (for example 12 for a year of monthly sets).',
   notesPanel: 'Adds a notes box on each month.',

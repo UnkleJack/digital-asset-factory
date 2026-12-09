@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MARKETPLACES } from '../../../src/core/marketplaces.ts';
 import { ARCADE_THEMES, OFFICE_THEMES, TEXT_SIZES, currentAppearance, onAppearanceChange, saveAppearance, type Appearance } from '../appearance.ts';
 import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
 import { FIELD_HINTS } from '../explain.ts';
@@ -449,7 +450,7 @@ function GeneralTab({ onSaved }: { onSaved: () => void }) {
             <label className="f">Design system<select value={defs.designSystemId} onChange={(e) => setDefs({ ...defs, designSystemId: e.target.value })}><option value="">Each product type's own default</option>{(designs.data ?? []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
             <label className="f">Audience<select value={defs.audienceId} onChange={(e) => setDefs({ ...defs, audienceId: e.target.value })}><option value="">None (general)</option>{(audiences.data ?? []).map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
             <label className="f">License<select value={defs.licenseTier} onChange={(e) => setDefs({ ...defs, licenseTier: e.target.value })}><option value="personal">Personal use</option><option value="classroom">Classroom</option><option value="commercial">Commercial</option></select></label>
-            <div className="f">Prepare listings for<div className="row">{['etsy', 'gumroad', 'generic'].map((m) => <label key={m} className="check"><input type="checkbox" checked={defs.marketplaces.includes(m)} onChange={(e) => setDefs({ ...defs, marketplaces: e.target.checked ? [...defs.marketplaces, m] : defs.marketplaces.filter((x: string) => x !== m) })} />{m === 'generic' ? 'Other shop' : label(m)}</label>)}</div></div>
+            <div className="f">Prepare listings for<div className="row">{MARKETPLACES.map((m) => <label key={m} className="check"><input type="checkbox" checked={defs.marketplaces.includes(m)} onChange={(e) => setDefs({ ...defs, marketplaces: e.target.checked ? [...defs.marketplaces, m] : defs.marketplaces.filter((x: string) => x !== m) })} />{m === 'generic' ? 'Other shop' : label(m)}</label>)}</div></div>
           </div>
           <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={defs.grayscale} onChange={(e) => setDefs({ ...defs, grayscale: e.target.checked })} />Black and white (grayscale) by default</label>
         </Card>
