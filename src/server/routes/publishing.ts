@@ -4,12 +4,14 @@ import type { FastifyInstance } from 'fastify';
 import type { ServerDeps } from '../app.ts';
 import { getListing, mapListing } from '../../db/repos.ts';
 import { updateListing, prepareListings, isMarketplace, withProfit } from '../../engine/listing/service.ts';
-import { prepareExport, publishListing, recordManualPublication, reconcileListing, publicationStatus, activeApproval } from '../../engine/publishing/service.ts';
+import { directPublishIsOn, prepareExport, publishListing, recordManualPublication, reconcileListing, publicationStatus, activeApproval } from '../../engine/publishing/service.ts';
 import { adapters } from '../../engine/publishing/adapters.ts';
+import { MARKETPLACES } from '../../core/marketplaces.ts';
 import { publishingLocked } from '../../engine/publishing/lock.ts';
 import { pinQueue, markPinPosted, unmarkPinPosted, type PinFilter } from '../../engine/publishing/pins.ts';
 import { adapterForApp, gumroadClientFor, syncGumroadSales, refreshGumroadListings } from '../../engine/publishing/gumroad.ts';
 import { runReleaseQa } from '../../engine/qa/service.ts';
+import { enqueue } from '../../jobs/queue.ts';
 import { validation, errorMessage } from '../../core/errors.ts';
 import { int, parse, type Q, type P, LIST_MAX, totalHeader } from './util.ts';
 
@@ -19,7 +21,11 @@ export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps
 
   s.get('/api/marketplaces', async () => {
     const m = app.settings.get('marketplaces');
-    return adapters().map((x) => adapterForApp(app, x.id)).map((a) => ({ id: a.id, name: a.displayName, verification: a.verification, capabilities: a.capabilities, notes: a.notes, enabled: m[a.id as 'etsy' | 'gumroad' | 'generic'].enabled, directPublishOn: a.id === 'gumroad' ? m.gumroad.autoPublishEnabled : a.verification === 'verified', rules: m[a.id as 'etsy' | 'gumroad' | 'generic'].rules }));
+    return adapters().map((x) => adapterForApp(app, x.id)).map((a) => {
+      // An adapter with no settings of its own (not in the marketplace list yet) shows as switched off, with no rules.
+      const cfg = isMarketplace(a.id) ? m[a.id] : null;
+      return { id: a.id, name: a.displayName, verification: a.verification, capabilities: a.capabilities, notes: a.notes, enabled: cfg?.enabled ?? false, directPublishOn: directPublishIsOn(a), rules: cfg?.rules ?? null };
+    });
   });
 
   // Checks the saved Gumroad token with one read-only call; creates nothing.
@@ -38,7 +44,7 @@ export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps
   // line on each listing, from the fee numbers in Settings. USD only, like the listing line.
   s.get('/api/fees/estimate', async (req) => {
     const cents = int((req.query as Q).price, 500, 0, 10_000_000);
-    return ['etsy', 'gumroad', 'generic'].map((marketplace) => ({ marketplace, ...estimateProfit(app, { marketplace, price_cents: cents, currency: 'USD' }) }));
+    return MARKETPLACES.map((marketplace) => ({ marketplace, ...estimateProfit(app, { marketplace, price_cents: cents, currency: 'USD' }) }));
   });
   s.get('/api/listings', async (req, reply) => {
     const q = req.query as Q;
@@ -57,6 +63,9 @@ export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps
       return { ...withProfit(app, l), product_title: r.product_title, version_no: r.version_no, version_status: r.version_status, is_current: !!r.is_current, external_url: r.external_url, verification: r.verification, approved: !!activeApproval(app, l) };
     });
   });
+  // Re-check every "invalid" listing against the current rules, drawing missing shop images from the product's pages
+  // first. No AI. Runs as a job because redrawing images takes a few seconds per product.
+  s.post('/api/listings/recheck', async () => enqueue(app, 'recheck_listings', { dedupeKey: 'recheck_listings', maxAttempts: 1 }));
   s.get('/api/listings/:id', async (req) => {
     const st = publicationStatus(app, (req.params as P).id);
     return { ...st, listing: withProfit(app, st.listing) };

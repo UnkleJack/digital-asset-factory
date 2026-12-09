@@ -4,11 +4,11 @@ import { newId } from '../core/ids.ts';
 import { classifyError, errorMessage, notFound, conflict, retryAtOf, ProviderError, type ErrorClass } from '../core/errors.ts';
 import { redact, audit, type AuditActor } from '../logging/logger.ts';
 
-export type JobType = 'generate_content' | 'generate_artwork' | 'render' | 'qa' | 'package' | 'prepare_listings' | 'run_production_plan' | 'refresh_recommendations' | 'research_digest' | 'structure_idea';
+export type JobType = 'generate_content' | 'generate_artwork' | 'render' | 'qa' | 'package' | 'prepare_listings' | 'run_production_plan' | 'refresh_recommendations' | 'research_digest' | 'structure_idea' | 'recheck_listings';
 
 export const JOB_CATEGORY: Record<JobType, 'ai' | 'render' | 'default'> = {
   generate_content: 'ai', generate_artwork: 'ai', prepare_listings: 'ai', render: 'render', package: 'render', qa: 'render',
-  run_production_plan: 'default', refresh_recommendations: 'default', research_digest: 'ai', structure_idea: 'default',
+  run_production_plan: 'default', refresh_recommendations: 'default', research_digest: 'ai', structure_idea: 'default', recheck_listings: 'render',
 };
 
 export interface JobRow {
