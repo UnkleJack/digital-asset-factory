@@ -142,6 +142,8 @@ export interface NewVersionInput {
   specChanges?: { params?: Record<string, unknown>; paper?: Partial<Paper>; designSystemId?: string; audienceId?: string | null; themeId?: string | null; newSeed?: boolean; licenseTier?: LicenseTier };
   content?: unknown;
   copyContent?: boolean;
+  /** Edited words that the AI rewrote from the owner's note in Edit content (owner, 2026-12-09); kept in provenance. */
+  aiAssist?: { model: string; generationRunIds: string[]; note: string };
 }
 
 export function createVersion(app: AppContext, input: NewVersionInput, actor: AuditActor = 'user'): VersionRow {
@@ -165,7 +167,7 @@ export function createVersion(app: AppContext, input: NewVersionInput, actor: Au
   if (input.content !== undefined) {
     const parsed = def.contentSchema.safeParse(input.content);
     if (!parsed.success) throw validation('Edited content is invalid', zodIssues(parsed.error));
-    contentPatch = { content: JSON.stringify(parsed.data), content_provenance: JSON.stringify({ generator: 'user_edit', basedOnVersion: from.id, previous: from.content_provenance }), content_signature: contentSignature(def.id, spec, parsed.data), stage: 'content_generated' };
+    contentPatch = { content: JSON.stringify(parsed.data), content_provenance: JSON.stringify({ generator: 'user_edit', basedOnVersion: from.id, ...(input.aiAssist && { aiAssist: input.aiAssist }), previous: from.content_provenance }), content_signature: contentSignature(def.id, spec, parsed.data), stage: 'content_generated' };
   } else if (input.copyContent && from.content !== null) {
     contentPatch = { content: JSON.stringify(from.content), content_provenance: JSON.stringify({ ...(from.content_provenance ?? {}), copiedFromVersion: from.id }), content_signature: contentSignature(def.id, spec, from.content), stage: 'content_generated' };
   }

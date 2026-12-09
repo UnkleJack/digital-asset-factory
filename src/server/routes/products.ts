@@ -29,6 +29,10 @@ import { SettingsSchema } from '../../config/settings.ts';
 import { sha256 } from '../../core/hash.ts';
 import { licenseTextFor } from '../../engine/packaging/service.ts';
 import { previewEdit } from '../../engine/specification/editPreview.ts';
+import { aiRewriteWords, suggestLook } from '../../engine/specification/aiAssist.ts';
+
+/** Saved with words the AI rewrote in Edit content, so the version says AI helped (provenance). */
+const AiAssistSchema = z.object({ model: z.string().max(200), generationRunIds: z.array(z.string().max(60)).max(10), note: z.string().max(500) });
 import { audit } from '../../logging/logger.ts';
 import { PRESETS } from '../../engine/templates/presets.ts';
 import { BRIEF_MAX, BRIEF_FIELD_MAX } from '../../engine/producttypes/types.ts';
@@ -275,8 +279,20 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     return previewEdit(app, (req.params as P).id, b.content, b.pages);
   });
   s.post('/api/versions/:id/edit', async (req) => {
-    const b = parse(z.object({ content: z.unknown().optional(), params: z.record(z.string(), z.unknown()).optional(), paper: PaperSchema.partial().optional(), designSystemId: z.string().optional(), note: z.string().max(500).optional() }), req.body, 'edit');
+    const b = parse(z.object({ content: z.unknown().optional(), params: z.record(z.string(), z.unknown()).optional(), paper: PaperSchema.partial().optional(), designSystemId: z.string().optional(), note: z.string().max(500).optional(), aiAssist: AiAssistSchema.optional() }), req.body, 'edit');
     return editVersion(app, (req.params as P).id, b);
+  });
+
+  // Edit content → "Ask the AI to rewrite" and Change design → "Describe the look" (owner, 2026-12-09). Both return a
+  // suggestion only; the owner saves it, or changes it first, with the usual buttons.
+  s.post('/api/versions/:id/ai-rewrite', async (req) => {
+    const b = parse(z.object({ note: z.string().max(1500), content: z.unknown().optional() }), req.body, 'AI rewrite');
+    const r = await aiRewriteWords(app, (req.params as P).id, b.note, b.content);
+    return { content: r.content, aiAssist: { model: r.provenance.model, generationRunIds: r.provenance.generationRunIds, note: b.note.trim().slice(0, 500) } };
+  });
+  s.post('/api/versions/:id/suggest-look', async (req) => {
+    const b = parse(z.object({ note: z.string().max(1500) }), req.body, 'look');
+    return suggestLook(app, (req.params as P).id, b.note);
   });
 
   s.post('/api/versions/:id/retry', async (req) => {

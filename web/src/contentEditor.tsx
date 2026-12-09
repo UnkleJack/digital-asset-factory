@@ -69,7 +69,46 @@ function ListField({ name, value, path, issues, onChange, err }: { name: string;
   );
 }
 
-export function ContentEditor({ version, product, onClose, onDone, onVariation }: { version: any; product: { id: string; title: string }; onClose: () => void; onDone: (newVersionId: string) => void; onVariation: (productId: string) => void }) {
+type AiAssist = { model: string; generationRunIds: string[]; note: string };
+
+/**
+ * "Ask the AI to rewrite" (owner, 2026-12-09, option B): type what should change, the AI puts its version of the words
+ * in the form, and nothing is saved until you press a Save button. Undo puts back the words from before.
+ */
+function AiRewrite({ versionId, current, onWords }: { versionId: string; current: () => Json | undefined; onWords: (content: Json, assist: AiAssist | null) => void }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [undo, setUndo] = useState<Json | null>(null);
+  const toast = useToast();
+  const run = async () => {
+    const before = current();
+    if (before === undefined) return;
+    setErr(null);
+    setBusy(true);
+    try {
+      const r = await api<{ content: Json; aiAssist: AiAssist }>(`/versions/${versionId}/ai-rewrite`, { body: { note, content: before } });
+      setUndo(before);
+      onWords(r.content, r.aiAssist);
+      toast("The AI's words are in the form. Check them, then save.");
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="ce-ai">
+      <label className="f">Ask the AI to rewrite <span className="field-help">Say what should change. The AI rewrites the words in the form below and keeps the rest. Nothing is saved until you press Save. It can't change the page layout.</span>
+        <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1500} placeholder="e.g. make the weekly focus lines about fitness and healthy eating" />
+      </label>
+      <div className="row" style={{ gap: 8, marginTop: 6 }}>
+        <button type="button" className="small primary" disabled={busy || note.trim().length < 3} onClick={run}>{busy ? <><span className="spinner" /> The AI is rewriting…</> : 'Rewrite with the AI'}</button>
+        {undo !== null && !busy && <button type="button" className="small" onClick={() => { onWords(undo, null); setUndo(null); }}>Undo the AI's rewrite</button>}
+      </div>
+      {err && <div className="err" style={{ marginTop: 6 }}>{err}</div>}
+    </div>
+  );
+}
+
+export function ContentEditor({ version, product, aiWritesWords, onClose, onDone, onVariation }: { version: any; product: { id: string; title: string }; aiWritesWords?: boolean; onClose: () => void; onDone: (newVersionId: string) => void; onVariation: (productId: string) => void }) {
+  const [assist, setAssist] = useState<AiAssist | null>(null);
   const [content, setContent] = useState<Json>(structuredClone(version.content));
   const [rawMode, setRawMode] = useState(false);
   const [raw, setRaw] = useState('');
@@ -112,7 +151,7 @@ export function ContentEditor({ version, product, onClose, onDone, onVariation }
     const c = current();
     if (c === undefined) return;
     setBusy(true);
-    try { const r = await api(`/versions/${version.id}/edit`, { body: { content: c, note: note || 'Words edited' } }); toast('Saved as a new version. It is being drawn and checked now.'); onDone(r.newVersionId); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+    try { const r = await api(`/versions/${version.id}/edit`, { body: { content: c, note: note || (assist ? `Words rewritten by the AI: ${assist.note}`.slice(0, 500) : 'Words edited'), ...(assist && { aiAssist: assist }) } }); toast('Saved as a new version. It is being drawn and checked now.'); onDone(r.newVersionId); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   const saveVariation = async () => {
     setErr(null);
@@ -131,6 +170,7 @@ export function ContentEditor({ version, product, onClose, onDone, onVariation }
       <p className="small muted" style={{ marginTop: 0 }}><b>Save as new version</b> changes this product (any approval of it is withdrawn until you approve the new one). <b>Save as a variation</b> leaves this product alone and makes a new product with these words. Either way it is drawn again and checked by QA.</p>
       <div className="ce">
         <div className="ce-form">
+          {aiWritesWords && <AiRewrite versionId={version.id} current={current} onWords={(c, a) => { if (rawMode) setRaw(JSON.stringify(c, null, 2)); setContent(c); setAssist(a); }} />}
           {rawMode ? (
             <textarea rows={22} value={raw} onChange={(e) => setRaw(e.target.value)} className="mono" spellCheck={false} />
           ) : content && typeof content === 'object' && !Array.isArray(content)

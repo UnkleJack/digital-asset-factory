@@ -166,12 +166,12 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
   return { decisionIds: [id], newVersionId: next.id };
 }
 
-export function editVersion(app: AppContext, versionId: string, input: { content?: unknown; params?: Record<string, unknown>; paper?: Record<string, unknown>; designSystemId?: string; note?: string }, actor: AuditActor = 'user'): { newVersionId: string } {
+export function editVersion(app: AppContext, versionId: string, input: { content?: unknown; params?: Record<string, unknown>; paper?: Record<string, unknown>; designSystemId?: string; note?: string; aiAssist?: { model: string; generationRunIds: string[]; note: string } }, actor: AuditActor = 'user'): { newVersionId: string } {
   const version = getVersion(app.db, versionId);
   if (version.status === 'in_progress') throw conflict('Wait for the current production to finish before editing.');
   if (input.content === undefined && !input.params && !input.paper && !input.designSystemId) throw validation('Nothing to change.');
   const specChanges = input.params || input.paper || input.designSystemId ? { params: input.params, paper: input.paper as never, designSystemId: input.designSystemId } : undefined;
-  const next = createVersion(app, { origin: 'edit', fromVersionId: versionId, changeNote: input.note ?? 'Edited', content: input.content, copyContent: input.content === undefined && !input.params, specChanges }, actor);
+  const next = createVersion(app, { origin: 'edit', fromVersionId: versionId, changeNote: input.note ?? 'Edited', content: input.content, aiAssist: input.content !== undefined ? input.aiAssist : undefined, copyContent: input.content === undefined && !input.params, specChanges }, actor);
   const markets = listingsForVersion(app.db, versionId).map((l) => l.marketplace);
   startPipeline(app, next.id, { marketplaces: markets.length ? markets : undefined });
   for (const b of batchesContaining(app, versionId)) addToBatch(app, b, next.id);
