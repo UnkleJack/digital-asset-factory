@@ -232,7 +232,9 @@ Return coverSubtitle (one short line) and weeklyFocus: exactly ${ctx.params.week
     const pages = [];
     const plan = weekTabs(ctx.params);
     const nav = (cur?: string) => (ctx.params.monthTabs && plan.tabs.length ? tabStrip(plan.tabs, cur) : '');
-    if (ctx.params.cover) pages.push(coverPage(ctx, ctx.title, content.coverSubtitle, html`<div class="big">${start.getUTCFullYear()}</div>`, nav()));
+    // The cover shows the planner's year, the same year as its title. The first week can start in late December of the
+    // year before (2027 starting Fri Jan 1 begins Mon Dec 28, 2026), which used to print the wrong year (owner, 2026-12-09).
+    if (ctx.params.cover) pages.push(coverPage(ctx, ctx.title, content.coverSubtitle, html`<div class="big">${parseYmd(ctx.params.startDate).getUTCFullYear()}</div>`, nav()));
     for (let w = 0; w < ctx.params.weeks; w++) {
       const ws = addDaysUtc(start, w * 7);
       const we = addDaysUtc(ws, 6);

@@ -6,7 +6,10 @@ import type { FastifyInstance } from 'fastify';
 import { bootstrap, type App } from '../src/app/bootstrap.ts';
 import { MemorySecretStore } from '../src/config/secrets.ts';
 import { buildServer } from '../src/server/app.ts';
-import { createProduct } from '../src/engine/specification/service.ts';
+import { createProduct, buildContextFromSpec } from '../src/engine/specification/service.ts';
+import { createBatch, addToBatch } from '../src/engine/approval/batches.ts';
+import { decide } from '../src/engine/approval/service.ts';
+import { productType } from '../src/engine/producttypes/registry.ts';
 import { getSpec, getVersion } from '../src/db/repos.ts';
 import { reworkRegenerate } from '../src/engine/approval/workbench.ts';
 import { tempDir } from './helpers.ts';
@@ -124,4 +127,29 @@ test('redo with a note: seed-drawn kinds get fresh pages; AI-written kinds keep 
   const w = finished('word-search', { puzzles: 1 });
   const w2 = reworkRegenerate(app, w.versionId, 'Use animal words in every word list');
   assert.equal(seedOf(w2.newVersionId), seedOf(w.versionId), 'word search: the note changes the words, the seed stays');
+});
+
+test('Return for revision in Batch approval: seed-drawn kinds get fresh pages too (owner, 2026-12-09)', () => {
+  const seedOf = (versionId: string) => getSpec(app.db, getVersion(app.db, versionId).spec_id).seed;
+  const sendBack = (versionId: string, notes: string) => {
+    const batch = createBatch(app, 'Test', 'manual');
+    addToBatch(app, batch, versionId);
+    const item = app.db.value<string>('SELECT id FROM approval_items WHERE version_id = ?', versionId)!;
+    return decide(app, item, { decision: 'revision_requested', notes }).newVersionId!;
+  };
+  const m = finished('mandala-coloring', {});
+  assert.notEqual(seedOf(sendBack(m.versionId, 'The mandala lines on page 2 are too thick')), seedOf(m.versionId));
+  const w = finished('word-search', { puzzles: 1 });
+  assert.equal(seedOf(sendBack(w.versionId, 'The word list on page 1 needs animal words')), seedOf(w.versionId));
+});
+
+test('a weekly planner whose first week starts in December shows its own year on the cover', () => {
+  const { version, product } = createProduct(app, { productType: 'weekly-planner', params: { startDate: '2027-01-01', weeks: 2, weekStart: 1 } });
+  assert.equal(product.title, '2027 Weekly Planner');
+  const ctx = buildContextFromSpec(app, getSpec(app.db, version.spec_id), product.title);
+  const out = productType('weekly-planner').render(ctx as never, PLANNER_WORDS as never, []) as { pages: { html?: string; body?: unknown }[] };
+  const cover = JSON.stringify(out.pages[0]);
+  assert.match(cover, /class=\\"big\\">2027</);
+  assert.doesNotMatch(cover, />2026</);
+  assert.match(JSON.stringify(out.pages[1]), /Dec 28/, 'the first week still starts on Monday Dec 28');
 });
