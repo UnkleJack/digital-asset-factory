@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { api, assetUrl, useApi } from '../api.ts';
 import { usePreviews } from '../previews.tsx';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, ShowDone, usePreview } from '../compact.tsx';
@@ -43,15 +43,20 @@ function sorted(items: Item[], by: string): Item[] {
 export function Rework() {
   const [showFixed, setShowFixed] = useState(false);
   const st = useApi<{ machine: Item[]; yours: Item[] }>(`/rework${showFixed ? '?showFixed=1' : ''}`, { poll: 10000 });
+  // /rework?type=… shows one product type only (from an accepted "Improve the template" suggestion, owner 2026-12-09).
+  const [sp, setSp] = useSearchParams();
+  const only = sp.get('type') ?? '';
+  const pick = (items: Item[]) => (only ? items.filter((i) => i.productType === only) : items);
   return (
     <div className="page">
       <PageHead title="Rework" sub="Everything rejected or failed. Press Fix it to see the pages beside your notes and fix it in one click." />
       <WaitingNotes />
       <div className="row" style={{ marginBottom: 12 }}><ShowDone value={showFixed} onChange={setShowFixed} text="Show items already marked fixed" /></div>
+      {only && <p className="small">Showing only <b>{label(only)}</b>. <button className="small" onClick={() => setSp(new URLSearchParams())}>Show everything</button></p>}
       <Async state={st}>{(d) => (
         <>
-          <Section title="Failed by the machine" help="Production that failed, and versions that failed a hard QA check." items={d.machine} reload={st.reload} empty="Nothing failed in the factory." />
-          <Section title="Rejected by you" help="Things you rejected, returned for revision or regenerated in Batch approval, older versions included." items={d.yours} reload={st.reload} empty="Nothing rejected." />
+          <Section title="Failed by the machine" help="Production that failed, and versions that failed a hard QA check." items={pick(d.machine)} reload={st.reload} empty="Nothing failed in the factory." />
+          <Section title="Rejected by you" help="Things you rejected, returned for revision or regenerated in Batch approval, older versions included." items={pick(d.yours)} reload={st.reload} empty="Nothing rejected." />
         </>
       )}</Async>
     </div>
