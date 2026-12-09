@@ -63,7 +63,7 @@ Have the product made (status Ready, or Failed if you are investigating).
 Six steps Succeeded; files as listed in [Files and formats](../E-reference/05-files-and-formats.md).
 
 ## 8. Practical example (sample)
-The sample mandala pack: 7-page PDF, six SVGs, ZIP, 3 listing images (2000 x 2000), 3 pins, 2 listings.
+The sample mandala pack: 7-page PDF, six SVGs, ZIP, 8 listing images (2000 x 2000), 3 pins, 2 listings.
 
 ## 9. Common mistakes
 - Editing an approved product and forgetting it cancels the approval.
