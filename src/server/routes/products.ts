@@ -10,7 +10,9 @@ import { startPipeline } from '../../jobs/pipeline.ts';
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
 import { editVersion } from '../../engine/approval/service.ts';
 import { reworkForProduct } from '../../engine/approval/rework.ts';
-import { createBundle, checkBundleMembers, suggestBundleCopy, createVariation, relatedProducts, setProductStatus } from '../../engine/bundling/service.ts';
+import { variationForReview, type VariationRequest } from '../../engine/approval/workbench.ts';
+import { submitWithReason } from '../../engine/approval/reasonQueue.ts';
+import { createBundle, checkBundleMembers, suggestBundleCopy, relatedProducts, setProductStatus } from '../../engine/bundling/service.ts';
 import { productTypes, describeType, productType } from '../../engine/producttypes/registry.ts';
 import { DesignTokensSchema, AudienceProfileSchema, BUILTIN_DESIGN_SYSTEMS, PaperSchema, FONTS, FONT_IDS, FONT_PAIRINGS, type FontId } from '../../engine/templates/library.ts';
 import { FontChoiceSchema } from '../../engine/templates/designSystems.ts';
@@ -196,6 +198,9 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
       batches: app.db.all('SELECT DISTINCT b.id, b.name, b.status FROM approval_items i JOIN approval_batches b ON b.id = i.batch_id WHERE i.product_id = ? ORDER BY b.created_at DESC', product.id),
       // What still waits on the Rework page for this product; the page shows Regenerate when there is any.
       rework: reworkForProduct(app, product.id),
+      // What the AI can change on this kind of product, so the note boxes can say so (owner, 2026-12-08). Types
+      // without AI-written words (mandalas, mazes, patterns, imports...) only get AI-written listing copy.
+      ai: { writesWords: productType(product.product_type).aiContent, artwork: productType(product.product_type).artwork },
     };
   });
 
@@ -208,11 +213,17 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
   s.get('/api/products/:id/related', async (req) => relatedProducts(app, (req.params as P).id));
 
   s.post('/api/products/:id/variations', async (req) => {
-    const b = parse(z.object({ content: z.unknown().optional(), title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional() }), req.body, 'variation');
-    const r = createVariation(app, (req.params as P).id, { content: b.content, title: b.title, marketplaces: b.marketplaces, fonts: b.fonts, axes: { designSystemId: b.designSystemId, audienceId: b.audienceId, themeId: b.themeId, paper: b.paper, params: b.params, newSeed: b.newSeed, licenseTier: b.licenseTier } });
-    const batch = createBatch(app, `Variation — ${getProduct(app.db, r.productId).title}`.slice(0, 120), 'manual');
-    addToBatch(app, batch, r.versionId);
-    return { ...r, batchId: batch };
+    const b = parse(z.object({ content: z.unknown().optional(), title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional(), note: z.string().max(2000).optional() }), req.body, 'variation');
+    const productId = (req.params as P).id;
+    const { note, ...rest } = b;
+    const input: VariationRequest = { content: rest.content, title: rest.title, marketplaces: rest.marketplaces, fonts: rest.fonts, axes: { designSystemId: rest.designSystemId, audienceId: rest.audienceId, themeId: rest.themeId, paper: rest.paper, params: rest.params, newSeed: rest.newSeed, licenseTier: rest.licenseTier } };
+    // A note to the AI is checked first, like every other note box (owner, 2026-12-08). With the AI down the
+    // variation waits in line and is made once the note passes; a refused note throws and nothing is made.
+    if (note && note.trim().length >= 3) {
+      const r = await submitWithReason(app, { action: 'variation', productId, notes: note.trim(), input });
+      return r.queued ? r : r.result;
+    }
+    return variationForReview(app, productId, input);
   });
 
   // Yearly refresh: dated products whose dates are over or ending soon, and the button that makes the next edition.

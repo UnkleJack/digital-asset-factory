@@ -84,6 +84,17 @@ or claim the files as your own.
 
 All designs are copyright {{year}} {{shopName}}. Fonts are licensed under the SIL Open Font License.`;
 
+/**
+ * The product categories that get a board box under Settings → Selling → Pinterest boards. Keep in step with the
+ * categories in src/engine/producttypes/ (tests/pin-queue.test.ts checks). A category missing here uses the fallback board.
+ */
+export const PIN_BOARD_CATEGORIES = [
+  'Calendars & Planners', 'Productivity', 'Home Organization', 'Journals & Worksheets', 'Finance & Business',
+  'School & Study', 'Coloring Pages', 'Kids Activities', 'Geometric Patterns', 'Game Assets', 'Food & Cooking', 'Health & Fitness', 'Bundles',
+];
+/** "Calendars & Planners" → "calendars-and-planners": the settings key, which the form shows as "Calendars and planners". */
+export const pinBoardKey = (category: string) => category.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 export const SettingsSchema = z.object({
   general: z.object({
     shopName: z.string().min(1).max(80).default('My Printables Shop'),
@@ -274,6 +285,16 @@ export const SettingsSchema = z.object({
       provider: z.enum(['off', 'anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface']).default('nvidia'),
       model: z.string().trim().max(200).default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
     }).prefault({}),
+    // Quick checks (owner, 2026-12-08): the small AI calls you wait on while reviewing, namely the reason check on
+    // review notes and "Help me with this" on QA warnings. They get one try per provider and a hard time limit,
+    // so a slow free tier can't hang them; past the limit a review note waits in the queue as when the AI is down.
+    // checkProvider 'main' uses the main text AI and its backups. Any other provider is tried first, even a paid
+    // one, with checkModel (empty: that provider's own model). Claude Haiku 5.5 suits this: checks are short.
+    quickChecks: z.object({
+      checkProvider: z.enum(['main', 'anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface']).default('main'),
+      checkModel: z.string().trim().max(200).default(''),
+      timeoutSeconds: z.number().int().min(10).max(300).default(45),
+    }).prefault({}),
     textPrices: z.record(z.string(), z.object({ inputPerMTok: z.number().min(0), outputPerMTok: z.number().min(0) })).default({
       'claude-opus-5-5': { inputPerMTok: 4, outputPerMTok: 20 },
       'claude-sonnet-5-5': { inputPerMTok: 2, outputPerMTok: 10 },
@@ -409,6 +430,14 @@ export const SettingsSchema = z.object({
         fixedCents: z.number().int().min(0).default(0),
       }).prefault({}),
     }).prefault({}),
+  }).prefault({}),
+  pinterest: z.object({
+    // Pin queue (owner chose "A now, B later", 2026-12-08): the Factory prepares pins and you post them yourself.
+    // The board each product's pins go to, by product category, typed exactly as the board is named on Pinterest.
+    // Blank means "use the fallback board". Nothing here contacts Pinterest.
+    boards: z.record(z.string(), z.string().trim().max(200)).default(() => Object.fromEntries(PIN_BOARD_CATEGORIES.map((c) => [pinBoardKey(c), '']))),
+    // Used for a category left blank above, and for categories added later (custom product types).
+    fallbackBoard: z.string().trim().max(200).default(''),
   }).prefault({}),
   licensing: z.object({
     // The license a product ships with is chosen per product: personal (this text), classroom or commercial.

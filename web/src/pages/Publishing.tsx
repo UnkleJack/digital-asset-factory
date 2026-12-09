@@ -6,6 +6,7 @@ import { CompactList } from '../compact.tsx';
 import { ActionButton, Async, Card, Empty, Modal, PageHead, Pill, useToast } from '../ui.tsx';
 import { ago, label } from '../format.ts';
 import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
+import { PinQueue } from '../pins.tsx';
 
 export function Publishing() {
   const st = usePagedApi<any[]>('/publishing', { poll: 8000 });
@@ -59,6 +60,7 @@ export function Publishing() {
           </CompactList>
         )}</Async>
       </Card>
+      <div style={{ marginTop: 14 }}><PinQueue /></div>
       {recording && <RecordModal listing={recording} onClose={() => setRecording(null)} onDone={() => { setRecording(null); st.reload(); }} />}
       {reconciling && <ReconcileModal listing={reconciling} onClose={() => setReconciling(null)} onDone={() => { setReconciling(null); st.reload(); }} />}
     </div>

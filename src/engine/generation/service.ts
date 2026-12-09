@@ -5,7 +5,7 @@ import { briefClause } from '../producttypes/types.ts';
 import { CONTENT_LIBRARY_REVISION } from '../producttypes/library.ts';
 import { learningBrief } from './learning.ts';
 import { styleExamplesBrief } from '../references/examples.ts';
-import { estimateTextCostUsd, estimateImageCostUsd, type Usage, type AiTextProviderId } from './providers.ts';
+import { estimateTextCostUsd, estimateImageCostUsd, type Usage, type AiTextProviderId, type QuickLane } from './providers.ts';
 import { AppError, ProviderError, errorMessage, permanent } from '../../core/errors.ts';
 import { newId } from '../../core/ids.ts';
 import { seededRandom, sha256 } from '../../core/hash.ts';
@@ -70,7 +70,23 @@ export async function textMode(app: AppContext): Promise<TextMode> {
   return { mode: 'deterministic', reason: 'AI provider not configured; used the built-in content library' };
 }
 
-export async function structuredCall<T>(app: AppContext, req: { purpose: string; schema: z.ZodType<T>; system: string; prompt: string; maxTokens?: number; trace: CallTrace; noBrief?: boolean }): Promise<{ data: T; provenance: Provenance }> {
+/**
+ * For quick checks (the reason check, warning help): AI when the provider picked for checks has a key, even if
+ * the main chain has none or skips it as paid; otherwise the same answer as textMode.
+ */
+export async function quickCheckMode(app: AppContext): Promise<TextMode> {
+  const pick = app.settings.get('generation').quickChecks.checkProvider;
+  if (!app.settings.get('general').aiPaused && pick !== 'main' && (await app.providers.text.isProviderConfigured?.(pick))) return { mode: 'ai' };
+  return textMode(app);
+}
+
+/** The fast lane's limits for one quick check, from Settings → Generation → Quick checks. */
+export function quickLane(app: AppContext, now = Date.now()): QuickLane {
+  const q = app.settings.get('generation').quickChecks;
+  return { deadline: now + q.timeoutSeconds * 1000, ...(q.checkProvider !== 'main' ? { first: q.checkProvider, ...(q.checkModel ? { model: q.checkModel } : {}) } : {}) };
+}
+
+export async function structuredCall<T>(app: AppContext, req: { purpose: string; schema: z.ZodType<T>; system: string; prompt: string; maxTokens?: number; trace: CallTrace; noBrief?: boolean; quick?: boolean }): Promise<{ data: T; provenance: Provenance }> {
   const g = app.settings.get('generation');
   if (app.settings.get('general').aiPaused) throw new ProviderError(g.textProvider, 'unconfigured', 'AI is paused (Settings → General → Master switches). Turn it back on to use this.');
   const provider = app.providers.text;
@@ -83,6 +99,9 @@ export async function structuredCall<T>(app: AppContext, req: { purpose: string;
   const maxTokens = req.maxTokens === undefined ? g.anthropic.maxTokens : req.maxTokens >= 3000 ? Math.max(req.maxTokens, g.anthropic.maxTokens) : req.maxTokens;
   const runIds: string[] = [];
   let lastErr: unknown = null;
+  // One deadline for the whole quick check, re-asks after a bad answer included: it's the owner's wait.
+  const quick = req.quick ? quickLane(app) : undefined;
+  const runSettings = (attempt: number) => ({ effort: quick ? 'low' : g.anthropic.effort, maxTokens, attempt, ...(quick ? { quick: { timeoutSeconds: g.quickChecks.timeoutSeconds, first: quick.first ?? 'main', model: quick.model ?? '' } } : {}) });
   // Price the call at the dearest model it could land on: a backup provider may answer it.
   const models = req.trace.budget ? ((await provider.candidateModels?.()) ?? [provider.model()]) : [];
   for (let attempt = 0; attempt <= g.invalidOutputRetries; attempt++) {
@@ -93,15 +112,15 @@ export async function structuredCall<T>(app: AppContext, req: { purpose: string;
     }
     const startedAt = new Date().toISOString();
     try {
-      const res = await provider.generateStructured({ schema: req.schema, system: req.system, prompt: req.prompt, maxTokens });
+      const res = await provider.generateStructured({ schema: req.schema, system: req.system, prompt: req.prompt, maxTokens, ...(quick ? { quick } : {}) });
       const cost = estimateTextCostUsd(res.model, res.usage.inputTokens, res.usage.outputTokens, g.textPrices);
       req.trace.budget?.record(cost.usd);
       const servedBy = res.provider ?? provider.id;
-      runIds.push(recordRun(app, { trace: req.trace, purpose: req.purpose, provider: servedBy, model: res.model, promptHash, settings: { effort: g.anthropic.effort, maxTokens, attempt }, usage: res.usage, costUsd: cost.usd, costBasis: cost.basis, status: 'succeeded', startedAt }));
+      runIds.push(recordRun(app, { trace: req.trace, purpose: req.purpose, provider: servedBy, model: res.model, promptHash, settings: runSettings(attempt), usage: res.usage, costUsd: cost.usd, costBasis: cost.basis, status: 'succeeded', startedAt }));
       return { data: res.data, provenance: { generator: servedBy as AiTextProviderId, model: res.model, promptHash, generationRunIds: runIds, servedByFallback: res.servedByFallback } };
     } catch (err) {
       lastErr = err;
-      runIds.push(recordRun(app, { trace: req.trace, purpose: req.purpose, provider: provider.id, model: provider.model(), promptHash, settings: { effort: g.anthropic.effort, maxTokens, attempt }, usage: null, costUsd: null, costBasis: 'unknown', status: 'failed', error: errorMessage(err), startedAt }));
+      runIds.push(recordRun(app, { trace: req.trace, purpose: req.purpose, provider: provider.id, model: provider.model(), promptHash, settings: runSettings(attempt), usage: null, costUsd: null, costBasis: 'unknown', status: 'failed', error: errorMessage(err), startedAt }));
       if (!(err instanceof ProviderError) || err.kind !== 'invalid_output') throw err;
       app.log.warn('AI output invalid; asking again', { purpose: req.purpose, attempt, err: errorMessage(err) });
     }

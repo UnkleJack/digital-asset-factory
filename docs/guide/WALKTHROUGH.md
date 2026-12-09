@@ -404,7 +404,7 @@ Click any product title anywhere in the app to open its page.
   ![Product QA tab](images/05f-product-qa.png)
 
 - **Listings.** One card per marketplace with its title, price, tags, who wrote the copy and the "what you keep after the marketplace's fees" line. **Edit listing** opens the listing editor ([chapter 15](#15-marketplace-listings)).
-- **Marketing kit** card (on Overview, once the product is packaged). Three Pinterest pins (1000 × 1500) made from the product's real pages, plus three text files: pin copy, a launch email, and social captions with a 20-second video script. Each text includes a tracking ending to add to your listing link so your shop stats show which post brought the visit. It makes no claims about sales, reviews or discounts, none of it goes into the customer's download, and it uses no AI. **Show N Pinterest pins** previews the images.
+- **Marketing kit** card (on Overview, once the product is packaged). Three Pinterest pins (1000 × 1500) made from the product's real pages, plus three text files: pin copy, a launch email, and social captions with a 20-second video script. Each text includes a tracking ending to add to your listing link so your shop stats show which post brought the visit. It makes no claims about sales, reviews or discounts, none of it goes into the customer's download, and it uses no AI. **Show N Pinterest pins** previews the images. Once the product is published, the pins also appear in the **Pinterest pins** queue on [Publishing status](#16-publishing-status) with the full link built for you.
 
   ![Marketing kit](images/05g-marketing-kit.png)
 - **Provenance & cost.** Who or what wrote the content, every AI call with its tokens and estimated cost, and where each file came from. Cost is estimated from the price table in Settings, not from an invoice.
@@ -709,6 +709,8 @@ Listings are drafted automatically once a product is packaged.
 - **Publish directly** posts the listing through the marketplace's API. It only works where direct posting is built and turned on, which today means Gumroad. Hover over it to see why it's greyed out.
 - **Reconcile** appears when a publish request was sent but the result couldn't be confirmed. Check the marketplace, then either paste the live address and press **It IS live**, or press **It was NOT published**. The app won't retry until you answer, so it can never create a duplicate listing.
 
+**Pinterest pins** (the card under the list). Once a listing has a live address, that product's three marketing-kit pins wait here. Each one has **Download image** and **Copy** buttons for its title, description and link. The link is the live address with a tracking ending already on it. The board comes from Settings → Selling → Pinterest boards. Post the pin on Pinterest yourself (Create → Pin), then press **Mark posted** here; **Undo** reverses the record. The app never contacts Pinterest, so the Publishing lock doesn't affect this card. Post each pin once: Pinterest treats the same picture with the same link as repetitive.
+
 ---
 
 ## 17. Analytics
@@ -782,7 +784,7 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
 | Tab | What's in it |
 | --- | --- |
 | **General** | Shop name (printed on every product footer and in the license), timezone (when plans run), currency and this computer's name. |
-| **Generation** | The first-choice text and image providers, the backup order for each, whether a paid backup is allowed, pacing limits per provider, what to do when no AI key works ("deterministic" uses the built-in content library, "fail" stops the job), and each provider's model and backup models. The AI price table is under **Advanced**. It's only used to estimate cost and enforce budget limits. |
+| **Generation** | The first-choice text and image providers, the backup order for each, whether a paid backup is allowed, pacing limits per provider, what to do when no AI key works ("deterministic" uses the built-in content library, "fail" stops the job), each provider's model and backup models, and **Quick checks** (below). The AI price table is under **Advanced**. It's only used to estimate cost and enforce budget limits. |
 | **Rendering** | Chrome's path, how many pages render at once, preview resolution and pages, and the page timeout. Changing these restarts the renderer. |
 | **QA** | Near-duplicate thresholds, spelling on or off, the spelling allowlist (one word per line), minimum image DPI, the line-art limit and the margin tolerance. |
 | **Scoring** | The weight of each score factor, plus the minimum score and confidence. |
@@ -805,6 +807,7 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
 
 - **AI keys card.** One row per provider, saying whether it's free or paid, with a **Get a free key** or **Get a key (paid)** link and a Saved or Not set pill. Paste a key and press **Save**. **Remove** deletes a key from the Keychain (it asks first). Saved keys are never shown again. Typing a new key replaces the old one.
 - **Test the connection card.** It shows the current first choice and the backup order for text and images, and what happens if no key works. **Test text provider**, **Test image provider** and **Test picture-reading AI** each make one real API call and report whether it worked, which model answered and how long it took. If your first choice fails, it says which backup answered instead. The picture-reading test sends a small picture of a red square and passes only if the model says "red". To change the order, use the Generation tab.
+- **Quick checks** (Generation tab). These are the small AI calls you sit and wait on: the reason check on your review notes and **Help me with this** on QA warnings. Each AI gets one try at its main model, and the whole check stops at **Timeout seconds** (45 to begin with), so a slow free AI can't keep you waiting for minutes. If the time runs out, a review note waits in the queue and is checked again a minute later, just like when the AI is down. **Check provider** set to "Same as the main text AI" uses your normal first choice and backups. Pick another provider to try it first. A paid one such as Anthropic counts here even with paid backups turned off, and its **Check model** (for example `claude-haiku-5-5`) is used only for these checks. Anthropic needs its own key from platform.claude.com with prepaid credit. That's billed separately from a Claude chat plan.
 
 ### Integrations
 

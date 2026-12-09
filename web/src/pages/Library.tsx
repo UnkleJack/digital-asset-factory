@@ -67,7 +67,7 @@ export function Library() {
         </>
       )}</Async>
       </>)}
-      {packing && <PackBuilder onClose={() => setPacking(false)} onDone={(id) => { setPacking(false); nav(`/products/${id}`); }} />}
+      {packing && <PackBuilder initial={(sp.get('picks') ?? '').split(',').filter(Boolean)} onClose={() => { setPacking(false); if (sp.has('pack') || sp.has('picks')) { const n = new URLSearchParams(sp); n.delete('pack'); n.delete('picks'); setSp(n); } }} onDone={(id) => { setPacking(false); nav(`/products/${id}`); }} />}
       {creating && <NewProductModal startPreset={sp.get('preset') ?? ''} startType={sp.get('new') !== '1' ? sp.get('new') ?? '' : ''} onClose={() => { setCreating(false); update('new', ''); }} />}
     </div>
   );

@@ -7,7 +7,7 @@ import { audit, type AuditActor } from '../../logging/logger.ts';
 import { createVersion } from '../specification/service.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
 import { addToBatch, batchesContaining, createBatch } from './batches.ts';
-import { setProductStatus } from '../bundling/service.ts';
+import { createVariation, setProductStatus } from '../bundling/service.ts';
 import { markFixed } from './rework.ts';
 
 /**
@@ -30,7 +30,10 @@ export function reworkRegenerate(app: AppContext, versionId: string, notes = '',
   const markets = listingsForVersion(app.db, current.id).map((l) => l.marketplace);
   startPipeline(app, next.id, { marketplaces: markets.length ? markets : undefined });
   const batches = batchesContaining(app, current.id);
-  const targets = batches.length ? batches : [createBatch(app, `Rework — ${product.title}`.slice(0, 120), 'manual')];
+  // A product that was never on the Rework list (the product page's "Redo with a note" on a finished product) and is
+  // in no batch gets a "Redo" batch, so Batch approval doesn't call it rework.
+  const onRework = old.status === 'failed' || old.status === 'qa_failed' || !!app.db.value("SELECT 1 FROM approval_decisions WHERE version_id = ? AND decision IN ('rejected','revision_requested','regenerate_requested')", old.id);
+  const targets = batches.length ? batches : [createBatch(app, `${onRework ? 'Rework' : 'Redo'} — ${product.title}`.slice(0, 120), 'manual')];
   for (const b of targets) addToBatch(app, b, next.id);
   audit(app.db, actor, 'rework.regenerated', 'version', next.id, { from: versionId, withNotes: text.length >= 3 });
   return { newVersionId: next.id };
@@ -60,4 +63,15 @@ export function fixEarlierVersions(app: AppContext, approvedVersionId: string): 
   for (const w of waiting) app.db.run("INSERT OR IGNORE INTO rework_marks (version_id, marked_at, marked_by) VALUES (?, ?, 'auto')", w.id, now);
   if (waiting.length) audit(app.db, 'system', 'rework.fixed_by_approval', 'version', approvedVersionId, { fixed: waiting.map((w) => w.id) });
   return waiting.length;
+}
+
+/** What Make variation sends: the same fields as createVariation, plus an optional note to the AI. */
+export type VariationRequest = Omit<Parameters<typeof createVariation>[2], 'note' | 'edition'>;
+
+/** Makes a variation and puts it in its own review batch, so it shows up in Batch approval. */
+export function variationForReview(app: AppContext, productId: string, input: VariationRequest, note = '', actor: AuditActor = 'user'): { productId: string; versionId: string; axes: string[]; batchId: string } {
+  const r = createVariation(app, productId, { ...input, note }, actor);
+  const batchId = createBatch(app, `Variation — ${getProduct(app.db, r.productId).title}`.slice(0, 120), 'manual');
+  addToBatch(app, batchId, r.versionId);
+  return { ...r, batchId };
 }
