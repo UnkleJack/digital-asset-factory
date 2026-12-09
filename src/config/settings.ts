@@ -33,6 +33,41 @@ export type ListingRules = z.infer<typeof ListingRulesSchema>;
 
 const MB = 1024 * 1024;
 
+/*
+ * Hard limits set by the marketplaces themselves. A listing rule above one of these can never be met on that platform,
+ * so Settings refuses to save it. Read on 2026-12-09 from:
+ * - Etsy: help.etsy.com/hc/en-us/articles/115015628707 "How to Create a Listing": up to 20 photos, a title up to 140
+ *   characters, up to 13 tags, up to 5 files for a digital item.
+ * - Gumroad: gumroad.com/help/article/60-adding-a-cover-image: "You can add up to 8 covers to your product".
+ * Platforms change these: check the pages again if a marketplace starts allowing more.
+ */
+export const PLATFORM_LIMITS: Record<'etsy' | 'gumroad', Partial<Record<'titleMax' | 'tagsMax' | 'imagesMax' | 'filesMax', number>>> = {
+  etsy: { titleMax: 140, tagsMax: 13, imagesMax: 20, filesMax: 5 },
+  gumroad: { imagesMax: 8 },
+};
+
+const RULE_WORDS: Record<string, string> = { titleMax: 'title length', tagsMax: 'number of tags', imagesMax: 'number of images', filesMax: 'number of files' };
+
+/** Plain-language problems with marketplace rules that ask for more than the platform allows, or a minimum above the maximum. */
+export function marketplaceRuleProblems(m: { etsy: { rules: ListingRules }; gumroad: { rules: ListingRules }; generic: { rules: ListingRules } }): string[] {
+  const out: string[] = [];
+  for (const [name, caps] of Object.entries(PLATFORM_LIMITS) as ['etsy' | 'gumroad', Partial<Record<string, number>>][]) {
+    const r = m[name].rules as unknown as Record<string, number>;
+    const label = name === 'etsy' ? 'Etsy' : 'Gumroad';
+    for (const [k, cap] of Object.entries(caps)) {
+      if (cap !== undefined && r[k] > cap) out.push(`${label} allows at most ${cap} for ${RULE_WORDS[k]}; the rule asks for up to ${r[k]}.`);
+    }
+  }
+  for (const name of ['etsy', 'gumroad', 'generic'] as const) {
+    const r = m[name].rules;
+    const label = name === 'etsy' ? 'Etsy' : name === 'gumroad' ? 'Gumroad' : 'Other shop';
+    for (const [lo, hi, what] of [['titleMin', 'titleMax', 'title length'], ['descriptionMin', 'descriptionMax', 'description length'], ['tagsMin', 'tagsMax', 'tags'], ['imagesMin', 'imagesMax', 'images']] as const) {
+      if (r[lo] > r[hi]) out.push(`${label}: the minimum ${what} (${r[lo]}) is above the maximum (${r[hi]}).`);
+    }
+  }
+  return out;
+}
+
 export const DEFAULT_PRICES: Record<string, number> = {
   'monthly-calendar': 499, 'weekly-planner': 599, 'daily-planner': 499, 'habit-tracker': 349,
   'todo-checklist': 299, 'cleaning-schedule': 349, 'home-inventory': 399, 'budget-planner': 599,
@@ -374,8 +409,8 @@ export const SettingsSchema = z.object({
       enabled: z.boolean().default(true),
       rules: ListingRulesSchema.default({
         titleMin: 10, titleMax: 140, descriptionMin: 150, descriptionMax: 10000, tagsMin: 1, tagsMax: 13, tagMaxLen: 20,
-        imagesMin: 1, imagesMax: 10, filesMax: 5, fileMaxBytes: 20 * MB, priceMinCents: 20,
-        unverifiedRules: ['imagesMax', 'filesMax', 'fileMaxBytes', 'priceMinCents'],
+        imagesMin: 1, imagesMax: 20, filesMax: 5, fileMaxBytes: 20 * MB, priceMinCents: 20,
+        unverifiedRules: ['fileMaxBytes', 'priceMinCents'],
       }),
     }).prefault({}),
     gumroad: z.object({
@@ -390,8 +425,8 @@ export const SettingsSchema = z.object({
       timeoutMs: z.number().int().min(5000).max(600000).default(120000),
       rules: ListingRulesSchema.default({
         titleMin: 5, titleMax: 255, descriptionMin: 150, descriptionMax: 20000, tagsMin: 0, tagsMax: 20, tagMaxLen: 40,
-        imagesMin: 1, imagesMax: 10, filesMax: 20, fileMaxBytes: 250 * MB, priceMinCents: 0,
-        unverifiedRules: ['titleMax', 'tagsMax', 'tagMaxLen', 'imagesMax', 'filesMax', 'fileMaxBytes', 'priceMinCents'],
+        imagesMin: 1, imagesMax: 8, filesMax: 20, fileMaxBytes: 250 * MB, priceMinCents: 0,
+        unverifiedRules: ['titleMax', 'tagsMax', 'tagMaxLen', 'filesMax', 'fileMaxBytes', 'priceMinCents'],
       }),
     }).prefault({}),
     generic: z.object({
@@ -401,6 +436,10 @@ export const SettingsSchema = z.object({
         imagesMin: 0, imagesMax: 30, filesMax: 50, fileMaxBytes: 1024 * MB, priceMinCents: 0, unverifiedRules: [],
       }),
     }).prefault({}),
+    // How many shop images packing makes for each product (hero, what's included, detail, then each preview page on its
+    // own, then a how-it-works card and a printing card). All drawn from the product's own pages, no AI. Owner chose 8 on
+    // 2026-12-09: Gumroad takes at most 8 covers, Etsy at most 20 photos (see PLATFORM_LIMITS).
+    listingImageCount: z.number().int().min(3).max(20).default(8),
     defaultPriceCents: z.record(z.string(), z.number().int().min(0)).default(DEFAULT_PRICES),
     // When an Etsy listing gets an "AI DISCLOSURE" paragraph (Etsy's Creativity Standards require one for items
     // "created with the use of AI"). art_only: only when AI-made pictures are part of the product.
@@ -635,6 +674,10 @@ export class SettingsService {
     const merged = deepMerge(this.get(key), patch);
     const result = SettingsSchema.shape[key].safeParse(merged);
     if (!result.success) throw validation(`Invalid ${String(key)} settings`, result.error.issues);
+    if (key === 'marketplaces') {
+      const problems = marketplaceRuleProblems(result.data as Settings['marketplaces']);
+      if (problems.length) throw validation(`These listing rules can't be met: ${problems.join(' ')}`, problems.map((message) => ({ message })));
+    }
     this.db.run(
       'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
       key, JSON.stringify(result.data), new Date().toISOString(),

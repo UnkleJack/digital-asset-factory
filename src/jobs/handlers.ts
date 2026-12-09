@@ -5,10 +5,12 @@ import { Worker } from './worker.ts';
 import type { AppContext } from '../app/context.ts';
 import { addPlanRunNote } from '../scheduler/runs.ts';
 import { structureIdeaJob } from '../engine/ideas/service.ts';
+import { recheckInvalidListings } from '../engine/listing/recheck.ts';
 
 export function createWorker(app: AppContext, extra: Partial<Record<JobType, Handler>> = {}): Worker {
   const handlers: Partial<Record<JobType, Handler>> = { ...extra };
   for (const s of STAGES) handlers[s] = runStage;
+  handlers.recheck_listings ??= (a) => recheckInvalidListings(a, 'user');
   handlers.structure_idea ??= (a, job) => structureIdeaJob(a, String((job.payload as { ideaId?: string }).ideaId));
   return new Worker(app, handlers, {
     onFinalFailure: (a, job, message) => {

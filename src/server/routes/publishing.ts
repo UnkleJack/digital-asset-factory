@@ -10,6 +10,7 @@ import { publishingLocked } from '../../engine/publishing/lock.ts';
 import { pinQueue, markPinPosted, unmarkPinPosted, type PinFilter } from '../../engine/publishing/pins.ts';
 import { adapterForApp, gumroadClientFor, syncGumroadSales, refreshGumroadListings } from '../../engine/publishing/gumroad.ts';
 import { runReleaseQa } from '../../engine/qa/service.ts';
+import { enqueue } from '../../jobs/queue.ts';
 import { validation, errorMessage } from '../../core/errors.ts';
 import { int, parse, type Q, type P, LIST_MAX, totalHeader } from './util.ts';
 
@@ -57,6 +58,9 @@ export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps
       return { ...withProfit(app, l), product_title: r.product_title, version_no: r.version_no, version_status: r.version_status, is_current: !!r.is_current, external_url: r.external_url, verification: r.verification, approved: !!activeApproval(app, l) };
     });
   });
+  // Re-check every "invalid" listing against the current rules, drawing missing shop images from the product's pages
+  // first. No AI. Runs as a job because redrawing images takes a few seconds per product.
+  s.post('/api/listings/recheck', async () => enqueue(app, 'recheck_listings', { dedupeKey: 'recheck_listings', maxAttempts: 1 }));
   s.get('/api/listings/:id', async (req) => {
     const st = publicationStatus(app, (req.params as P).id);
     return { ...st, listing: withProfit(app, st.listing) };
