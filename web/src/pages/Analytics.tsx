@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MARKETPLACES } from '../../../src/core/marketplaces.ts';
 import { Link, useNavigate } from 'react-router';
+import { WaitingNotes, sentText } from '../waitingNotes.tsx';
 import { api, errorText, readFileText, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
 import { ActionButton, Async, Card, Empty, PageHead, Pill, useToast } from '../ui.tsx';
@@ -32,33 +33,13 @@ function Trends({ m }: { m: any }) {
 
 export function Analytics() {
   const st = useApi<any>('/analytics', { poll: 20000 });
-  const recs = useApi<any[]>('/recommendations');
+  const recs = useApi<Rec[]>('/recommendations');
   const toast = useToast();
-  const nav = useNavigate();
-  // Accept starts the work (owner, 2026-12-08). The server says what to open.
-  const accept = async (id: string) => {
-    const r = await api<{ action: { kind: string; productIds?: string[] } }>(`/recommendations/${id}/decision`, { body: { status: 'accepted' } });
-    if (r.action.kind === 'open_pack') return nav(`/library?pack=1&picks=${encodeURIComponent(r.action.productIds!.join(','))}`);
-    recs.reload();
-  };
   return (
     <div className="page">
       <PageHead title="Analytics" sub="Production and sales numbers. Sales from different sources are never added together." actions={<ActionButton onClick={async () => { const r = await api('/recommendations/refresh', { body: {} }); toast(`${r.created} new recommendation(s)`); recs.reload(); }}>Refresh recommendations</ActionButton>} />
-      <Card title="Recommendations" actions={<span className="small muted">Suggestions only — nothing changes until you act on them.</span>}>
-        <details className="small" style={{ marginBottom: 8 }}><summary className="muted">What are these, and what do Accept and Dismiss do?</summary>
-          <p style={{ margin: '6px 0 0' }}>The app looks at your QA history, review decisions, recorded publications and sales, and suggests what to do next: make more of a type that sells, fix a product type that keeps failing QA, bundle a group of approved products, retire a listing that gets no views, or try a type you have never made. <b>Accept</b> and <b>Dismiss</b> only record your choice; neither changes anything else, so you still do the work yourself. A dismissed suggestion can come back at a later refresh if its reason still holds. The app refreshes every few hours (Settings → Selling → Analytics), and <b>Refresh recommendations</b> does it now.</p>
-        </details>
-        <Async state={recs}>{(list) => list.length === 0 ? <Empty title="No recommendations yet">They need evidence: QA history, review decisions, recorded publications and sales data.</Empty> : (
-          <CompactList total={list.length} shown={list.length} noun="recommendations"><table className="t"><tbody>{list.map((r) => (
-            <tr key={r.id}>
-              <td><Pill value={r.status === 'open' ? 'new' : r.status} text={label(r.kind)} /></td>
-              <td><b>{r.title}</b><div className="small">{r.rationale}</div><div className="small muted">Evidence: {JSON.stringify(r.evidence)}</div></td>
-              <td className="small">confidence {pct(r.confidence)}</td>
-              <td className="right">{r.status === 'open' ? <div className="row" style={{ justifyContent: 'flex-end' }}><ActionButton className="small" onClick={() => accept(r.id)}>Accept</ActionButton><ActionButton className="small" onClick={async () => { await api(`/recommendations/${r.id}/decision`, { body: { status: 'dismissed' } }); recs.reload(); }}>Dismiss</ActionButton></div> : <Pill value={r.status} />}</td>
-            </tr>
-          ))}</tbody></table></CompactList>
-        )}</Async>
-      </Card>
+      <WaitingNotes />
+      <Recommendations recs={recs} />
       <Async state={st}>{(m) => (
         <>
           <div style={{ marginTop: 14 }}><Trends m={m} /></div>
@@ -131,5 +112,75 @@ function ManualEntry({ onDone }: { onDone: () => void }) {
       </div>
       <div style={{ marginTop: 10 }}><ActionButton className="primary" disabled={!f.listingId || f.value === ''} onClick={async () => { await api('/analytics/entries', { body: { ...f, value: Number(f.value) } }); toast('Saved'); setF({ ...f, value: '' }); onDone(); }}>Save</ActionButton></div>
     </Card>
+  );
+}
+
+type Rec = { id: string; kind: string; title: string; rationale: string; evidence: unknown; confidence: number; status: 'open' | 'accepted' | 'dismissed'; dismiss_reason: string; decided_at: string | null; outcome: { made: number; approved: number; orders: number } | null };
+
+/**
+ * Suggestions the app makes from QA, reviews, publications and sales (owner, 2026-12-08/09): Accept does the
+ * work, Dismiss hides one for good (with an optional reason, checked by the AI), and both go into the notes the
+ * AI reads. Dismissed ones sit behind "Show dismissed", each with Undo.
+ */
+function Recommendations({ recs }: { recs: ReturnType<typeof useApi<Rec[]>> }) {
+  const [showDismissed, setShowDismissed] = useState(false);
+  const all = recs.data ?? [];
+  const dismissed = all.filter((r) => r.status === 'dismissed');
+  const list = all.filter((r) => r.status !== 'dismissed');
+  return (
+    <Card title="Recommendations" actions={dismissed.length ? <button className="small" onClick={() => setShowDismissed(!showDismissed)}>{showDismissed ? 'Hide dismissed' : `Show dismissed (${dismissed.length})`}</button> : undefined}>
+      <details className="small" style={{ marginBottom: 8 }}><summary className="muted">What are these, and what do Accept and Dismiss do?</summary>
+        <p style={{ margin: '6px 0 0' }}>The app looks at your QA history, review decisions, recorded publications and sales, and suggests what to do next: make more of a type that sells, fix a product type that keeps failing QA, bundle a group of approved products, retire a listing that gets no views, or try a type you have never made. The app refreshes every few hours (Settings → Selling → Analytics), and <b>Refresh recommendations</b> does it now.</p>
+        <p style={{ margin: '6px 0 0' }}><b>Accept</b> starts the work where it can. A bundle suggestion opens <b>Build a pack</b> with those products already picked. A retire suggestion marks the listing retired here (take it down on Etsy or Gumroad yourself). Once accepted, a suggestion keeps count of what came of it since: products made, approved, and recorded orders.</p>
+        <p style={{ margin: '6px 0 0' }}><b>Dismiss</b> hides a suggestion for good, even if its numbers change later. You can add a reason; the AI checks it like your other notes. <b>Undo</b> under Show dismissed brings one back.</p>
+        <p style={{ margin: '6px 0 0' }}>Both choices go into <Link to="/ai-notes">Notes for the AI</Link>, so new ideas and products lean toward what you took up and away from what you turned down.</p>
+      </details>
+      <Async state={recs}>{() => (showDismissed ? dismissed : list).length === 0 ? <Empty title={showDismissed ? 'Nothing dismissed' : 'No recommendations yet'}>{showDismissed ? 'Dismissed suggestions show up here.' : 'They need evidence: QA history, review decisions, recorded publications and sales data.'}</Empty> : (
+        <CompactList total={(showDismissed ? dismissed : list).length} shown={(showDismissed ? dismissed : list).length} noun="recommendations"><table className="t"><tbody>{(showDismissed ? dismissed : list).map((r) => <RecRow key={r.id} r={r} reload={recs.reload} />)}</tbody></table></CompactList>
+      )}</Async>
+    </Card>
+  );
+}
+
+function RecRow({ r, reload }: { r: Rec; reload: () => void }) {
+  const toast = useToast();
+  const nav = useNavigate();
+  const [dismissing, setDismissing] = useState(false);
+  const [reason, setReason] = useState('');
+  const accept = async () => {
+    const res = await api<{ action: { kind: string; productIds?: string[] } }>(`/recommendations/${r.id}/decision`, { body: { status: 'accepted' } });
+    if (res.action.kind === 'open_pack') return nav(`/library?pack=1&picks=${encodeURIComponent(res.action.productIds!.join(','))}`);
+    if (res.action.kind === 'retired') toast('Marked retired in the Factory. Take it down on Etsy or Gumroad yourself.');
+    reload();
+  };
+  const dismiss = async () => {
+    const res = await api<{ queued?: boolean; message?: string }>(`/recommendations/${r.id}/decision`, { body: { status: 'dismissed', ...(reason.trim() && { reason }) } });
+    toast(sentText(res, 'Dismissed for good. Undo is under Show dismissed.'));
+    setDismissing(false);
+    reload();
+  };
+  return (
+    <tr>
+      <td><Pill value={r.status === 'open' ? 'new' : r.status} text={label(r.kind)} /></td>
+      <td>
+        <b>{r.title}</b><div className="small">{r.rationale}</div><div className="small muted">Evidence: {JSON.stringify(r.evidence)}</div>
+        {r.outcome && <div className="small">Since you accepted: <b>{r.outcome.made}</b> made · <b>{r.outcome.approved}</b> approved · <b>{r.outcome.orders}</b> recorded orders</div>}
+        {r.status === 'dismissed' && <div className="small muted">{r.dismiss_reason ? `Your reason: ${r.dismiss_reason}` : 'No reason given'}</div>}
+        {dismissing && (
+          <div className="row" style={{ marginTop: 6 }}>
+            <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} style={{ flex: 1 }} placeholder="Why not? (optional) e.g. mandala sales are seasonal, I'll bundle them in October" aria-label="Reason for dismissing (optional)" />
+            <ActionButton className="small" onClick={dismiss}>{reason.trim() ? 'Check reason and dismiss' : 'Dismiss without a reason'}</ActionButton>
+            <button className="small" onClick={() => { setDismissing(false); setReason(''); }}>Cancel</button>
+          </div>
+        )}
+      </td>
+      <td className="small">confidence {pct(r.confidence)}</td>
+      <td className="right">{r.status === 'open' ? (
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <ActionButton className="small" onClick={accept}>Accept</ActionButton>
+          {!dismissing && <button className="small" onClick={() => setDismissing(true)}>Dismiss</button>}
+        </div>
+      ) : r.status === 'dismissed' ? <ActionButton className="small" onClick={async () => { await api(`/recommendations/${r.id}/undo`, { body: {} }); reload(); }}>Undo</ActionButton> : <Pill value={r.status} />}</td>
+    </tr>
   );
 }

@@ -77,7 +77,7 @@ export const SCREEN_SUMMARIES: Record<string, string[]> = {
   ],
   analytics: [
     'Production numbers and sales, by source. Sources are never added together.',
-    'Recommendations at the top are suggestions only; accepting one changes nothing by itself.',
+    'Recommendations at the top: Accept starts the work where it can, Dismiss hides one for good, and both go into Notes for the AI.',
   ],
   settings: [
     'General holds the look, your shop, new-product defaults and the master switches.',
