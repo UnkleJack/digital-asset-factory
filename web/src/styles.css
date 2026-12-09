@@ -631,6 +631,7 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 /* Visual editor (#38): the words as a form on the left, the pages redrawn on the right. */
 .ce { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
 .ce-form { max-height: 68vh; overflow: auto; padding-right: 6px; }
+.ce-ai { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 12px; background: var(--panel-2, transparent); }
 .ce-preview { position: sticky; top: 0; max-height: 68vh; overflow: auto; }
 .ce-preview img { width: 100%; border: 1px solid var(--border); border-radius: 6px; background: #fff; margin-bottom: 10px; transition: opacity .2s; }
 .ce-preview img.stale { opacity: .55; }

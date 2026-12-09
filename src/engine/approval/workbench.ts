@@ -9,6 +9,7 @@ import { startPipeline } from '../../jobs/pipeline.ts';
 import { addToBatch, batchesContaining, createBatch } from './batches.ts';
 import { createVariation, setProductStatus } from '../bundling/service.ts';
 import { markFixed } from './rework.ts';
+import { productType } from '../producttypes/registry.ts';
 
 /**
  * Makes a new version of the product from the Rework page and starts producing it. With notes, the notes (plus the
@@ -25,7 +26,9 @@ export function reworkRegenerate(app: AppContext, versionId: string, notes = '',
   if (current.status === 'in_progress') throw conflict('A newer version of this product is being made right now. Wait for it, then check it in Batch approval.');
   const text = notes.trim().slice(0, 4000);
   const next = text.length >= 3
-    ? createVersion(app, { origin: 'revision', fromVersionId: current.id, revisionNotes: text, changeNote: 'Reworked with notes' }, actor)
+    // On kinds whose pages come from a random seed and not from AI-written words (mandalas, mazes, patterns...), the note
+    // only reaches the listing, so keeping the seed would draw the same pages again. Roll new ones (owner, 2026-12-09).
+    ? createVersion(app, { origin: 'revision', fromVersionId: current.id, revisionNotes: text, changeNote: 'Reworked with notes', ...(!productType(product.product_type).aiContent && { specChanges: { newSeed: true } }) }, actor)
     : createVersion(app, { origin: 'regenerate', fromVersionId: current.id, changeNote: 'Reworked: fresh try', specChanges: { newSeed: true } }, actor);
   const markets = listingsForVersion(app.db, current.id).map((l) => l.marketplace);
   startPipeline(app, next.id, { marketplaces: markets.length ? markets : undefined });

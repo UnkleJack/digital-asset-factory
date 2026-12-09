@@ -76,8 +76,8 @@ export function ProductDetail() {
               {tab === 'listings' && <ListingsTab v={v} />}
               {tab === 'provenance' && <ProvenanceTab v={v} />}
               {tab === 'history' && <HistoryTab p={p} />}
-              {modal === 'content' && <ContentEditor version={v.version} product={p.product} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} onVariation={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
-              {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
+              {modal === 'content' && <ContentEditor version={v.version} product={p.product} aiWritesWords={p.ai?.writesWords} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} onVariation={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
+              {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} ai={p.ai} typeName={label(p.product.product_type)} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
               {modal === 'variation' && <VariationEditor product={p.product} ai={p.ai} spec={v.spec} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); if (pid) nav(`/products/${pid}`); }} />}
               {modal === 'regen' && <RegenerateWindow items={p.rework} ai={p.ai} typeName={label(p.product.product_type)} current={p.versions.find((x: any) => x.id === p.product.current_version_id)} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); if (nid) setVersionId(nid); prod.reload(); }} />}
               {modal === 'bundle' && <PackBuilder initial={[p.product.id]} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
@@ -95,7 +95,7 @@ type AiScope = { writesWords: boolean; artwork: string };
 function AiScopeNote({ ai, typeName, inVariation }: { ai?: AiScope; typeName: string; inVariation?: boolean }) {
   if (!ai) return null;
   const text = !ai.writesWords
-    ? `On a ${typeName.toLowerCase()} the AI only writes the listing (title, description, tags). The pages come from the Factory's own maker, so a note can't change them. To change the pages, ${inVariation ? 'change the settings below' : 'use Change design / paper, or Make variation with different settings'}.`
+    ? `On a ${typeName.toLowerCase()} the AI only writes the listing (title, description, tags). The pages come from the Factory's own maker, so a note can't steer them. ${inVariation ? 'To change the pages, change the settings below.' : 'A redo with a note still draws new pages (a fresh random pattern); to choose how they change, use Change design / paper, or Make variation with different settings.'}`
     : ai.artwork === 'ai-image'
       ? 'The AI rewrites the words (including the picture descriptions the images are drawn from) and the listing. It can\'t change the page layout: page count, boxes and headers come from the product\'s settings.'
       : 'The AI rewrites the words and the listing. It can\'t change the page layout: page count, dates, boxes, headers and footers come from the product\'s settings.';
@@ -265,14 +265,37 @@ function HistoryTab({ p }: { p: any }) {
   );
 }
 
-function DesignEditor({ version, spec, onClose, onDone }: { version: any; spec: any; onClose: () => void; onDone: (id: string) => void }) {
+function DesignEditor({ version, spec, onClose, onDone }: { version: any; spec: any; ai?: AiScope; typeName?: string; onClose: () => void; onDone: (id: string) => void }) {
   const designs = useApi<any[]>('/design-systems');
   const [ds, setDs] = useState(spec.design_system_id);
   const [paper, setPaper] = useState(spec.paper);
   const toast = useToast();
+  // "Describe the look" (owner, 2026-12-09, option B): the AI picks a design and paper; you accept or change them.
+  const [look, setLook] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
+  const [lookErr, setLookErr] = useState<string | null>(null);
+  const suggest = async () => {
+    setLookErr(null);
+    setAsking(true);
+    try {
+      const r = await api<{ designSystemId: string; designSystemName: string; paper: any; why: string }>(`/versions/${version.id}/suggest-look`, { body: { note: look } });
+      setDs(r.designSystemId);
+      setPaper(r.paper);
+      setWhy(`${r.designSystemName}, ${label(r.paper.size)} ${r.paper.orientation}${r.paper.grayscale ? ', ink-saver' : ''}. ${r.why}`);
+    } catch (e) { setLookErr(errorText(e)); } finally { setAsking(false); }
+  };
   return (
     <Modal title="Change design or paper" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" onClick={async () => { const r = await api(`/versions/${version.id}/edit`, { body: { designSystemId: ds !== spec.design_system_id ? ds : undefined, paper, note: 'Design/paper changed' } }); toast('New version in production'); onDone(r.newVersionId); }}>Re-render as new version</ActionButton></>}>
       <p className="small muted" style={{ marginTop: 0 }}>The content is kept; only the look or paper changes.</p>
+      <label className="f">Describe the look (optional) <span className="field-help">The AI picks a design and paper to match. It only fills in the boxes below; change them if you like, then press Re-render.</span>
+        <textarea rows={2} value={look} onChange={(e) => setLook(e.target.value)} maxLength={1500} placeholder="e.g. soft and cozy for a winter gift, and save ink" />
+      </label>
+      <div className="row" style={{ gap: 8, margin: '6px 0 12px' }}>
+        <button type="button" className="small" disabled={asking || look.trim().length < 3} onClick={suggest}>{asking ? <><span className="spinner" /> Picking…</> : 'Suggest a look'}</button>
+        {why && !asking && <span className="small"><b>The AI picked:</b> {why}</span>}
+      </div>
+      {lookErr && <div className="err" style={{ marginBottom: 8 }}>{lookErr}</div>}
       <div className="form">
         <label className="f">Design system<select value={ds} onChange={(e) => setDs(e.target.value)}>{designs.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         <label className="f">Paper<select value={paper.size} onChange={(e) => setPaper({ ...paper, size: e.target.value })}>{['letter', 'a4', 'a5', 'half-letter', 'legal'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></label>
