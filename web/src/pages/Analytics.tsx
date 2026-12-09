@@ -131,8 +131,8 @@ function Recommendations({ recs }: { recs: ReturnType<typeof useApi<Rec[]>> }) {
     <Card title="Recommendations" actions={dismissed.length ? <button className="small" onClick={() => setShowDismissed(!showDismissed)}>{showDismissed ? 'Hide dismissed' : `Show dismissed (${dismissed.length})`}</button> : undefined}>
       <details className="small" style={{ marginBottom: 8 }}><summary className="muted">What are these, and what do Accept and Dismiss do?</summary>
         <p style={{ margin: '6px 0 0' }}>The app looks at your QA history, review decisions, recorded publications and sales, and suggests what to do next: make more of a type that sells, fix a product type that keeps failing QA, bundle a group of approved products, retire a listing that gets no views, or try a type you have never made. The app refreshes every few hours (Settings → Selling → Analytics), and <b>Refresh recommendations</b> does it now.</p>
-        <p style={{ margin: '6px 0 0' }}><b>Accept</b> starts the work where it can. A bundle suggestion opens <b>Build a pack</b> with those products already picked. A retire suggestion marks the listing retired here (take it down on Etsy or Gumroad yourself). Once accepted, a suggestion keeps count of what came of it since: products made, approved, and recorded orders.</p>
-        <p style={{ margin: '6px 0 0' }}><b>Dismiss</b> hides a suggestion for good, even if its numbers change later. You can add a reason; the AI checks it like your other notes. <b>Undo</b> under Show dismissed brings one back.</p>
+        <p style={{ margin: '6px 0 0' }}><b>Accept</b> starts the work. <i>Produce more</i> and <i>Try a small run</i> open the New product window filled in; nothing is made or spent until you press Start. <i>Improve the template</i> adds a pinned rule to Notes for the AI from the failures it saw, then shows that type's items on Rework. A bundle suggestion opens <b>Build a pack</b> with those products already picked. A retire suggestion marks the listing retired here (take it down on Etsy or Gumroad yourself). Once accepted, a suggestion keeps count of what came of it since: products made, approved, and recorded orders.</p>
+        <p style={{ margin: '6px 0 0' }}>There is one card per thing: a refresh updates a card's numbers instead of adding a second one, and takes a card away by itself once its reason no longer holds. <b>Dismiss</b> hides a suggestion for good, even if its numbers change later. You can add a reason; the AI checks it like your other notes. <b>Undo</b> under Show dismissed brings one back.</p>
         <p style={{ margin: '6px 0 0' }}>Both choices go into <Link to="/ai-notes">Notes for the AI</Link>, so new ideas and products lean toward what you took up and away from what you turned down.</p>
       </details>
       <Async state={recs}>{() => (showDismissed ? dismissed : list).length === 0 ? <Empty title={showDismissed ? 'Nothing dismissed' : 'No recommendations yet'}>{showDismissed ? 'Dismissed suggestions show up here.' : 'They need evidence: QA history, review decisions, recorded publications and sales data.'}</Empty> : (
@@ -148,8 +148,12 @@ function RecRow({ r, reload }: { r: Rec; reload: () => void }) {
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState('');
   const accept = async () => {
-    const res = await api<{ action: { kind: string; productIds?: string[] } }>(`/recommendations/${r.id}/decision`, { body: { status: 'accepted' } });
-    if (res.action.kind === 'open_pack') return nav(`/library?pack=1&picks=${encodeURIComponent(res.action.productIds!.join(','))}`);
+    const res = await api<{ action: { kind: string; productIds?: string[]; productType?: string; category?: string; lesson?: string } }>(`/recommendations/${r.id}/decision`, { body: { status: 'accepted' } });
+    const a = res.action;
+    if (a.kind === 'open_pack') return nav(`/library?pack=1&picks=${encodeURIComponent(a.productIds!.join(','))}`);
+    // Nothing is made or spent until you press Start in the window (owner, 2026-12-09).
+    if (a.kind === 'open_new') return nav(a.productType ? `/library?new=${encodeURIComponent(a.productType)}` : `/library?new=1${a.category ? `&newCategory=${encodeURIComponent(a.category)}` : ''}`);
+    if (a.kind === 'open_rework') { toast(`Added to Notes for the AI: ${a.lesson}`); return nav(`/rework?type=${encodeURIComponent(a.productType!)}`); }
     if (res.action.kind === 'retired') toast('Marked retired in the Factory. Take it down on Etsy or Gumroad yourself.');
     reload();
   };
