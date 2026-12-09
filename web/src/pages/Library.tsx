@@ -31,7 +31,7 @@ export function Library() {
   const [packing, setPacking] = useState(sp.get('pack') === '1' || !!resumeDraftFor('/library'));
   usePackResume(() => setPacking(true));
   const nav = useNavigate();
-  const update = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('new'); n.delete('preset'); setSp(n); };
+  const update = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('new'); n.delete('preset'); n.delete('newCategory'); setSp(n); };
   return (
     <div className="page">
       <PageHead title="Product library" sub="Every product and where it is in production." actions={<><IdeaButton /><DrawPackButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
@@ -68,7 +68,7 @@ export function Library() {
       )}</Async>
       </>)}
       {packing && <PackBuilder initial={(sp.get('picks') ?? '').split(',').filter(Boolean)} onClose={() => { setPacking(false); if (sp.has('pack') || sp.has('picks')) { const n = new URLSearchParams(sp); n.delete('pack'); n.delete('picks'); setSp(n); } }} onDone={(id) => { setPacking(false); nav(`/products/${id}`); }} />}
-      {creating && <NewProductModal startPreset={sp.get('preset') ?? ''} startType={sp.get('new') !== '1' ? sp.get('new') ?? '' : ''} onClose={() => { setCreating(false); update('new', ''); }} />}
+      {creating && <NewProductModal startCategory={sp.get('newCategory') ?? ''} startPreset={sp.get('preset') ?? ''} startType={sp.get('new') !== '1' ? sp.get('new') ?? '' : ''} onClose={() => { setCreating(false); update('new', ''); }} />}
     </div>
   );
 }
@@ -214,7 +214,7 @@ export function fontPreview(id: string, fallback = 'sans-serif') {
 
 const ARTWORK_NOTE: Record<string, string> = { none: 'Layout only, no artwork', procedural: 'Pattern artwork made by the app, no AI needed', 'ai-image': 'AI-drawn pictures, needs an image key', imported: 'Your imported images (make these from Imports)' };
 
-function NewProductModal({ onClose, startPreset = '', startType = '' }: { onClose: () => void; startPreset?: string; startType?: string }) {
+function NewProductModal({ onClose, startPreset = '', startType = '', startCategory = '' }: { onClose: () => void; startPreset?: string; startType?: string; startCategory?: string }) {
   const types = useApi<any[]>('/product-types');
   const designs = useApi<any[]>('/design-systems');
   const audiences = useApi<any[]>('/audiences');
@@ -225,7 +225,8 @@ function NewProductModal({ onClose, startPreset = '', startType = '' }: { onClos
   const secrets = useApi<any>('/secrets');
   const nav = useNavigate();
   const toast = useToast();
-  const [category, setCategory] = useState('');
+  // A "Produce more …" suggestion accepted on Analytics opens the form on its category (owner, 2026-12-09).
+  const [category, setCategory] = useState(startCategory);
   const [typeId, setTypeId] = useState(startType);
   // Opened from Templates → Your product types → Make one: that type, in its category.
   useEffect(() => { const t = startType && types.data?.find((x) => x.id === startType); if (t) setCategory(t.category); }, [types.data, startType]);

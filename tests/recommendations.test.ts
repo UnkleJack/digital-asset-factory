@@ -57,7 +57,11 @@ function addRec(kind: string, title: string, subjectType: string | null, subject
 }
 
 test('a dismissed suggestion stays gone for good, even when its numbers change; Undo brings it back', () => {
-  const { categoryId } = approvedTrio();
+  // Its own category: the first one's bundle card was accepted above, and an accepted card isn't made again.
+  const { ids } = approvedTrio();
+  const categoryId = newId('cat');
+  app.db.insert('categories', { id: categoryId, name: 'Dismiss test', description: '' });
+  for (const id of ids) app.db.update('products', id, { category_id: categoryId });
   generateRecommendations(app);
   const open = () => app.db.all<{ id: string; title: string }>("SELECT id, title FROM recommendations WHERE kind = 'create_bundle' AND subject_id = ? AND status = 'open'", categoryId);
   const [rec] = open();
@@ -111,4 +115,47 @@ test('choices feed the AI notes, and an accepted suggestion counts what came of 
   assert.match(brief, /TURNED DOWN "Produce more Coloring": Coloring pages sell at \$1/);
   assert.ok(learningBrief(app).includes(brief), 'it goes into every prompt with the other notes');
   assert.ok(!suggestionChoices(app).some((c) => c.title.startsWith('Consider retiring')), 'retiring a listing says nothing about what to make');
+});
+
+// ---- Owner, 2026-12-09: "1a 2c 6 yes" ----
+
+test('Accept on Produce more / Try a small run opens the New product window filled in, and makes nothing', () => {
+  const cat = app.db.get<{ id: string; name: string }>('SELECT id, name FROM categories LIMIT 1')!;
+  const before = app.db.value<number>('SELECT count(*) FROM products');
+  assert.deepEqual(decideRecommendation(app, addRec('produce_more', `Produce more ${cat.name}`, 'category', cat.id), 'accepted').action, { kind: 'open_new', category: cat.name });
+  assert.deepEqual(decideRecommendation(app, addRec('run_experiment', 'Try a small run of a, b', null, null, { untried: ['reading-log', 'timetable'] }), 'accepted').action, { kind: 'open_new', productType: 'reading-log' });
+  assert.equal(app.db.value('SELECT count(*) FROM products'), before, 'nothing is made until Start');
+});
+
+test('Accept on Improve the template adds a pinned rule for the AI and shows that type on Rework', () => {
+  const id = addRec('improve_template', 'Review why invoice-template products are sent back', 'product_type', 'invoice-template', { decisions: 8, sentBack: 5 });
+  const { action } = decideRecommendation(app, id, 'accepted');
+  assert.equal(action.kind, 'open_rework');
+  const lesson = app.db.get<{ text: string; pinned: number }>('SELECT text, pinned FROM note_lessons WHERE text LIKE ?', '%5 of 8 reviews sent this type back%');
+  assert.ok(lesson, 'the rule is written from what the app saw');
+  assert.equal(lesson.pinned, 1);
+  assert.ok(learningBrief(app).includes('5 of 8 reviews sent this type back'), 'and every prompt gets it');
+});
+
+test('one card per thing: a refresh updates the open card, merges copies, and removes cards whose reason went away', () => {
+  app.db.run("DELETE FROM recommendations WHERE status = 'open'");
+  // Three approved, unbundled products in a fresh category make a real bundle suggestion.
+  const catId = newId('cat');
+  app.db.insert('categories', { id: catId, name: 'Cleanup test', description: '' });
+  for (let i = 0; i < 3; i++) {
+    const m = createProduct(app, { productType: 'invoice-template' });
+    app.db.update('products', m.product.id, { category_id: catId });
+    app.db.update('product_versions', m.version.id, { status: 'approved' });
+  }
+  const old1 = addRec('create_bundle', 'Bundle 2 approved Cleanup test products', 'category', catId);
+  const old2 = addRec('create_bundle', 'Bundle 1 approved Cleanup test products', 'category', catId);
+  const stale = addRec('retire_product', 'Consider retiring "gone"', 'listing', 'lst_gone');
+  generateRecommendations(app);
+  const cards = app.db.all<{ id: string; title: string }>("SELECT id, title FROM recommendations WHERE status = 'open' AND kind = 'create_bundle' AND subject_id = ?", catId);
+  assert.equal(cards.length, 1, 'one card, not three');
+  assert.equal(cards[0].title, 'Bundle 3 approved Cleanup test products', 'with today\'s numbers');
+  assert.ok([old1, old2].includes(cards[0].id), 'the existing card was kept and updated');
+  assert.equal(app.db.value('SELECT count(*) FROM recommendations WHERE id = ?', stale), 0, 'a card whose reason no longer holds goes away');
+  generateRecommendations(app);
+  assert.equal(app.db.value<number>("SELECT count(*) FROM recommendations WHERE status = 'open' AND kind = 'create_bundle' AND subject_id = ?", catId), 1, 'still one after another refresh');
 });
