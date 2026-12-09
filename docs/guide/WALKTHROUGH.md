@@ -659,6 +659,8 @@ Each row shows the title, which version out of how many, why it's here, when, ty
   - **Delete** removes the lesson (it asks first). The AI may write it again if your notes keep saying it.
 - **Add your own rule.** Type a rule (for example "Keep checklist items under 8 words") and press **Add**. Your own rules go into prompts even without an AI key.
 
+**Your choices on suggestions** (only when you have some) lists what you accepted and dismissed on [Analytics](#17-analytics), worded exactly as the AI gets it: what you took up, with what came of it so far, and what you turned down with your reason. The newest 10 go into every AI prompt.
+
 **Every note.** Click a chip to filter: All notes, Rejected, Sent back, Regenerated, Approved, Warnings accepted or Rework notes. Each note shows the product (a link), version, type, when, and any warnings involved.
 
 ---
@@ -717,12 +719,16 @@ Listings are drafted automatically once a product is packaged.
 
 **What it's for:** evidence about production and sales. Sales from different sources are reported separately and never added together.
 
-**What are these, and what do Accept and Dismiss do?** (under Recommendations) explains that they are suggestions only; Accept and Dismiss record your choice and change nothing else; a dismissed one can come back at a later refresh if its reason still holds.
+**What are these, and what do Accept and Dismiss do?** (under Recommendations) explains what each button does, as below.
 
 ![Analytics](images/16-analytics.png)
 
 - **Refresh recommendations** (top right) looks for new suggestions in your QA history, review decisions, recorded publications and sales.
-- **Recommendations card.** Each one shows its kind, title, reasoning, evidence and confidence. **Accept** or **Dismiss** records your choice. They're suggestions only, and nothing changes until you act on them yourself.
+- **Recommendations card.** Each one shows its kind, title, reasoning, evidence and confidence.
+  - **Accept** starts the work where it can. A bundle suggestion opens **Build a pack** with those products already picked. A retire suggestion marks the listing retired in the Factory; take it down on Etsy or Gumroad yourself. An accepted suggestion then shows what came of it since: products made, approved and recorded orders.
+  - **Dismiss** opens an optional reason box. With a reason, the AI checks it like your other notes (and it waits in line if the AI can't be reached). A dismissed suggestion is hidden for good, even if its numbers change later.
+  - **Show dismissed** lists the dismissed ones with their reasons, each with **Undo**.
+  - Both choices go into [Notes for the AI](#14-notes-for-the-ai) under **Your choices on suggestions**, so new ideas and products lean toward what you took up and away from what you turned down.
 - **Last 12 weeks** (charts). Weeks run Monday to Sunday. Hover a week to see its numbers, or open **Show as a table** under a chart.
   - **Products made and approved, per week:** bars for versions made, approved and rejected.
   - **QA failure rate by product type:** one bar per type, with "3 of 11" beside it.

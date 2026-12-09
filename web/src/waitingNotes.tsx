@@ -13,7 +13,7 @@ import { ReasonPicks } from './reasons.tsx';
 
 type Queued = { id: string; kind: string; text: string; title: string | null; status: 'waiting' | 'refused' | 'failed'; attempts: number; message: string | null; lastError?: string | null; createdAt: string; nextTryAt: string | null; stopped?: boolean };
 
-const WHAT: Record<string, string> = { rejected: 'Reject', revision_requested: 'Return for revision', regenerate_requested: 'Regenerate', variation: 'Make variation', note: 'Rework note', lesson: 'Lesson' };
+const WHAT: Record<string, string> = { dismiss: 'Dismiss suggestion', rejected: 'Reject', revision_requested: 'Return for revision', regenerate_requested: 'Regenerate', variation: 'Make variation', note: 'Rework note', lesson: 'Lesson' };
 
 /** The message to show after sending a note: the server either used it or queued it. */
 export function sentText(r: { queued?: boolean; message?: string } | undefined, done: string): string {

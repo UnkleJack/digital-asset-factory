@@ -25,6 +25,7 @@ export function AiNotes() {
       <PageHead title="Notes for the AI" sub="Your review notes, and the repeat problems the AI learned from them." />
       <WaitingNotes />
       <Lessons />
+      <SuggestionChoices />
       <AllNotes />
     </div>
   );
@@ -97,6 +98,20 @@ function AllNotes() {
           ))}
         </CompactList>
       )}</Async>
+    </Card>
+  );
+}
+
+/** Accept/Dismiss choices on the Analytics suggestions, exactly as the AI is told them (owner, 2026-12-09). */
+function SuggestionChoices() {
+  const st = useApi<{ id: string; status: string; line: string; at: string }[]>('/ai-notes/suggestions', { poll: 30000 });
+  if (!st.data?.length) return null;
+  return (
+    <Card title="Your choices on suggestions">
+      <p className="small muted" style={{ marginTop: 0 }}>What you accepted and dismissed on <Link to="/analytics">Analytics</Link>, as the AI reads it with every new idea and product. The newest 10 count.</p>
+      <CompactList total={st.data.length} shown={st.data.length} noun="choices">
+        {st.data.map((c) => <CompactRow key={c.id} main={c.line} sub={ago(c.at)} actions={<Pill value={c.status} />} />)}
+      </CompactList>
     </Card>
   );
 }
