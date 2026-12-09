@@ -1,6 +1,7 @@
 import type { AppContext } from '../../app/context.ts';
 import { fixEarlierVersions } from './workbench.ts';
 import { getProduct, getVersion, listingsForVersion, updateVersion, nameOf } from '../../db/repos.ts';
+import { productType } from '../producttypes/registry.ts';
 import { json } from '../../db/sqlite.ts';
 import { createVersion } from '../specification/service.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
@@ -159,7 +160,9 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
   const withBoxes = boxed ? `${notes}${notes ? '\n' : ''}${boxed}` : notes;
   const markets = listingsForVersion(app.db, version.id).map((l) => l.marketplace);
   const next = input.decision === 'revision_requested'
-    ? createVersion(app, { origin: 'revision', fromVersionId: version.id, revisionNotes: withBoxes, changeNote: 'Returned for revision' }, actor)
+    // Seed-drawn kinds (mandala, maze, patterns...): the notes only reach the listing, so keeping the seed would draw the
+    // same pages again. Roll new ones, like Redo with a note (owner, 2026-12-09).
+    ? createVersion(app, { origin: 'revision', fromVersionId: version.id, revisionNotes: withBoxes, changeNote: 'Returned for revision', ...(!productType(getProduct(app.db, version.product_id).product_type).aiContent && { specChanges: { newSeed: true } }) }, actor)
     : createVersion(app, { origin: 'regenerate', fromVersionId: version.id, changeNote: withBoxes || 'Regenerated', specChanges: { newSeed: true } }, actor);
   startPipeline(app, next.id, { marketplaces: markets });
   for (const b of new Set([item.batch_id, ...batchesContaining(app, version.id)])) addToBatch(app, b, next.id);
