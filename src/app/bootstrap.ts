@@ -2,7 +2,7 @@ import { loadCustomTypes } from '../engine/producttypes/custom.ts';
 import { Db } from '../db/sqlite.ts';
 import { migrate } from '../db/migrate.ts';
 import { resolvePaths } from '../config/paths.ts';
-import { SettingsService } from '../config/settings.ts';
+import { SettingsService, SettingsSchema } from '../config/settings.ts';
 import { createSecretStore, type SecretStore } from '../config/secrets.ts';
 import { Logger, type Level } from '../logging/logger.ts';
 import { AssetStore } from '../storage/assetStore.ts';
@@ -126,9 +126,12 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
 
       // Text providers (10 total, including origin/main's gemini/mistral/github/huggingface)
       // Each OpenAI-compatible provider tries its main model, then its backup models, on the same key.
+      let shippedGeneration: ReturnType<typeof SettingsSchema.parse>['generation'] | undefined;
       const compatText = (id: Exclude<AiTextProviderId, 'anthropic'>) => {
         const p = new OpenAICompatibleTextProvider(id, () => secrets.get(TEXT_PROVIDER_META[id].secretName), () => settings.get('generation')[id]);
         p.onModelFallback = (model, err) => log.warn('Text model failed; trying the next model at the same provider', { provider: id, model, err: err.message });
+        p.defaultModel = () => (shippedGeneration ??= SettingsSchema.parse({}).generation)[id].model;
+        p.onRetiredModel = (model, replacement, err) => log.warn('A saved AI model no longer exists; trying the current default instead. Pick a current model in Settings → Generation.', { provider: id, model, replacement, err: err.message });
         return p;
       };
       const routedText = new RoutedTextProvider(
@@ -148,10 +151,10 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
         () => settings.get('generation').fallbackOrder,
         (from, err) => log.warn('Text provider failed; trying the next backup provider', { provider: from, err: (err as Error)?.message ?? String(err) }),
         () => settings.get('generation').allowPaidFallback,
-        opts.pacing === false ? null : new Pacer(
+        opts.pacing === false ? null : Object.assign(new Pacer(
           () => settings.get('generation').pacing,
           (provider, since) => db.value<number>("SELECT count(*) FROM generation_runs WHERE provider = ? AND started_at >= ?", provider, since) ?? 0
-        ),
+        ), { timeZone: () => settings.get('general').timezone ?? '' }),
       );
 
       return {

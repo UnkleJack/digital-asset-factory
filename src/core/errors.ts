@@ -50,6 +50,11 @@ const RETRYABLE: ReadonlySet<ProviderErrorKind> = new Set(['rate_limit', 'timeou
 export class ProviderError extends AppError {
   readonly kind: ProviderErrorKind;
   readonly provider: string;
+  /**
+   * When trying again makes sense (ISO time), if known: e.g. when a rate-limited provider's rest ends.
+   * Jobs and waiting review notes don't try again before it (jobs/queue.ts, approval/reasonQueue.ts).
+   */
+  retryAt?: string;
   constructor(provider: string, kind: ProviderErrorKind, message: string, cause?: unknown) {
     super(`provider_${kind}`, `${provider}: ${message}`, {
       httpStatus: kind === 'unconfigured' ? 424 : 502,
@@ -74,4 +79,9 @@ export function classifyError(err: unknown): ErrorClass {
 export function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
+}
+
+/** When an error says trying again makes sense (ProviderError.retryAt), or null. */
+export function retryAtOf(err: unknown): string | null {
+  return err instanceof ProviderError && err.retryAt ? err.retryAt : null;
 }

@@ -102,8 +102,8 @@ export class Worker {
       complete(this.app, job, result);
       log.info('Job succeeded', { outcome: 'succeeded', ms: Date.now() - started, attempt: job.attempts });
     } catch (err) {
-      const { final, errorClass } = fail(this.app, job, err);
-      log[final ? 'error' : 'warn'](final ? 'Job failed' : 'Job failed; will retry', { outcome: 'failed', errorClass, attempt: job.attempts, err: errorMessage(err) });
+      const { final, errorClass, runAfter } = fail(this.app, job, err);
+      log[final ? 'error' : 'warn'](final ? 'Job failed' : 'Job failed; will retry', { outcome: 'failed', errorClass, attempt: job.attempts, ...(runAfter ? { retryAt: runAfter } : {}), err: errorMessage(err) });
       if (final) {
         try {
           this.hooks.onFinalFailure?.(this.app, job, errorMessage(err));

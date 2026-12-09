@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Db } from '../db/sqlite.ts';
 import { validation } from '../core/errors.ts';
 import { SUITE_NAME } from '../core/brand.ts';
+import { retireModels, type ModelSwap } from './retiredModels.ts';
 import { MARKETPLACES } from '../core/marketplaces.ts';
 
 /** A web address as typed or pasted ("https://DAF.example.com/", "daf.example.com:443") down to its bare host name. */
@@ -646,6 +647,7 @@ function deepMerge(base: unknown, patch: unknown): unknown {
 export class SettingsService {
   private db: Db;
   private cached: Settings | null = null;
+  private retiredSwaps: ModelSwap[] = [];
 
   constructor(db: Db) {
     this.db = db;
@@ -662,8 +664,29 @@ export class SettingsService {
       }
     }
     const parsed = SettingsSchema.safeParse(raw);
-    this.cached = parsed.success ? parsed.data : SettingsSchema.parse({});
+    const settings = parsed.success ? parsed.data : SettingsSchema.parse({});
+    // A retired model name saved in an older Settings save is swapped for its replacement, and the fix is saved
+    // so Settings shows it too (retiredModels.ts). Saving needs a row to fix: defaults are current already.
+    const { generation, swaps } = retireModels(settings.generation);
+    if (swaps.length) {
+      settings.generation = generation;
+      // Only when the saved settings parsed: otherwise `settings` is all defaults and must not overwrite the saved row.
+      if (parsed.success && raw.generation !== undefined) {
+        try {
+          this.db.run('UPDATE settings SET value = ?, updated_at = ? WHERE key = ?', JSON.stringify(generation), new Date().toISOString(), 'generation');
+          this.retiredSwaps.push(...swaps);
+        } catch {
+          // Read-only for now (e.g. a busy database): the swap still applies in memory, and the next load saves it.
+        }
+      }
+    }
+    this.cached = settings;
     return this.cached;
+  }
+
+  /** Retired model names swapped out since the last call (each reported once), for the log. */
+  takeRetiredModelSwaps(): ModelSwap[] {
+    return this.retiredSwaps.splice(0);
   }
 
   get<K extends SettingsKey>(key: K): Settings[K] {

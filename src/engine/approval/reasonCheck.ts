@@ -6,7 +6,7 @@
 // queues the note (reasonQueue.ts) to be checked once the AI is back.
 import { z } from 'zod';
 import type { AppContext } from '../../app/context.ts';
-import { errorMessage } from '../../core/errors.ts';
+import { errorMessage, retryAtOf } from '../../core/errors.ts';
 import { structuredCall, quickCheckMode } from '../generation/service.ts';
 
 export type ReasonKind = 'rejected' | 'revision_requested' | 'regenerate_requested' | 'note' | 'lesson' | 'drop';
@@ -23,7 +23,8 @@ const ASKED_FOR: Record<ReasonKind, string> = {
 export type ReasonVerdict =
   | { status: 'ok' }
   | { status: 'refused'; message: string; checkedBy: 'ai' | 'built-in' }
-  | { status: 'unavailable'; why: string };
+  /** retryAt: when the AI is known to be free again (e.g. the end of a rest after a rate limit), if known. */
+  | { status: 'unavailable'; why: string; retryAt?: string };
 
 const Verdict = z.object({
   intelligible: z.boolean(),
@@ -76,7 +77,8 @@ If either is false, put one short friendly sentence in "tip" asking for the miss
     return { status: 'refused', message: `${lead} ${d.tip.trim() || FRIENDLY}`, checkedBy: 'ai' };
   } catch (err) {
     app.log.warn('Reason check: AI unavailable, the note will wait in the queue', { err: errorMessage(err) });
-    return { status: 'unavailable', why: errorMessage(err).slice(0, 300) };
+    const retryAt = retryAtOf(err);
+    return { status: 'unavailable', why: errorMessage(err).slice(0, 300), ...(retryAt ? { retryAt } : {}) };
   }
 }
 

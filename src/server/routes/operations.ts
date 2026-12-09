@@ -18,7 +18,7 @@ import { publishingLocked } from '../../engine/publishing/lock.ts';
 import { adapterForApp } from '../../engine/publishing/gumroad.ts';
 import { errorMessage, validation } from '../../core/errors.ts';
 import { int, parse, LIST_MAX, totalHeader, type Q, type P } from './util.ts';
-import { submitWithReason, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote } from '../../engine/approval/reasonQueue.ts';
+import { submitWithReason, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote, retryQueuedNote } from '../../engine/approval/reasonQueue.ts';
 import { createBoxes, describeNow, discardBoxes, boxPicture, MAX_BOXES } from '../../engine/approval/reviewBoxes.ts';
 
 const BoxSchema = z.object({ previewId: z.string().min(1).max(80), x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0).max(1), h: z.number().min(0).max(1) });
@@ -154,6 +154,7 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
   s.get('/api/reason-queue', async () => listReasonQueue(app));
   // A refused note has to be rewritten and sent again, or dropped with a reason; only a note that couldn't be used is just cleared.
   s.post('/api/reason-queue/:id/resend', async (req) => resendQueuedNote(app, (req.params as P).id, parse(z.object({ text: z.string().max(4000) }), req.body, 'note').text));
+  s.post('/api/reason-queue/:id/retry', async (req) => retryQueuedNote(app, (req.params as P).id));
   s.post('/api/reason-queue/:id/drop', async (req) => { await dropQueuedNote(app, (req.params as P).id, parse(z.object({ reason: z.string().max(2000) }), req.body, 'reason').reason); return { ok: true }; });
   s.delete('/api/reason-queue/:id', async (req) => { acknowledgeFailedNote(app, (req.params as P).id); return { ok: true }; });
 
