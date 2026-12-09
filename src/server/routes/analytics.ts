@@ -19,7 +19,6 @@ export function registerAnalyticsRoutes(s: FastifyInstance, { app }: ServerDeps)
   s.post('/api/recommendations/refresh', async () => generateRecommendations(app));
   s.post('/api/recommendations/:id/decision', async (req) => {
     const { status } = parse(z.object({ status: z.enum(['accepted', 'dismissed']) }), req.body, 'decision');
-    decideRecommendation(app, (req.params as P).id, status);
-    return { ok: true };
+    return { ok: true, ...decideRecommendation(app, (req.params as P).id, status) };
   });
 }
