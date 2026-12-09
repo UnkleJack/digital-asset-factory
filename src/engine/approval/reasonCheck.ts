@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import type { AppContext } from '../../app/context.ts';
 import { errorMessage } from '../../core/errors.ts';
-import { structuredCall, textMode } from '../generation/service.ts';
+import { structuredCall, quickCheckMode } from '../generation/service.ts';
 
 export type ReasonKind = 'rejected' | 'revision_requested' | 'regenerate_requested' | 'note' | 'lesson' | 'drop';
 
@@ -49,11 +49,12 @@ export async function checkReason(app: AppContext, text: string, kind: ReasonKin
   if (!t) return { status: 'refused', message: 'Write a reason first.', checkedBy: 'built-in' };
   // Plain keyboard-mash is refused here without asking the AI.
   if (obviousGibberish(t)) return { status: 'refused', message: `That doesn't read as real words. ${FRIENDLY}`, checkedBy: 'built-in' };
-  const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
+  const mode = await quickCheckMode(app).catch(() => ({ mode: 'deterministic' as const }));
   if (mode.mode !== 'ai') return { status: 'unavailable', why: 'No AI provider is set up (Settings → AI).' };
   try {
     const r = await structuredCall(app, {
       purpose: 'approval:reason-check',
+      quick: true,
       schema: Verdict,
       noBrief: true,
       maxTokens: 300,

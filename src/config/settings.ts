@@ -284,6 +284,16 @@ export const SettingsSchema = z.object({
       provider: z.enum(['off', 'anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface']).default('nvidia'),
       model: z.string().trim().max(200).default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
     }).prefault({}),
+    // Quick checks (owner, 2026-12-08): the small AI calls you wait on while reviewing, namely the reason check on
+    // review notes and "Help me with this" on QA warnings. They get one try per provider and a hard time limit,
+    // so a slow free tier can't hang them; past the limit a review note waits in the queue as when the AI is down.
+    // checkProvider 'main' uses the main text AI and its backups. Any other provider is tried first, even a paid
+    // one, with checkModel (empty: that provider's own model). Claude Haiku 5.5 suits this: checks are short.
+    quickChecks: z.object({
+      checkProvider: z.enum(['main', 'anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface']).default('main'),
+      checkModel: z.string().trim().max(200).default(''),
+      timeoutSeconds: z.number().int().min(10).max(300).default(45),
+    }).prefault({}),
     textPrices: z.record(z.string(), z.object({ inputPerMTok: z.number().min(0), outputPerMTok: z.number().min(0) })).default({
       'claude-opus-5-5': { inputPerMTok: 4, outputPerMTok: 20 },
       'claude-sonnet-5-5': { inputPerMTok: 2, outputPerMTok: 10 },

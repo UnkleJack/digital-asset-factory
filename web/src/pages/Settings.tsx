@@ -187,9 +187,12 @@ const SELECT_OPTIONS: Record<string, string[]> = {
   aiDisclosure: ['art_only', 'art_and_text'],
   // Generation → Vision: the picture-reading AI for boxes on reject notes.
   provider: ['off', 'nvidia', 'gemini', 'anthropic', 'openrouter', 'github', 'mistral', 'together', 'groq', 'huggingface', 'cerebras'],
+  // Generation → Quick checks: the reason check and "Help me with this" (owner, 2026-12-08).
+  checkProvider: ['main', 'anthropic', 'nvidia', 'gemini', 'openrouter', 'cerebras', 'mistral', 'github', 'together', 'groq', 'huggingface'],
 };
 
 const OPTION_LABELS: Record<string, string> = {
+  main: 'Same as the main text AI (and its backups)',
   art_only: 'Etsy AI disclosure: only when AI made the artwork',
   art_and_text: 'Etsy AI disclosure: also when AI wrote the page text',
   ...AI_PROVIDER_LABELS,
@@ -304,6 +307,7 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
             <span>Backups, in order</span><span>{g.fallbackOrder.filter((x: string) => x !== g.textProvider).map(providerLabel).join(' → ') || 'none'}</span>
             <span>Images (first choice)</span><span>{g.imageProvider} · {g[g.imageProvider]?.model ?? g[g.imageProvider]?.imageModel ?? 'routed'}</span>
             <span>Image backups, in order</span><span>{(g.imageFallbackOrder ?? []).filter((x: string) => x !== g.imageProvider).join(' → ') || 'none'}</span>
+            <span>Quick checks</span><span>{!g.quickChecks || g.quickChecks.checkProvider === 'main' ? 'Same as the main text AI' : `${providerLabel(g.quickChecks.checkProvider)} first · ${g.quickChecks.checkModel || 'its own model'}`}{g.quickChecks ? `, ${g.quickChecks.timeoutSeconds} s limit` : ''} <span className="muted small">(reason check and "Help me with this")</span></span>
             <span>Picture-reading AI</span><span>{g.vision?.provider && g.vision.provider !== 'off' ? `${providerLabel(g.vision.provider)} · ${g.vision.model || 'no model typed yet'}` : 'Off'} <span className="muted small">(reads the boxes you draw on reject notes)</span></span>
             <span>If no AI key works</span><span>{g.unconfiguredPolicy === 'deterministic' ? 'use the built-in content library' : 'fail the job'}</span>
           </div>;

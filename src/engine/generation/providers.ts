@@ -17,7 +17,38 @@ export interface StructuredRequest<T> {
   system: string;
   prompt: string;
   maxTokens?: number;
+  /** Set for quick checks (Settings → Generation → Quick checks). Unset for every other call. */
+  quick?: QuickLane;
 }
+
+/**
+ * The fast lane for small AI calls the owner waits on (owner, 2026-12-08): the reason check on review notes and
+ * "Help me with this" on QA warnings. Free providers could each wait 3 minutes per try, with retries, before the
+ * backups got a turn, so a check could hang for many minutes. In the quick lane every provider gets one try at
+ * its main model, the whole call stops at `deadline`, and the caller treats a miss like any other outage.
+ */
+export interface QuickLane {
+  /** Epoch ms. No provider is started after it, and each call's time limit is cut to fit before it. */
+  deadline: number;
+  /** Tried before the main chain, even a paid provider: the owner picked it for checks on purpose. */
+  first?: AiTextProviderId;
+  /** The model for `first`. Empty: that provider's own model setting. Never sent to the backups. */
+  model?: string;
+}
+
+/** Milliseconds left before a quick call's deadline. Throws a timeout when none are left. */
+export function quickTimeLeft(provider: string, quick: QuickLane, now = Date.now()): number {
+  const left = quick.deadline - now;
+  if (left < 1000) throw new ProviderError(provider, 'timeout', 'The quick-check time limit ran out (Settings → Generation → Quick checks).');
+  return left;
+}
+
+/**
+ * Claude 5.5 models think before they answer, and the thinking counts toward max_tokens. A short answer such
+ * as the reason check (300 tokens) could be cut off mid-thought, which the app treats as a failed answer. Only
+ * the tokens actually written are billed, so a higher ceiling costs nothing extra when the model doesn't use it.
+ */
+export const ANTHROPIC_MIN_MAX_TOKENS = 4096;
 
 export interface StructuredResult<T> {
   data: T;
@@ -34,6 +65,8 @@ export interface TextProvider {
   model(): string;
   /** Every model a call might be served by (a routed provider's backups included). Defaults to model(). */
   candidateModels?(): Promise<string[]>;
+  /** A routed provider: does this one provider have a key, whether or not it is in the chain? */
+  isProviderConfigured?(id: AiTextProviderId): Promise<boolean>;
   generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>>;
 }
 
@@ -78,15 +111,20 @@ export class AnthropicTextProvider implements TextProvider {
     const key = await this.getKey();
     if (!key) throw new ProviderError('anthropic', 'unconfigured', 'No Anthropic API key is configured (Settings → AI).');
     const cfg = this.cfg();
-    const client = new Anthropic({ apiKey: key, authToken: null, baseURL: cfg.baseUrl, timeout: cfg.timeoutMs, maxRetries: cfg.maxRetries });
-    const useFallbacks = cfg.serverFallbacks && FALLBACK_MODELS.has(cfg.model) && new URL(cfg.baseUrl).hostname === 'api.anthropic.com';
+    const q = req.quick;
+    // Quick checks: one try, cut to the time left, the checks model when this provider was picked for checks,
+    // and low effort (a yes/no judgement doesn't need deep thinking, and low is the fastest and cheapest level).
+    const model = (q?.first === 'anthropic' && q.model) || cfg.model;
+    const timeout = q ? Math.min(cfg.timeoutMs, quickTimeLeft('anthropic', q)) : cfg.timeoutMs;
+    const client = new Anthropic({ apiKey: key, authToken: null, baseURL: cfg.baseUrl, timeout, maxRetries: q ? 0 : cfg.maxRetries });
+    const useFallbacks = cfg.serverFallbacks && FALLBACK_MODELS.has(model) && new URL(cfg.baseUrl).hostname === 'api.anthropic.com';
     try {
       const res = await client.beta.messages.parse({
-        model: cfg.model,
-        max_tokens: req.maxTokens ?? cfg.maxTokens,
+        model,
+        max_tokens: Math.max(req.maxTokens ?? cfg.maxTokens, ANTHROPIC_MIN_MAX_TOKENS),
         system: req.system,
         messages: [{ role: 'user', content: req.prompt }],
-        output_config: { effort: cfg.effort, format: betaZodOutputFormat(req.schema) },
+        output_config: { effort: q ? 'low' : cfg.effort, format: betaZodOutputFormat(req.schema) },
         ...(useFallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       });
       if (res.stop_reason === 'refusal') {
@@ -215,8 +253,11 @@ export class OpenAICompatibleTextProvider implements TextProvider {
   async generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     const key = await this.getKey();
     if (!key) throw new ProviderError(this.id, 'unconfigured', `No ${this.label} API key is configured (Settings → AI).`);
-    const cfg = this.cfg();
-    const models = this.models();
+    const q = req.quick;
+    // Quick checks: one try at one model (the checks model when this provider was picked for checks), cut to
+    // the time left. Moving on to the next provider is the retry.
+    const cfg = q ? { ...this.cfg(), maxRetries: 0, timeoutMs: Math.min(this.cfg().timeoutMs, quickTimeLeft(this.id, q)) } : this.cfg();
+    const models = q ? [(q.first === this.id && q.model) || cfg.model] : this.models();
     let lastErr: ProviderError | null = null;
     for (const [i, model] of models.entries()) {
       try {
@@ -427,9 +468,16 @@ export class RoutedTextProvider implements TextProvider {
     let lastErr: unknown = null;
     let tried = 0;
     const failures: { id: string; err: unknown }[] = [];
-    for (const p of this.chain()) {
+    const q = req.quick;
+    for (const p of this.chain(q?.first)) {
       if (!(await p.isConfigured())) continue;
       tried++;
+      if (q && q.deadline - Date.now() < 1000) {
+        // Out of time: stop here rather than start another provider the owner would have to wait on.
+        lastErr = new ProviderError(p.id, 'timeout', 'skipped: the quick-check time limit ran out.');
+        failures.push({ id: p.id, err: lastErr });
+        break;
+      }
       const held = this.pacer?.blocked(p.id);
       if (held) {
         lastErr = new ProviderError(p.id, 'rate_limit', `skipped: ${held}`);
@@ -440,7 +488,8 @@ export class RoutedTextProvider implements TextProvider {
       try {
         await this.pacer?.wait(p.id);
         const res = await p.generateStructured(req);
-        return { ...res, provider: res.provider ?? p.id, servedByFallback: res.servedByFallback || p !== this.active() };
+        const intended = (q?.first && this.providers[q.first]) || this.active();
+        return { ...res, provider: res.provider ?? p.id, servedByFallback: res.servedByFallback || p !== intended };
       } catch (err) {
         if (err instanceof ProviderError && err.kind === 'invalid_output') throw err;
         if (err instanceof ProviderError && err.kind === 'rate_limit') this.pacer?.rateLimited(p.id);
@@ -462,11 +511,19 @@ export class RoutedTextProvider implements TextProvider {
     return out;
   }
 
-  /** The selected provider, then the backups, each once. */
-  chain(): TextProvider[] {
+  /** Does this one provider have a key? (Quick checks can pick a provider that isn't in the chain.) */
+  async isProviderConfigured(id: AiTextProviderId): Promise<boolean> {
+    return (await this.providers[id]?.isConfigured()) ?? false;
+  }
+
+  /**
+   * The selected provider, then the backups, each once. `first` (quick checks) goes ahead of them all, paid or
+   * not, because the owner picked it for checks; the backups after it still follow the paid-fallback switch.
+   */
+  chain(first?: AiTextProviderId): TextProvider[] {
     const active = this.activeId();
     const paidOk = this.allowPaidFallback();
-    const ids = [active, ...this.fallbackOrder().filter((id) => paidOk || !PAID_TEXT_PROVIDERS.includes(id))];
+    const ids = [...(first ? [first] : []), active, ...this.fallbackOrder().filter((id) => paidOk || !PAID_TEXT_PROVIDERS.includes(id))];
     const out: TextProvider[] = [];
     for (const id of ids) {
       const p = this.providers[id];
