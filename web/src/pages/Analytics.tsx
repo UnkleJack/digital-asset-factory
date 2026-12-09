@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { MARKETPLACES } from '../../../src/core/marketplaces.ts';
+import { Link, useNavigate } from 'react-router';
 import { api, errorText, readFileText, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
 import { ActionButton, Async, Card, Empty, PageHead, Pill, useToast } from '../ui.tsx';
@@ -33,6 +34,13 @@ export function Analytics() {
   const st = useApi<any>('/analytics', { poll: 20000 });
   const recs = useApi<any[]>('/recommendations');
   const toast = useToast();
+  const nav = useNavigate();
+  // Accept starts the work (owner, 2026-12-08). The server says what to open.
+  const accept = async (id: string) => {
+    const r = await api<{ action: { kind: string; productIds?: string[] } }>(`/recommendations/${id}/decision`, { body: { status: 'accepted' } });
+    if (r.action.kind === 'open_pack') return nav(`/library?pack=1&picks=${encodeURIComponent(r.action.productIds!.join(','))}`);
+    recs.reload();
+  };
   return (
     <div className="page">
       <PageHead title="Analytics" sub="Production and sales numbers. Sales from different sources are never added together." actions={<ActionButton onClick={async () => { const r = await api('/recommendations/refresh', { body: {} }); toast(`${r.created} new recommendation(s)`); recs.reload(); }}>Refresh recommendations</ActionButton>} />
@@ -46,7 +54,7 @@ export function Analytics() {
               <td><Pill value={r.status === 'open' ? 'new' : r.status} text={label(r.kind)} /></td>
               <td><b>{r.title}</b><div className="small">{r.rationale}</div><div className="small muted">Evidence: {JSON.stringify(r.evidence)}</div></td>
               <td className="small">confidence {pct(r.confidence)}</td>
-              <td className="right">{r.status === 'open' ? <div className="row" style={{ justifyContent: 'flex-end' }}><ActionButton className="small" onClick={async () => { await api(`/recommendations/${r.id}/decision`, { body: { status: 'accepted' } }); recs.reload(); }}>Accept</ActionButton><ActionButton className="small" onClick={async () => { await api(`/recommendations/${r.id}/decision`, { body: { status: 'dismissed' } }); recs.reload(); }}>Dismiss</ActionButton></div> : <Pill value={r.status} />}</td>
+              <td className="right">{r.status === 'open' ? <div className="row" style={{ justifyContent: 'flex-end' }}><ActionButton className="small" onClick={() => accept(r.id)}>Accept</ActionButton><ActionButton className="small" onClick={async () => { await api(`/recommendations/${r.id}/decision`, { body: { status: 'dismissed' } }); recs.reload(); }}>Dismiss</ActionButton></div> : <Pill value={r.status} />}</td>
             </tr>
           ))}</tbody></table></CompactList>
         )}</Async>
@@ -94,7 +102,7 @@ function ImportCard({ onDone }: { onDone: () => void }) {
   return (
     <Card title="Import sales CSV">
       <p className="small muted" style={{ marginTop: 0 }}>Needs a date column and a column identifying the listing (listing ID, URL or title). Quantity, revenue/item total, views and favorites are read when present. Rows are matched to listings you recorded as published.</p>
-      <div className="row"><select value={market} onChange={(e) => setMarket(e.target.value)}>{['etsy', 'gumroad', 'generic'].map((m) => <option key={m} value={m}>{label(m)}</option>)}</select>
+      <div className="row"><select value={market} onChange={(e) => setMarket(e.target.value)}>{MARKETPLACES.map((m) => <option key={m} value={m}>{label(m)}</option>)}</select>
         <input type="file" accept=".csv,text/csv" onChange={async (e) => {
           const file = e.target.files?.[0];
           if (!file) return;

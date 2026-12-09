@@ -1,4 +1,5 @@
 import type { Db } from '../../db/sqlite.ts';
+import { MARKETPLACES, type Marketplace } from '../../core/marketplaces.ts';
 import { newId } from '../../core/ids.ts';
 import { BUILTIN_DESIGN_SYSTEMS, BUILTIN_AUDIENCES, BUILTIN_THEMES, BUILTIN_CATEGORIES } from './library.ts';
 import { productTypes } from '../producttypes/registry.ts';
@@ -42,14 +43,15 @@ export function seedBuiltins(db: Db): { inserted: number } {
     for (const type of productTypes().filter((t) => !t.importOnly)) {
       const name = `${type.name} (standard)`;
       if (!db.get('SELECT 1 FROM templates WHERE product_type = ? AND name = ?', type.id, name)) {
-        const ds = db.get<{ id: string }>('SELECT id FROM design_systems WHERE name = ?', DEFAULT_DESIGN[type.id] ?? 'Minimal Mono');
+        const ds = db.get<{ id: string }>('SELECT id FROM design_systems WHERE name = ?', DEFAULT_DESIGN[type.id] ?? type.defaultDesign ?? 'Minimal Mono');
         const defaults = type.id === 'bundle' ? { members: [] } : type.defaultParams(new Date());
         db.insert('templates', { id: newId('tpl'), product_type: type.id, name, description: type.description, default_params: JSON.stringify(defaults), default_design_system_id: ds?.id ?? null, is_builtin: 1, revision: 1, created_at: now, updated_at: now });
         inserted++;
       }
     }
-    const marketplaces: [string, string][] = [['etsy', 'Etsy (export only)'], ['gumroad', 'Gumroad (export only)'], ['generic', 'Generic export']];
-    for (const [m, label] of marketplaces) {
+    const accountName: Record<Marketplace, string> = { etsy: 'Etsy (export only)', gumroad: 'Gumroad (export only)', generic: 'Generic export' };
+    for (const m of MARKETPLACES) {
+      const label = accountName[m];
       if (!db.get('SELECT 1 FROM marketplace_accounts WHERE marketplace = ?', m)) {
         db.insert('marketplace_accounts', { id: newId('mka'), marketplace: m, label, status: 'export_only', created_at: now });
         inserted++;

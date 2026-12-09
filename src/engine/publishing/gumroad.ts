@@ -254,6 +254,11 @@ export function boundGumroadAdapter(app: AppContext): MarketplaceAdapter {
     verification: 'unverified',
     capabilities: { manualExport: true, connect: true, publish: true, update: true, reconcile: true },
     notes: 'Direct publishing uses the Gumroad API with your access token: files are uploaded, the product is created as a draft with your title, price, tags and description, then published if "Publish immediately" is on. Changes to the words, price or tags can be sent to Gumroad later, and "Check listings on Gumroad" reads back whether each one is live, a draft or gone. Cover images are not settable through the API; add one in Gumroad if you want it. Checked live on your account on 2026-12-06: reading, uploading a file, creating a hidden draft, finding it again by title, updating its words, price and tags, and deleting it all worked. Switching a product live and matching real sales have not been tried.',
+    optedIn: () => app.settings.get('marketplaces').gumroad.autoPublishEnabled,
+    publishOnApproval: () => {
+      const g = app.settings.get('marketplaces').gumroad;
+      return g.autoPublishEnabled && g.autoPublishOnApproval;
+    },
     async publish(input: AdapterInput): Promise<PublishResult> {
       const files: { url: string; name: string }[] = [];
       for (const f of input.files) files.push({ url: await client.uploadFile(basename(f.rel_path), app.assets.read(f)), name: basename(f.rel_path) });
@@ -282,8 +287,10 @@ export function boundGumroadAdapter(app: AppContext): MarketplaceAdapter {
 }
 
 /** The adapter for a marketplace, bound to this app where the adapter needs credentials. */
+const BOUND: Record<string, (app: AppContext) => MarketplaceAdapter> = { gumroad: boundGumroadAdapter };
+
 export function adapterForApp(app: AppContext, id: string): MarketplaceAdapter {
-  return id === 'gumroad' ? boundGumroadAdapter(app) : adapterFor(id);
+  return BOUND[id]?.(app) ?? adapterFor(id);
 }
 
 /**

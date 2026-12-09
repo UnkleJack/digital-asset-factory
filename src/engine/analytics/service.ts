@@ -228,10 +228,30 @@ export function generateRecommendations(app: AppContext): { created: number; ope
   return { created, open: app.db.value<number>("SELECT count(*) FROM recommendations WHERE status = 'open'") ?? 0 };
 }
 
-export function decideRecommendation(app: AppContext, id: string, status: 'accepted' | 'dismissed', actor: AuditActor = 'user'): void {
-  const r = app.db.get<{ status: string }>('SELECT status FROM recommendations WHERE id = ?', id);
+/** The approved, active products in a category that are not in any bundle yet: the ones a "Bundle …" suggestion counted. */
+export function bundleCandidates(app: AppContext, categoryId: string): string[] {
+  return app.db.all<{ id: string }>(`SELECT p.id FROM products p JOIN product_versions v ON v.id = p.current_version_id
+    WHERE p.category_id = ? AND p.status = 'active' AND p.product_type <> 'bundle' AND v.status = 'approved' AND p.id NOT IN (SELECT member_product_id FROM bundle_items)
+    ORDER BY p.created_at`, categoryId).map((r) => r.id);
+}
+
+/**
+ * What Accept does, so accepting a suggestion starts the work instead of only recording a choice
+ * (owner, 2026-12-08: "Accept actually does the work"). The web page carries the action out.
+ */
+export type AcceptAction = { kind: 'open_pack'; productIds: string[] } | { kind: 'none' };
+
+export function decideRecommendation(app: AppContext, id: string, status: 'accepted' | 'dismissed', actor: AuditActor = 'user'): { action: AcceptAction } {
+  const r = app.db.get<{ status: string; kind: Rec['kind']; subject_type: string | null; subject_id: string | null }>('SELECT status, kind, subject_type, subject_id FROM recommendations WHERE id = ?', id);
   if (!r) throw notFound('Recommendation', id);
   if (r.status !== 'open') throw conflict('This recommendation was already decided.');
+  let action: AcceptAction = { kind: 'none' };
+  if (status === 'accepted' && r.kind === 'create_bundle' && r.subject_type === 'category' && r.subject_id) {
+    const productIds = bundleCandidates(app, r.subject_id);
+    if (productIds.length < 2) throw conflict('These products have been bundled or changed since this suggestion was made. Refresh recommendations to see what still applies.');
+    action = { kind: 'open_pack', productIds };
+  }
   app.db.update('recommendations', id, { status, decided_at: new Date().toISOString() });
-  audit(app.db, actor, `recommendation.${status}`, 'recommendation', id, {});
+  audit(app.db, actor, `recommendation.${status}`, 'recommendation', id, { action: action.kind });
+  return { action };
 }
