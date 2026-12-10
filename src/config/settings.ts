@@ -210,8 +210,11 @@ export const SettingsSchema = z.object({
     nvidia: z.object({
       // The old default, meta/llama-3.1-70b-instruct, was retired (HTTP 410). IDs checked against
       // https://integrate.api.nvidia.com/v1/models on 2026-11-04.
-      model: z.string().min(1).default('nvidia/nemotron-3-ultra-550b-a55b'),
-      backupModels: backupModels.unwrap().default(() => ['minimaxai/minimax-m3.1-flash']),
+      // Owner's choice, 2026-12-09: Nemotron 3.5 Super first, Ultra as the first backup, then MiniMax. NVIDIA lists
+      // Super 3.5 only as this vision-language model (the id the picture-reading AI already uses); it takes plain
+      // text too, but no text call to it has been seen live yet. Settings → Check the free AIs tries it.
+      model: z.string().min(1).default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
+      backupModels: backupModels.unwrap().default(() => ['nvidia/nemotron-3-ultra-550b-a55b', 'minimaxai/minimax-m3.1-flash']),
       baseUrl: z.url().default('https://integrate.api.nvidia.com/v1'),
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),
