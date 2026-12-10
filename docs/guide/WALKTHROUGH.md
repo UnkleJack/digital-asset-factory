@@ -134,6 +134,14 @@ Every back-office screen also has a round **? Instructions** button in the botto
 | Failed or QA-failed | QA results |
 | Open opportunities | Research & opportunities |
 
+**Ask B.M.O.** (under the tiles). The same advisor as the arcade's B.M.O. screen, in back-office form, so you can ask for help without opening the arcade.
+- Type a question and press **Ask** (Enter sends, Shift+Enter starts a new line), or click one of the starter questions shown before you've asked anything.
+- B.M.O. answers only from what the factory has recorded, and says when it has no data. Questions about income, money owed or tax get "no data yet" until the factory holds that data.
+- When it suggests an action (make a world, add a task, start a product), the action shows as a card with **Yes, do it**, **Save for later** and **No**. Nothing happens until you press **Yes** on that card, and each card can be answered once.
+- **Saved ideas (N)** opens the ideas you saved, here or in the arcade (it's one list). **Do it** runs one once; **Discard** removes it.
+- **New chat** clears the conversation. The chat isn't saved when you leave the page. **Open in the arcade** opens HAPPY DAFFY.
+- It needs a working text AI provider. Without one it says so and links to Settings → AI providers.
+
 **Cards**
 - **Ready for review** lists the batches waiting for you. Click a batch name to review it, or click **All batches** to open the full list.
 - **Production** shows queued jobs, what's running now and the estimated AI cost over the last 30 days. Recent failures are listed underneath with their error. **Jobs** opens Production jobs.
