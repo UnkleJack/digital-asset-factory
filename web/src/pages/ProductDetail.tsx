@@ -124,7 +124,7 @@ function RegenerateWindow({ items, ai, typeName, current, onClose, onDone }: { i
       </>}
       {!onRework && <p className="small muted" style={{ marginTop: 0 }}>Makes a new version of v{current?.version_no} using your note. The current version stays as it is until you approve the new one.</p>}
       {busy && <div className="banner info">A newer version is being made right now. Check it in Batch approval when it is ready.</div>}
-      <label className="f">Note to the AI: what should change <span className="field-help">{onRework ? 'These notes (and the boxes) guide the new version.' : 'This note guides the new version.'} The AI checks the note first: say which part and what to change. Leave empty for a fresh try.</span>
+      <label className="f">Note to the AI: what should change <span className="field-help">{onRework ? 'These notes (and the boxes) guide the new version.' : 'This note guides the new version.'} Write it however you like; only keyboard-mash is sent back. Leave empty for a fresh try.</span>
         <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} placeholder="e.g. make the prompts on every page about fitness and healthy eating" />
       </label>
       <AiScopeNote ai={ai} typeName={typeName} />
@@ -324,7 +324,7 @@ function VariationEditor({ product, ai, spec, onClose, onDone }: { product: any;
       onDone(r.productId ?? null);
     }}>Create variation</ActionButton></>}>
       <p className="small muted" style={{ marginTop: 0 }}>A variation is a separate product linked to this one. It must differ in design, audience, theme, paper, license, settings or a note to the AI — a new title alone is not a variation.</p>
-      <label className="f">Note to the AI (optional)<span className="field-help">Tells the AI how the new product's words and listing should differ. The AI checks it first: say which part and what to change.</span>
+      <label className="f">Note to the AI (optional)<span className="field-help">Tells the AI how the new product's words and listing should differ. Write it however you like; only keyboard-mash is sent back.</span>
         <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="e.g. write it for new parents: prompts about sleep, feeding and small wins" />
       </label>
       <AiScopeNote ai={ai} typeName={label(product.product_type)} inVariation />

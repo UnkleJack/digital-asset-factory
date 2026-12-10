@@ -42,8 +42,8 @@ Each item is one slim line. **Review** opens it; **Close** folds it. An open ite
 | Button | What it does | Consequence |
 | --- | --- | --- |
 | **Approve for (marketplaces)** | Records your approval for this version and the ticked listings | Item moves to the Factory floor; Gumroad listings post only if you enabled auto-posting. Greyed out if QA failed, nothing is ticked, or warnings are not accepted; hover for the reason |
-| **Return for revision** | "What should change?" Your notes go to the generator for the next version | New version; note is AI-checked |
-| **Regenerate** | A fresh version with new random artwork; notes optional | New version. **Works with a blank note even with no AI key** (verified live) |
+| **Return for revision** | "What should change?" Your notes go to the generator for the next version | New version; any real words pass (only keyboard-mash is sent back, since 2026-12-09) |
+| **Regenerate** | A fresh version with new random artwork; notes optional, and any real words pass | New version. **Works with a blank note even with no AI key** (verified live) |
 | **Reject** | Marks the version rejected; it can never be published. Needs a reason saying *which part* is wrong and *what* is wrong | Irreversible for that version; note is AI-checked |
 | **Hold for research** | Parks the item with a note ("check what the top 5 sellers charge") | Not a decision; nothing changes; no learning. Any real decision or **Release** ends it |
 | **Edit…** | Opens the product page | Editing cancels an existing approval |

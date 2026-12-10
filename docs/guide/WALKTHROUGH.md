@@ -590,8 +590,8 @@ Each item is one slim line with its version, type, any decision so far, and stat
 
 **The buttons**
 - **Approve for (marketplaces)** records your approval for this version and the ticked listings. It's greyed out if QA failed, if no marketplace is ticked, or if there are warnings you haven't accepted. Hover over it to see why. After you approve, the product goes onto the Factory floor (if that's switched on), and if you turned on "Post automatically when I approve" for Gumroad, it gets posted.
-- **Return for revision** opens a box: "What should change?" Your notes go to the generator for the next version. Press **Send back with notes**.
-- **Regenerate** opens a box for optional notes. A fresh version is made with new random artwork. Press **Regenerate**.
+- **Return for revision** opens a box: "What should change?" Your notes go to the generator for the next version. Any real words pass, as short or as rough as you like; only keyboard-mash is sent back. Press **Send back with notes**.
+- **Regenerate** opens a box for optional notes. A fresh version is made with new random artwork. Any real words pass here too. Press **Regenerate**.
 - **Reject** opens a box for your reason (it has to say which part is wrong and what is wrong with it). The version is marked rejected and can never be published. Press **Reject version**.
 - **Hold for research** (next to Reject) parks the item with a note about what you are waiting to find out, for example "check what the top 5 sellers charge". It is not a decision: nothing is approved or rejected, nothing about the product changes, and the Factory learns nothing from it. The item stays in its batch with a blue "On hold for research" banner and a **Release** button. Approving, rejecting, returning or regenerating it also ends the hold. Only a finished version waiting for review can be held. The note box on the button says **Change hold note** while it's on hold.
 - **Edit…** opens the product page.

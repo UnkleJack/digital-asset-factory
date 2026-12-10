@@ -122,7 +122,7 @@ function Workbench({ item, onDone }: { item: Item; onDone: () => void }) {
       <div className="wb-actions">
         {item.latest && !item.current && <p className="small" style={{ marginTop: 0 }}>This is an older version. The product is now on v{item.latest.versionNo} ({label(item.latest.status)}); fixes start from that one.</p>}
         {busy && <div className="banner info">A newer version is being made right now. Check it in Batch approval when it is ready.</div>}
-        <label className="f">What should change <span className="field-help">These notes (and the boxes) guide the new version. The AI checks them first: say which part and what is wrong. Leave empty for a fresh try.</span>
+        <label className="f">What should change <span className="field-help">These notes (and the boxes) guide the new version. Write it however you like; only keyboard-mash is sent back. Leave empty for a fresh try.</span>
           <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} />
         </label>
         <div className="row" style={{ flexWrap: 'wrap' }}>

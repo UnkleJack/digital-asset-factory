@@ -1,7 +1,8 @@
 // Checks that a review note (a reject reason, a "what should change", a Rework note, a lesson) is real,
 // specific writing the Factory can learn from: it must say which part is wrong and what is wrong with it.
 //
-// Every note goes through the AI (owner, 2026-11-09). Plain keyboard-mash is refused before the AI sees it.
+// Every note goes through the AI (owner, 2026-11-09), except a soft kick-back (Regenerate, Return for revision), which
+// only has to be real words (owner, 2026-12-09; SOFT_KICKBACKS). Plain keyboard-mash is refused before the AI sees it.
 // When the AI can't be reached (no key, out of quota, offline) the answer is "unavailable" and the caller
 // queues the note (reasonQueue.ts) to be checked once the AI is back.
 import { z } from 'zod';
@@ -36,6 +37,15 @@ const Verdict = z.object({
 const FRIENDLY = 'Please write an actual reason in plain words, so the AI can learn from it.';
 
 /**
+ * Notes that only ask for another try. Owner, 2026-12-09: "i need the rules relaxed a lot on what qualifies for this
+ * part to get a soft kick back" (a Regenerate note "Redo it, i am not sure why its getting kicked back" was held up).
+ * Regenerate and Return for revision (and a Make variation note, which is a revision note) only have to be real
+ * words: keyboard-mash is still turned away, and nothing else is judged. Reject, Rework notes, lessons, dismissals and
+ * drops are unchanged; a Reject still has to say which part is wrong and what is wrong with it.
+ */
+export const SOFT_KICKBACKS: ReadonlySet<ReasonKind> = new Set<ReasonKind>(['regenerate_requested', 'revision_requested']);
+
+/**
  * Two kinds of note are not about a defect in a product, so the "which part is wrong" rule must not be applied to them.
  * Before this, only "dismiss" had an exemption. A "drop" reason was judged like a product defect, and the AI answered
  * "What part of the product had an issue?" to someone giving up a refused note, so a refused note could not be dropped
@@ -67,6 +77,9 @@ export async function checkReason(app: AppContext, text: string, kind: ReasonKin
   if (!t) return { status: 'refused', message: 'Write a reason first.', checkedBy: 'built-in' };
   // Plain keyboard-mash is refused here without asking the AI.
   if (obviousGibberish(t)) return { status: 'refused', message: `That doesn't read as real words. ${FRIENDLY}`, checkedBy: 'built-in' };
+  // A soft kick-back (Regenerate, Return for revision) needs no more than real words. No AI is asked, so it is never
+  // refused for being vague and never waits in line when the AI is down.
+  if (SOFT_KICKBACKS.has(kind)) return { status: 'ok' };
   const mode = await quickCheckMode(app).catch(() => ({ mode: 'deterministic' as const }));
   if (mode.mode !== 'ai') return { status: 'unavailable', why: 'No AI provider is set up (Settings → AI).' };
   try {

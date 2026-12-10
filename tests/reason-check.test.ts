@@ -162,6 +162,29 @@ test('a drop reason is not judged as a product defect (seen 2026-12-09: "What pa
   assert.equal(systems.length, 3, 'only the three real reasons reached the AI');
 });
 
+test('soft kick-backs (Regenerate, Return for revision) only need real words; everything else is unchanged (owner, 2026-12-09)', async () => {
+  // An AI that would refuse every note as vague.
+  const prompts = standInAi(() => ({ intelligible: true, usable: false, tip: 'Which part is wrong?' }));
+  const rough = ['redo it', 'make it nicer', 'i am not sure why its getting kicked back, just try again', 'Itws still kicking back my excuse but this is good enough to regenerate'];
+  for (const kind of ['regenerate_requested', 'revision_requested'] as const) {
+    for (const note of rough) assert.deepEqual(await checkReason(app, note, kind), { status: 'ok' }, `${kind}: ${note}`);
+    // Keyboard-mash and an empty note are still turned away.
+    for (const junk of ['asdfgh', 'qwerty qwerty', 'jjjjjjj', '   ']) assert.equal((await checkReason(app, junk, kind)).status, 'refused', `${kind}: "${junk}"`);
+  }
+  assert.equal(prompts.length, 0, 'the AI is never asked about a soft kick-back');
+
+  // The strict kinds still ask the AI, and the same vague words are refused there.
+  for (const kind of ['rejected', 'note', 'lesson', 'dismiss', 'drop'] as const) {
+    assert.equal((await checkReason(app, 'make it nicer', kind)).status, 'refused', kind);
+  }
+  assert.equal(prompts.length, 5, 'one AI call for each strict kind');
+
+  // With no AI at all a soft kick-back still goes through, while a Reject has to wait for the AI.
+  (app as unknown as { providers: { text: unknown } }).providers = { ...app.providers, text: { ...app.providers.text, isConfigured: async () => false } };
+  assert.deepEqual(await checkReason(app, 'redo it', 'regenerate_requested'), { status: 'ok' });
+  assert.equal((await checkReason(app, 'the title on the cover is too small', 'rejected')).status, 'unavailable');
+});
+
 test('the red error says a refusal once, not twice (the "(reason: …)" repeat on a refused drop)', () => {
   const msg = "That's not specific enough yet. What part of the product had an issue?";
   // The server sends the same sentence as the message and as the one detail line.
@@ -194,7 +217,7 @@ test('routes: refused notes are 422 and change nothing; with the AI down they co
   }
 });
 
-test('rework regenerate: notes go through the AI too; a fresh try skips the check (owner, 2026-12-08)', async () => {
+test('rework regenerate: any real words pass without asking the AI; keyboard-mash is refused (owner, 2026-12-09)', async () => {
   const server: FastifyInstance = await buildServer({ app, worker: null as never, scheduler: null, port: 4398, startedAt: new Date() });
   // A product whose only version failed, so it sits on the Rework list.
   const failedProduct = () => {
@@ -207,19 +230,23 @@ test('rework regenerate: notes go through the AI too; a fresh try skips the chec
     const H = { host: '127.0.0.1:4398', 'x-daf-client': '1', 'content-type': 'application/json' };
     const post = (url: string, body: unknown) => server.inject({ method: 'POST', url, headers: H, payload: JSON.stringify(body) });
 
-    // Vague notes: refused with the AI's tip, nothing is made.
-    const prompts = standInAi((p) => p.includes('"""make it better"""') ? { intelligible: true, usable: false, tip: 'Which part? e.g. the word list on page 2.' } : PASS);
+    // An AI that would refuse everything as vague: it is never asked, because a soft kick-back only has to be real words.
+    const prompts = standInAi(() => ({ intelligible: true, usable: false, tip: 'Which part? e.g. the word list on page 2.' }));
     const a = failedProduct();
-    const bad = await post(`/api/rework/${a.versionId}/regenerate`, { notes: 'make it better' });
+
+    // Keyboard-mash is still turned away, and nothing is made.
+    const bad = await post(`/api/rework/${a.versionId}/regenerate`, { notes: 'qwerty qwerty' });
     assert.equal(bad.statusCode, 422);
-    assert.match(bad.body, /word list on page 2/);
+    assert.match(bad.body, /real words/);
     assert.equal(versions(a.productId), 1, 'nothing was made');
 
-    // Specific notes: pass, and the new version is made from them.
-    const ok = await post(`/api/rework/${a.versionId}/regenerate`, { notes: 'The word list font on page 2 is too thin to read' });
+    // The owner's own note from 2026-12-09, vague and rambling but real words: it goes through and reaches the new version.
+    const rough = 'Redo it, i am not sure why its getting kicked back, but try to redo it Itws still kicking back my excuse but this is a good enough reason, to kick it back and try to regenerate';
+    const ok = await post(`/api/rework/${a.versionId}/regenerate`, { notes: rough });
     assert.equal(ok.statusCode, 200);
     assert.ok(ok.json().newVersionId);
-    assert.equal(app.db.value('SELECT revision_notes FROM product_versions WHERE id = ?', ok.json().newVersionId), 'The word list font on page 2 is too thin to read');
+    assert.equal(app.db.value('SELECT revision_notes FROM product_versions WHERE id = ?', ok.json().newVersionId), rough);
+    assert.equal(prompts.length, 0, 'the AI was not asked');
 
     // Empty notes are a fresh try: no AI call.
     const b = failedProduct();
@@ -229,20 +256,14 @@ test('rework regenerate: notes go through the AI too; a fresh try skips the chec
     assert.ok(fresh.json().newVersionId);
     assert.equal(prompts.length, before, 'a fresh try is not checked');
 
-    // AI down: the regenerate waits in line, nothing is made, and it happens once the AI passes the notes.
+    // AI down: it no longer matters. The regenerate is made at once and never waits in line.
     (app as unknown as { providers: { text: unknown } }).providers = { ...app.providers, text: { ...app.providers.text, isConfigured: async () => false } };
     const c = failedProduct();
-    const waiting = await post(`/api/rework/${c.versionId}/regenerate`, { notes: 'The maze walls on page 1 are too faint to see' });
-    assert.equal(waiting.json().queued, true);
-    assert.equal(versions(c.productId), 1);
-    assert.equal((await post(`/api/rework/${c.versionId}/regenerate`, { notes: 'The maze walls on page 1 are too faint to see' })).statusCode, 409, 'no second one while the first waits');
-    const q = listReasonQueue(app).find((x) => x.target === c.versionId)!;
-    assert.equal(q.kind, 'regenerate_requested');
-    standInAi(() => PASS);
-    makeDue();
-    const done = await processReasonQueue(app);
-    assert.equal(done.applied, 1);
-    assert.equal(versions(c.productId), 2, 'made once the AI passed the notes');
+    const now = await post(`/api/rework/${c.versionId}/regenerate`, { notes: 'The maze walls on page 1 are too faint to see' });
+    assert.equal(now.statusCode, 200);
+    assert.equal(now.json().queued, undefined, 'not queued');
+    assert.equal(versions(c.productId), 2, 'made at once, with the AI down');
+    assert.equal(listReasonQueue(app).length, 0, 'nothing waits in line');
   } finally {
     await server.close();
   }
@@ -261,7 +282,8 @@ test('note to the AI on any product: Redo with a note and Make variation (owner,
     const H = { host: '127.0.0.1:4399', 'x-daf-client': '1', 'content-type': 'application/json' };
     const post = (url: string, body: unknown) => server.inject({ method: 'POST', url, headers: H, payload: JSON.stringify(body) });
     const get = (url: string) => server.inject({ method: 'GET', url, headers: H });
-    standInAi((p) => p.includes('"""make it nicer"""') ? { intelligible: true, usable: false, tip: 'Which part? e.g. the word lists.' } : PASS);
+    // An AI that would refuse everything as vague. Regenerate and variation notes never ask it (owner, 2026-12-09).
+    const prompts = standInAi(() => ({ intelligible: true, usable: false, tip: 'Which part? e.g. the word lists.' }));
 
     // The product page says what the AI can change on this kind of product.
     const ws = finished();
@@ -276,19 +298,20 @@ test('note to the AI on any product: Redo with a note and Make variation (owner,
     assert.equal(app.db.value('SELECT revision_notes FROM product_versions WHERE id = ?', redo.json().newVersionId), 'Use animal words in every word list');
     assert.match(app.db.value<string>('SELECT b.name FROM approval_items i JOIN approval_batches b ON b.id = i.batch_id WHERE i.version_id = ?', redo.json().newVersionId)!, /^Redo — /);
 
-    // Make variation with a note: refused notes make nothing.
+    // Make variation with a note: keyboard-mash makes nothing.
     const src = finished();
     const before = count('SELECT count(*) FROM products');
-    const bad = await post(`/api/products/${src.productId}/variations`, { note: 'make it nicer' });
+    const bad = await post(`/api/products/${src.productId}/variations`, { note: 'qwerty qwerty' });
     assert.equal(bad.statusCode, 422);
     assert.equal(count('SELECT count(*) FROM products'), before, 'nothing was made');
 
-    // A passing note alone is a variation on a product whose words the AI writes, and it reaches the new product's first version.
-    const ok = await post(`/api/products/${src.productId}/variations`, { note: 'Word lists about ocean animals for kids' });
+    // Any real words pass, even a vague note, on a product whose words the AI writes, and it reaches the new product's first version.
+    const ok = await post(`/api/products/${src.productId}/variations`, { note: 'make it nicer' });
     assert.equal(ok.statusCode, 200, ok.body);
     assert.ok(ok.json().batchId);
     assert.ok(ok.json().axes.includes('AI note'));
-    assert.equal(app.db.value('SELECT revision_notes FROM product_versions WHERE id = ?', ok.json().versionId), 'Word lists about ocean animals for kids');
+    assert.equal(app.db.value('SELECT revision_notes FROM product_versions WHERE id = ?', ok.json().versionId), 'make it nicer');
+    assert.equal(prompts.length, 0, 'the AI was never asked');
 
     // On a mandala the AI only writes the listing, so a note alone is not a variation.
     const m = await post(`/api/products/${mandala.productId}/variations`, { note: 'Use a flower theme for the listing words' });
@@ -299,18 +322,15 @@ test('note to the AI on any product: Redo with a note and Make variation (owner,
     const plain = await post(`/api/products/${src.productId}/variations`, { paper: { size: 'a4' } });
     assert.equal(plain.statusCode, 200, plain.body);
 
-    // AI down: the variation waits in line and is made once the AI passes the note.
+    // AI down: no longer matters. The variation is made at once and never waits in line.
     (app as unknown as { providers: { text: unknown } }).providers = { ...app.providers, text: { ...app.providers.text, isConfigured: async () => false } };
     const src2 = finished();
-    const waiting = await post(`/api/products/${src2.productId}/variations`, { note: 'Word lists about farm animals for kids' });
-    assert.equal(waiting.json().queued, true);
-    const q = listReasonQueue(app).find((x) => x.target === src2.productId)!;
-    assert.equal(q.kind, 'variation');
     const n = count('SELECT count(*) FROM products') ?? 0;
-    standInAi(() => PASS);
-    makeDue();
-    assert.equal((await processReasonQueue(app)).applied, 1);
-    assert.equal(count('SELECT count(*) FROM products'), n + 1, 'made once the AI passed the note');
+    const now = await post(`/api/products/${src2.productId}/variations`, { note: 'Word lists about farm animals for kids' });
+    assert.equal(now.statusCode, 200, now.body);
+    assert.equal(now.json().queued, undefined, 'not queued');
+    assert.equal(count('SELECT count(*) FROM products'), n + 1, 'made at once, with the AI down');
+    assert.equal(listReasonQueue(app).length, 0, 'nothing waits in line');
   } finally {
     await server.close();
   }
