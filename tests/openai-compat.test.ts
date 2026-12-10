@@ -337,11 +337,11 @@ test('which failures try the next model at the same provider', () => {
   for (const k of ['auth', 'rate_limit', 'connection', 'invalid_output', 'unconfigured', 'budget_exceeded'] as const) assert.equal(next(k), false, k);
 });
 
-test('owner defaults: NVIDIA Nemotron 3 Ultra first with MiniMax behind it, Groq never the first backup', () => {
+test('owner defaults: NVIDIA Nemotron 3.5 Super first, then Ultra, then MiniMax; Groq never the first backup', () => {
   const g = SettingsSchema.parse({}).generation;
   assert.equal(g.textProvider, 'nvidia');
-  assert.equal(g.nvidia.model, 'nvidia/nemotron-3-ultra-550b-a55b');
-  assert.deepEqual(g.nvidia.backupModels, ['minimaxai/minimax-m3.1-flash']);
+  assert.equal(g.nvidia.model, 'nvidia/nemotron-3.5-super-vl-120b-a12b');
+  assert.deepEqual(g.nvidia.backupModels, ['nvidia/nemotron-3-ultra-550b-a55b', 'minimaxai/minimax-m3.1-flash']);
   const backups = g.fallbackOrder.filter((id) => id !== g.textProvider);
   assert.notEqual(backups[0], 'groq');
   assert.ok(backups.indexOf('groq') > backups.indexOf('gemini'));

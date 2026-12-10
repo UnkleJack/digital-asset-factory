@@ -44,7 +44,8 @@ export async function apiFull<T = any>(path: string, opts: { method?: string; bo
 
 export function errorText(err: unknown): string {
   if (err instanceof ApiError) {
-    const d = Array.isArray(err.details) ? err.details.map((x: any) => (x.field ? `${x.field}: ${x.message}` : x.message ?? JSON.stringify(x))).join('; ') : '';
+    // A detail that only says the main message again adds nothing ("X. (reason: X.)" on a refused note), so it is left out.
+    const d = Array.isArray(err.details) ? err.details.filter((x: any) => x?.message !== err.message).map((x: any) => (x.field ? `${x.field}: ${x.message}` : x.message ?? JSON.stringify(x))).join('; ') : '';
     return d ? `${err.message} (${d})` : err.message;
   }
   return err instanceof Error ? err.message : String(err);

@@ -10,6 +10,7 @@ import { buildServer } from '../src/server/app.ts';
 import { checkReason, obviousGibberish } from '../src/engine/approval/reasonCheck.ts';
 import { submitWithReason, processReasonQueue, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote } from '../src/engine/approval/reasonQueue.ts';
 import { createProduct } from '../src/engine/specification/service.ts';
+import { ApiError, errorText } from '../web/src/api.ts';
 import { tempDir } from './helpers.ts';
 
 let app: App;
@@ -127,6 +128,50 @@ test('queue: dropping a refused note needs a reason the AI accepts, and the AI m
   assert.equal(listReasonQueue(app).length, 0);
   assert.equal(app.db.value('SELECT drop_reason FROM reason_queue WHERE id = ?', id), 'I wrote a better lesson for this myself');
   assert.equal(app.db.value('SELECT count(*) FROM note_lessons'), 0, 'the action did not happen');
+});
+
+test('a drop reason is not judged as a product defect (seen 2026-12-09: "What part of the product had an issue?")', async () => {
+  const systems: string[] = [];
+  const standIn = {
+    ...app.providers.text,
+    id: 'standin',
+    isConfigured: async () => true,
+    model: () => 'stand-in-model',
+    generateStructured: async (req: { schema: { parse: (x: unknown) => unknown }; system: string }) => {
+      systems.push(req.system);
+      return { data: req.schema.parse(PASS), usage: { inputTokens: 10, outputTokens: 10, images: null }, model: 'stand-in-model', servedByFallback: false };
+    },
+  } as unknown as TextProviderLike;
+  (app as unknown as { providers: { text: TextProviderLike } }).providers = { ...app.providers, text: standIn };
+
+  const reason = 'I approved a newer version that fixed this, so the old request no longer applies';
+  assert.deepEqual(await checkReason(app, reason, 'drop', { title: 'Geometric Op Art Coloring Pages' }), { status: 'ok' });
+  assert.deepEqual(await checkReason(app, reason, 'dismiss'), { status: 'ok' });
+  assert.deepEqual(await checkReason(app, 'the title on the cover is too small', 'rejected'), { status: 'ok' });
+  const [drop, dismiss, rejected] = systems;
+  assert.match(drop!, /giving up an earlier review action/);
+  assert.match(drop!, /must never ask which part of the product is wrong/);
+  assert.match(dismiss!, /about a suggestion, not a product/);
+  assert.doesNotMatch(dismiss!, /giving up an earlier review action/);
+  // Product notes keep the strict rule, with neither exemption.
+  assert.doesNotMatch(rejected!, /giving up an earlier review action|about a suggestion, not a product/);
+  assert.match(rejected!, /names WHAT is wrong/);
+  // Nothing was loosened: junk is still refused before the AI, and a drop with no reason is still refused.
+  assert.equal((await checkReason(app, 'asdfgh', 'drop')).status, 'refused');
+  assert.equal((await checkReason(app, '   ', 'drop')).status, 'refused');
+  assert.equal(systems.length, 3, 'only the three real reasons reached the AI');
+});
+
+test('the red error says a refusal once, not twice (the "(reason: …)" repeat on a refused drop)', () => {
+  const msg = "That's not specific enough yet. What part of the product had an issue?";
+  // The server sends the same sentence as the message and as the one detail line.
+  assert.equal(errorText(new ApiError(msg, 422, 'validation_error', [{ field: 'reason', message: msg }])), msg);
+  // A different detail is still shown, and so are the rest when only one repeats the message.
+  assert.equal(errorText(new ApiError('Invalid product', 422, 'validation_error', [{ field: 'productType', message: 'Required' }])), 'Invalid product (productType: Required)');
+  assert.equal(errorText(new ApiError('Bad', 422, 'validation_error', [{ field: 'a', message: 'Bad' }, { field: 'b', message: 'Too long' }])), 'Bad (b: Too long)');
+  // No details, and details that are not a list, are unchanged.
+  assert.equal(errorText(new ApiError('Nope', 404, 'not_found', null)), 'Nope');
+  assert.equal(errorText(new Error('plain')), 'plain');
 });
 
 test('routes: refused notes are 422 and change nothing; with the AI down they come back queued', async () => {

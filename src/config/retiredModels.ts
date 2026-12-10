@@ -20,7 +20,7 @@ export const RETIRED_MODELS: Partial<Record<ModelSlot, Record<string, { use: str
     'llama-3.3-70b-versatile': { use: 'openai/gpt-oss-120b', why: 'Groq shut it down on 2026-08-16 and names openai/gpt-oss-120b as the replacement' },
   },
   nvidia: {
-    'meta/llama-3.1-70b-instruct': { use: 'nvidia/nemotron-3-ultra-550b-a55b', why: 'NVIDIA retired it (HTTP 410, checked 2026-11-04)' },
+    'meta/llama-3.1-70b-instruct': { use: 'nvidia/nemotron-3.5-super-vl-120b-a12b', why: 'NVIDIA retired it (HTTP 410, checked 2026-11-04)' },
   },
   'vision:nvidia': {
     'meta/llama-3.2-90b-vision-instruct': { use: 'nvidia/nemotron-3.5-super-vl-120b-a12b', why: 'NVIDIA retired it (HTTP 410, checked 2026-12-06)' },
