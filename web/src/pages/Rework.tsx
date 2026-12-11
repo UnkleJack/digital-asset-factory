@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { api, useApi } from '../api.ts';
+import { Link, useSearchParams } from 'react-router';
+import { api, assetUrl, useApi } from '../api.ts';
+import { usePreviews } from '../previews.tsx';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, ShowDone, usePreview } from '../compact.tsx';
-import { ActionButton, Async, Card, Empty, PageHead, Pill } from '../ui.tsx';
+import { ActionButton, AssetImg, Async, Card, Empty, PageHead, Pill } from '../ui.tsx';
 import { ago, label } from '../format.ts';
 import { WaitingNotes, sentText } from '../waitingNotes.tsx';
 import { SavedBoxes, type SavedBox } from '../reviewBoxes.tsx';
 import { useToast } from '../ui.tsx';
+import { REWORK_REASON as REASON, regenerateLabel, regenerateReworkItem } from '../regenerate.ts';
 
 type Item = {
   versionId: string; productId: string; title: string; productType: string; category: string | null; versionNo: number; versions: number; current: boolean;
   status: string; reason: string; at: string; notes: string; marketplaces: string[]; checks: string[]; severity: 'hard' | 'warning' | null; error: string | null; thumb: string | null; fixedAt: string | null;
+  fixedBy: string | null; pages: string[]; latest: { versionNo: number; status: string } | null;
   myNotes: { id: string; notes: string; at: string }[];
   boxes: SavedBox[];
 };
@@ -37,20 +40,23 @@ function sorted(items: Item[], by: string): Item[] {
   });
 }
 
-const REASON: Record<string, string> = { failed: 'Production failed', qa_failed: 'Failed QA', rejected: 'Rejected', revision_requested: 'Returned for revision', regenerate_requested: 'Regenerated' };
-
 export function Rework() {
   const [showFixed, setShowFixed] = useState(false);
   const st = useApi<{ machine: Item[]; yours: Item[] }>(`/rework${showFixed ? '?showFixed=1' : ''}`, { poll: 10000 });
+  // /rework?type=… shows one product type only (from an accepted "Improve the template" suggestion, owner 2026-12-09).
+  const [sp, setSp] = useSearchParams();
+  const only = sp.get('type') ?? '';
+  const pick = (items: Item[]) => (only ? items.filter((i) => i.productType === only) : items);
   return (
     <div className="page">
-      <PageHead title="Rework" sub="Everything that was rejected or failed, in one place to work through. An item stays here until you press Mark fixed. Nothing is deleted." />
+      <PageHead title="Rework" sub="Everything rejected or failed. Press Fix it to see the pages beside your notes and fix it in one click." />
       <WaitingNotes />
       <div className="row" style={{ marginBottom: 12 }}><ShowDone value={showFixed} onChange={setShowFixed} text="Show items already marked fixed" /></div>
+      {only && <p className="small">Showing only <b>{label(only)}</b>. <button className="small" onClick={() => setSp(new URLSearchParams())}>Show everything</button></p>}
       <Async state={st}>{(d) => (
         <>
-          <Section title="Failed by the machine" help="Production that failed, and versions that failed a hard QA check." items={d.machine} reload={st.reload} empty="Nothing failed in the factory." />
-          <Section title="Rejected by you" help="Things you rejected, returned for revision or regenerated in Batch approval, older versions included." items={d.yours} reload={st.reload} empty="Nothing rejected." />
+          <Section title="Failed by the machine" help="Production that failed, and versions that failed a hard QA check." items={pick(d.machine)} reload={st.reload} empty="Nothing failed in the factory." />
+          <Section title="Rejected by you" help="Things you rejected, returned for revision or regenerated in Batch approval, older versions included." items={pick(d.yours)} reload={st.reload} empty="Nothing rejected." />
         </>
       )}</Async>
     </div>
@@ -63,6 +69,7 @@ function Section({ title, help, items, reload, empty }: { title: string; help: s
   const list = useMemo(() => sorted(items, by), [items, by]);
   const preview = usePreview();
   const [noteFor, setNoteFor] = useState<string | null>(null);
+  const [fixing, setFixing] = useState<string | null>(null);
   return (
     <Card className="rework-section" title={<>{title} <span className="small muted">({items.length})</span></>} actions={<select value={by} onChange={(e) => setBy(e.target.value)} aria-label={`Sort ${title}`}>{SORTS.map((s) => <option key={s.id} value={s.id}>{s.text}</option>)}</select>}>
       <p className="small muted" style={{ marginTop: 0 }}>{help}</p>
@@ -75,23 +82,64 @@ function Section({ title, help, items, reload, empty }: { title: string; help: s
               actions={<>
                 {i.severity && <Pill value={i.severity === 'hard' ? 'failed' : 'passed_with_warnings'} text={i.severity === 'hard' ? 'Hard failure' : 'Warnings'} />}
                 <button className="small" aria-expanded={noteFor === i.versionId} onClick={() => setNoteFor(noteFor === i.versionId ? null : i.versionId)}>{noteFor === i.versionId ? 'Cancel note' : 'Add note'}</button>
+                {!i.fixedAt && <button className={`small${fixing === i.versionId ? '' : ' primary'}`} aria-expanded={fixing === i.versionId} onClick={() => setFixing(fixing === i.versionId ? null : i.versionId)}>{fixing === i.versionId ? 'Close' : 'Fix it'}</button>}
                 <PreviewButton open={preview.open === i.versionId} disabled={!i.thumb} onClick={() => preview.toggle(i.versionId)} />
                 <Link className="btn small" to={`/products/${i.productId}`}>Open</Link>
                 {i.fixedAt
                   ? <ActionButton className="small" onClick={async () => { await api(`/rework/${i.versionId}/fixed`, { method: 'DELETE' }); reload(); }}>Put back</ActionButton>
-                  : <ActionButton className="small primary" onClick={async () => { await api(`/rework/${i.versionId}/fixed`, { body: {} }); reload(); }} successText="Marked fixed">Mark fixed</ActionButton>}
+                  : <ActionButton className="small" onClick={async () => { await api(`/rework/${i.versionId}/fixed`, { body: {} }); reload(); }} successText="Marked fixed" title="Take it off this list by hand. It also happens by itself once a newer version of the product is approved.">Mark fixed</ActionButton>}
               </>}>
               {(i.notes || i.error) && <div className="small" style={{ marginTop: 4 }}>{i.notes ? <>Your notes: “{i.notes}”</> : <span style={{ color: 'var(--bad)' }}>{i.error}</span>}</div>}
               <SavedBoxes boxes={i.boxes} />
               {i.myNotes.map((n) => <div key={n.id} className="small" style={{ marginTop: 2 }}>Note {ago(n.at)}: “{n.notes}”</div>)}
               {noteFor === i.versionId && <AddNote versionId={i.versionId} onSaved={() => { setNoteFor(null); reload(); }} />}
-              {i.fixedAt && <div className="small muted">Marked fixed {ago(i.fixedAt)}</div>}
+              {fixing === i.versionId && <Workbench item={i} onDone={() => { setFixing(null); reload(); }} />}
+              {i.fixedAt && <div className="small muted">{i.fixedBy === 'auto' ? `Fixed by itself ${ago(i.fixedAt)}: a newer version was approved` : `Marked fixed ${ago(i.fixedAt)}`}</div>}
               {preview.open === i.versionId && <PreviewPane assets={[i.thumb]} alt={i.title} />}
             </CompactRow>
           ))}
         </CompactList>
       )}
     </Card>
+  );
+}
+
+/**
+ * The fix-it workbench (owner, 2026-12-05): the pages and your boxed notes on one side, one-click fixes on the other.
+ * Regenerate makes a new version (guided by the notes when there are any) and sends it to Batch approval; once you
+ * approve it, this item leaves the list by itself.
+ */
+function Workbench({ item, onDone }: { item: Item; onDone: () => void }) {
+  const toast = useToast();
+  const { openPreview } = usePreviews();
+  const [notes, setNotes] = useState([item.notes, ...item.myNotes.map((n) => n.notes)].filter(Boolean).join('\n'));
+  const busy = item.latest?.status === 'in_progress';
+  return (
+    <div className="workbench">
+      <div className="wb-pages">
+        {item.pages.length ? item.pages.map((id, n) => (
+          <button key={id} type="button" className="wb-page" onClick={() => openPreview({ key: `asset:${id}`, title: `${item.title}, page ${n + 1}`, url: assetUrl(id), kind: 'image' })} title="Open larger">
+            <AssetImg id={id} thumb={220} alt={`${item.title} page ${n + 1}`} />
+          </button>
+        )) : <p className="small muted">No page pictures for this version{item.error ? ': production stopped before pages were drawn.' : '.'}</p>}
+        <SavedBoxes boxes={item.boxes} />
+      </div>
+      <div className="wb-actions">
+        {item.latest && !item.current && <p className="small" style={{ marginTop: 0 }}>This is an older version. The product is now on v{item.latest.versionNo} ({label(item.latest.status)}); fixes start from that one.</p>}
+        {busy && <div className="banner info">A newer version is being made right now. Check it in Batch approval when it is ready.</div>}
+        <label className="f">What should change <span className="field-help">These notes (and the boxes) guide the new version. The AI checks them first: say which part and what is wrong. Leave empty for a fresh try.</span>
+          <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} />
+        </label>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <ActionButton className="primary" disabled={busy} onClick={async () => { toast((await regenerateReworkItem(item.versionId, notes)).message); onDone(); }}>{regenerateLabel(notes)}</ActionButton>
+          <Link className="btn" to={`/products/${item.productId}?open=content`}>Edit the words</Link>
+          <Link className="btn" to={`/products/${item.productId}?open=design`}>Change design or paper</Link>
+          <Link className="btn" to={`/products/${item.productId}?open=variation`}>Make a variation</Link>
+          <ActionButton className="danger" confirm={`Discard "${item.title}"? It is archived (not deleted) and can be restored from the Product library.`} onClick={async () => { await api(`/rework/${item.versionId}/discard`, { body: {} }); toast('Discarded (archived)'); onDone(); }}>Discard</ActionButton>
+        </div>
+        <p className="small muted" style={{ marginBottom: 0 }}>Whichever you pick, the new version is checked by QA and goes to Batch approval. When you approve it, this item leaves the list by itself.</p>
+      </div>
+    </div>
   );
 }
 

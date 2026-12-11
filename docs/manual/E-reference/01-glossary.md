@@ -9,7 +9,7 @@ Alphabetical. Each term is also explained where it first appears. **Verification
 - **API key.** A secret string that proves who you are to a service. Stored in the macOS Keychain; never in the database, logs or exports.
 - **Archive.** Hide a product under "Archived". Reversible with Restore.
 - **Audience.** Who a product is for (Students, Kids 4-8...). Steers tone, reading level and offline word lists.
-- **Audit trail.** The list of every recorded action (Settings → Logs & audit).
+- **Audit trail.** The list of every recorded action (Settings → System → Audit trail).
 - **Backlog.** On the Factory floor, approved products waiting for a cart.
 - **Batch.** A group of products awaiting review. One per production-plan run; one per manually made product.
 - **Brief.** Optional wording instructions to the AI (600 characters). Affects text only, and only when an AI key works.
@@ -23,7 +23,7 @@ Alphabetical. Each term is also explained where it first appears. **Verification
 
 **D–H**
 
-- **Daily call limit.** A cap on AI calls per provider per day (Settings → Generation → pacing) to stay inside free allowances.
+- **Daily call limit.** A cap on AI calls per provider per day (Settings → AI → Generation → pacing) to stay inside free allowances.
 - **Dated / undated.** A planner with real printed dates, or generic pages.
 - **Deliverable.** A file the customer receives, as opposed to internal files (marketing kit, manifest).
 - **Design system.** A set of colours, fonts and layout rules.

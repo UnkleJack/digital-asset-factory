@@ -28,6 +28,12 @@ export type ReworkItem = {
   /** First page preview, shown only when Preview is pressed. */
   thumb: string | null;
   fixedAt: string | null;
+  /** 'auto' when it was marked fixed because a newer version was approved; else who pressed Mark fixed. */
+  fixedBy: string | null;
+  /** Page previews (asset ids), for the workbench. */
+  pages: string[];
+  /** The product's newest version number, and its status, so the workbench can say where the fix is. */
+  latest: { versionNo: number; status: string } | null;
   /** Extra notes written on the Rework page ("Add note"), newest first. */
   myNotes: { id: string; notes: string; at: string }[];
   /** Boxes drawn on the page previews with your reject or revise notes. */
@@ -52,18 +58,21 @@ function qaFlags(app: AppContext, versionId: string): { checks: string[]; severi
  * rejected, returned for revision or regenerated. Older versions are included. An item leaves the list only
  * when it is marked fixed; `showFixed` brings those back.
  */
-export function reworkList(app: AppContext, opts: { showFixed?: boolean } = {}): { machine: ReworkItem[]; yours: ReworkItem[] } {
+export function reworkList(app: AppContext, opts: { showFixed?: boolean; productId?: string } = {}): { machine: ReworkItem[]; yours: ReworkItem[] } {
   const fixedFilter = opts.showFixed ? '' : 'AND m.version_id IS NULL';
+  // One product only (its detail page). The id is bound, never pasted into the SQL.
+  const productFilter = opts.productId ? 'AND v.product_id = ?' : '';
+  const productArgs = opts.productId ? [opts.productId] : [];
   const base = (extra = '') => `SELECT ${extra}v.id AS version_id, v.product_id, v.version_no, v.status, v.error, v.updated_at, p.title, p.product_type, p.current_version_id,
       (SELECT name FROM categories c WHERE c.id = p.category_id) AS category,
       (SELECT count(*) FROM product_versions v2 WHERE v2.product_id = p.id) AS versions,
       (SELECT a.id FROM assets a WHERE a.version_id = v.id AND a.role = 'preview' ORDER BY a.page_index LIMIT 1) AS thumb,
-      m.marked_at
+      m.marked_at, m.marked_by
     FROM product_versions v JOIN products p ON p.id = v.product_id LEFT JOIN rework_marks m ON m.version_id = v.id`;
-  type Row = { version_id: string; product_id: string; version_no: number; status: string; error: string | null; updated_at: string; title: string; product_type: string; current_version_id: string | null; category: string | null; versions: number; thumb: string | null; marked_at: string | null };
+  type Row = { version_id: string; product_id: string; version_no: number; status: string; error: string | null; updated_at: string; title: string; product_type: string; current_version_id: string | null; category: string | null; versions: number; thumb: string | null; marked_at: string | null; marked_by: string | null };
   const shape = (r: Row, reason: string, at: string, notes: string, marketplaces: string[]): ReworkItem => ({
     versionId: r.version_id, productId: r.product_id, title: r.title, productType: r.product_type, category: r.category, versionNo: r.version_no, versions: r.versions,
-    current: r.current_version_id === r.version_id, status: r.status, reason, at, notes, marketplaces, ...qaFlags(app, r.version_id), error: r.error, thumb: r.thumb, fixedAt: r.marked_at, myNotes: reviewNotesFor(app, r.version_id), boxes: boxesFor(app, r.version_id),
+    current: r.current_version_id === r.version_id, status: r.status, reason, at, notes, marketplaces, ...qaFlags(app, r.version_id), error: r.error, thumb: r.thumb, fixedAt: r.marked_at, fixedBy: r.marked_by, pages: app.db.all<{ id: string }>("SELECT id FROM assets WHERE version_id = ? AND role = 'preview' ORDER BY page_index LIMIT 6", r.version_id).map((a) => a.id), latest: app.db.get<{ versionNo: number; status: string }>('SELECT version_no AS versionNo, status FROM product_versions WHERE id = ?', r.current_version_id ?? '') ?? null, myNotes: reviewNotesFor(app, r.version_id), boxes: boxesFor(app, r.version_id),
   });
 
   const yours = app.db.all<Row & { decision: string; decided_at: string; notes: string; markets: string | null }>(
@@ -74,16 +83,28 @@ export function reworkList(app: AppContext, opts: { showFixed?: boolean } = {}):
         WHERE d.decision IN (${YOUR_DECISIONS}) AND d.decided_at = (SELECT max(d3.decided_at) FROM approval_decisions d3 WHERE d3.version_id = d.version_id AND d3.decision IN (${YOUR_DECISIONS}))
         GROUP BY d.version_id
       ) d ON d.version_id = v.id
-      WHERE 1 = 1 ${fixedFilter} ORDER BY d.decided_at DESC`,
+      WHERE 1 = 1 ${fixedFilter} ${productFilter} ORDER BY d.decided_at DESC`,
+    ...productArgs,
   ).map((r) => shape(r, r.decision, r.decided_at, r.notes, r.markets ? r.markets.split(',') : []));
 
   const machine = app.db.all<Row>(
     `${base()} WHERE v.status IN ('failed','qa_failed')
-      AND NOT EXISTS (SELECT 1 FROM approval_decisions d WHERE d.version_id = v.id AND d.decision IN (${YOUR_DECISIONS})) ${fixedFilter}
+      AND NOT EXISTS (SELECT 1 FROM approval_decisions d WHERE d.version_id = v.id AND d.decision IN (${YOUR_DECISIONS})) ${fixedFilter} ${productFilter}
       ORDER BY v.updated_at DESC`,
+    ...productArgs,
   ).map((r) => shape(r, r.status, r.updated_at, '', []));
 
   return { machine, yours };
+}
+
+/**
+ * The Rework items still waiting for one product, newest first (owner, 2026-12-07: "there should be a regenerate
+ * button on every item that needs to be edited, on their individual page"). Empty when nothing needs fixing, so the
+ * product page shows Regenerate only for products on the Rework list.
+ */
+export function reworkForProduct(app: AppContext, productId: string): ReworkItem[] {
+  const { machine, yours } = reworkList(app, { productId });
+  return [...machine, ...yours].sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /** How many items wait on the Rework page (for the menu count). */

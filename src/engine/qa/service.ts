@@ -1,5 +1,7 @@
+import { modelFileProblem } from '../producttypes/models.ts';
 import { basename } from 'node:path';
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString, PDFHexString } from 'pdf-lib';
+import { licenseStatus, NEEDS_REPACKAGING } from '../packaging/licenseCheck.ts';
 import { unzipSync, strFromU8 } from 'fflate';
 import type { AppContext } from '../../app/context.ts';
 import { productType } from '../producttypes/registry.ts';
@@ -207,6 +209,9 @@ export async function runDeliverableQa(app: AppContext, versionId: string): Prom
       } else if (a.kind === 'artwork_svg') {
         const t = buf.toString('utf8');
         if (!/^<svg[\s>]/.test(t) || !t.trimEnd().endsWith('</svg>') || !/viewBox="[\d.\s-]+"/.test(t) || /<script|on\w+=|href="(?!#)/i.test(t)) formatProblems.push(`${a.rel_path}: not a clean SVG`);
+      } else if (a.kind === 'model') {
+        const problem = modelFileProblem(buf, basename(a.rel_path));
+        if (problem) formatProblems.push(problem);
       } else if (a.mime === 'image/png' && !pngSize(buf)) formatProblems.push(`${a.rel_path}: not a valid PNG`);
     } catch (err) {
       formatProblems.push(`${a.rel_path}: ${errorMessage(err)}`);
@@ -220,7 +225,7 @@ export async function runDeliverableQa(app: AppContext, versionId: string): Prom
   add('provenance', 'hard', provOk && artNoProv.length === 0, provOk && !artNoProv.length ? `Provenance recorded for content and ${art.length} artwork file(s)` : 'Missing provenance metadata', { content: provOk, artwork: artNoProv });
 
   const aiImages = art.filter((a) => a.kind === 'artwork_png');
-  if (aiImages.length) {
+  if (aiImages.length && !def.colourArtwork) {
     const issues: string[] = [];
     for (const a of aiImages) {
       try {
@@ -263,12 +268,17 @@ export async function runReleaseQa(app: AppContext, versionId: string): Promise<
   const zip = assets.find((a) => a.kind === 'package_zip');
   const license = assets.find((a) => a.kind === 'license');
   add('license_present', 'hard', !!license && app.assets.exists(license), license ? 'License file included' : 'No license file');
-  // The classroom and commercial licenses ship with draft wording nobody has approved. Edit it in Settings → License text.
+  // The license in LICENSE.txt, inside the ZIP and on the PDF's last page must all match the current License text.
+  if (license) {
+    const lic = licenseStatus(app, versionId);
+    add('license_current', 'hard', lic.ok, lic.ok ? 'The license matches Settings → Selling → License text in LICENSE.txt, the ZIP and the PDF' : `This product ${NEEDS_REPACKAGING}: ${lic.problems.join('; ')}`, lic.problems);
+  }
+  // The classroom and commercial licenses ship with draft wording nobody has approved. Edit it in Settings → Selling → License text.
   const tier = getSpec(app.db, getVersion(app.db, versionId).spec_id).license_tier;
   if (tier !== 'personal') {
     const draft = tier === 'classroom' ? LICENSE_CLASSROOM_DRAFT : LICENSE_COMMERCIAL_DRAFT;
     const current = tier === 'classroom' ? s.licensing.classroomLicenseText : s.licensing.commercialLicenseText;
-    add('license_draft', 'warning', current !== draft, current !== draft ? `The ${tier} license text has been edited in Settings` : `This product ships the ${tier} license, and its wording in Settings → License text is still the unreviewed draft. Read it and change it to what you want buyers to be allowed to do.`);
+    add('license_draft', 'warning', current !== draft, current !== draft ? `The ${tier} license text has been edited in Settings` : `This product ships the ${tier} license, and its wording in Settings → Selling → License text is still the unreviewed draft. Read it and change it to what you want buyers to be allowed to do.`);
   }
   if (!zip || !app.assets.exists(zip)) add('package_zip', 'hard', false, 'No customer ZIP package');
   else {

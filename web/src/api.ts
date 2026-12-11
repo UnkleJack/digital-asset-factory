@@ -44,7 +44,8 @@ export async function apiFull<T = any>(path: string, opts: { method?: string; bo
 
 export function errorText(err: unknown): string {
   if (err instanceof ApiError) {
-    const d = Array.isArray(err.details) ? err.details.map((x: any) => (x.field ? `${x.field}: ${x.message}` : x.message ?? JSON.stringify(x))).join('; ') : '';
+    // A detail that only says the main message again adds nothing ("X. (reason: X.)" on a refused note), so it is left out.
+    const d = Array.isArray(err.details) ? err.details.filter((x: any) => x?.message !== err.message).map((x: any) => (x.field ? `${x.field}: ${x.message}` : x.message ?? JSON.stringify(x))).join('; ') : '';
     return d ? `${err.message} (${d})` : err.message;
   }
   return err instanceof Error ? err.message : String(err);
@@ -96,8 +97,14 @@ export function useApi<T = any>(path: string | null, opts: { poll?: number; keep
  * A list that starts with `pageSize` rows and grows by that much on each "Load more".
  * Polling refreshes only the rows already loaded. `path` must not carry its own `limit`.
  */
+/** Rows a list shows before "Load more": Settings → General → Behavior (owner, 2026-12-05). */
+let defaultPageSize = 50;
+export function setDefaultPageSize(n: number): void {
+  if ([25, 50, 100].includes(n)) defaultPageSize = n;
+}
+
 export function usePagedApi<T = any>(path: string | null, opts: { pageSize?: number; poll?: number } = {}) {
-  const size = opts.pageSize ?? 50;
+  const size = opts.pageSize ?? defaultPageSize;
   const [limit, setLimit] = useState(size);
   const base = useRef(path);
   if (base.current !== path) {

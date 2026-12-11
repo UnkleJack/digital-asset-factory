@@ -55,6 +55,45 @@ export function pinterestCopy(m: MarketingInput): string {
   return lines.join('\n');
 }
 
+/** One pin's text, as written into pinterest-copy.txt. */
+export interface PinCopy {
+  title: string;
+  description: string;
+  /** The tracking ending to add to the live listing link, starting with "?". */
+  tracking: string;
+}
+
+/**
+ * Reads pinterest-copy.txt back into its parts, for the Pin queue on the Publishing page. It reads the file this
+ * module writes (pinterestCopy above), so products packaged before the queue existed get a queue too.
+ */
+export function parsePinterestCopy(text: string): { pins: PinCopy[]; keywords: string[] } {
+  const pins: PinCopy[] = [];
+  const lines = text.split('\n');
+  let cur: Partial<PinCopy> | null = null;
+  let keywords: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^PIN \d+$/.test(line)) { cur = {}; continue; }
+    if (line.startsWith('Search words')) { keywords = (lines[i + 1] ?? '').split(',').map((k) => k.trim()).filter(Boolean); break; }
+    if (!cur) continue;
+    const m = line.match(/^(Title \(max 100 characters\)|Description|Tracking ending to add to your listing link): (.*)$/);
+    if (!m) continue;
+    if (m[1].startsWith('Title')) cur.title = m[2];
+    else if (m[1] === 'Description') cur.description = m[2];
+    else cur.tracking = m[2];
+    if (cur.title !== undefined && cur.description !== undefined && cur.tracking !== undefined) { pins.push(cur as PinCopy); cur = null; }
+  }
+  return { pins, keywords };
+}
+
+/** The live listing link with a pin's tracking ending on it, keeping any query the link already has. */
+export function withTracking(url: string, tracking: string): string {
+  const u = new URL(url);
+  for (const [k, v] of new URLSearchParams(tracking.replace(/^\?/, ''))) u.searchParams.set(k, v);
+  return u.toString();
+}
+
 export function launchEmail(m: MarketingInput): string {
   return [
     `LAUNCH EMAIL — ${m.title}`,

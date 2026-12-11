@@ -4,6 +4,7 @@ import { newId } from '../../core/ids.ts';
 import { hashObject } from '../../core/hash.ts';
 import { validation, notFound, conflict } from '../../core/errors.ts';
 import { audit, type AuditActor } from '../../logging/logger.ts';
+import { json } from '../../db/sqlite.ts';
 import { parseCsv } from '../producttypes/sheets.ts';
 import { productTypes, plannableTypes } from '../producttypes/registry.ts';
 
@@ -124,7 +125,47 @@ export function metrics(app: AppContext) {
     byCategory: app.db.all(`SELECT c.name AS category, o.source_kind, sum(CASE WHEN o.metric = 'orders' THEN o.value ELSE 0 END) AS orders, sum(CASE WHEN o.metric = 'revenue_cents' THEN o.value ELSE 0 END) AS revenue_cents
       FROM performance_observations o JOIN products p ON p.id = o.product_id LEFT JOIN categories c ON c.id = p.category_id GROUP BY c.name, o.source_kind`),
   };
-  return { production, listings, sales, note: 'Sales figures are grouped by source (marketplace API, CSV import, manual entry, estimate) and are never combined.' };
+  return { production, listings, sales, series: weeklySeries(app), note: 'Sales figures are grouped by source (marketplace API, CSV import, manual entry, estimate) and are never combined.' };
+}
+
+const WEEKS = 12;
+
+/** Monday 00:00 UTC of the week holding `d`. */
+function weekStart(d: Date): Date {
+  const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
+  return x;
+}
+
+/**
+ * The last 12 weeks, week by week, for the Analytics charts (owner, 2026-12-05: "charts"). Sales stay split by
+ * source, exactly like the tables: a CSV import and an estimate are never added together. A week with nothing in
+ * it is a real 0 (nothing was made or recorded), not a guess.
+ */
+export function weeklySeries(app: AppContext) {
+  const first = weekStart(app.clock.now());
+  first.setUTCDate(first.getUTCDate() - 7 * (WEEKS - 1));
+  const weeks = Array.from({ length: WEEKS }, (_, i) => new Date(first.getTime() + i * 7 * 86_400_000).toISOString().slice(0, 10));
+  const since = first.toISOString();
+  const idx = (iso: string) => Math.floor((Date.parse(iso) - first.getTime()) / (7 * 86_400_000));
+  const zeros = () => new Array<number>(WEEKS).fill(0);
+  const bucket = (rows: { at: string; n: number }[]) => {
+    const out = zeros();
+    for (const r of rows) { const i = idx(r.at); if (i >= 0 && i < WEEKS) out[i] += r.n; }
+    return out;
+  };
+  const made = bucket(app.db.all<{ at: string; n: number }>('SELECT created_at AS at, 1 AS n FROM product_versions WHERE created_at >= ?', since));
+  const approved = bucket(app.db.all<{ at: string; n: number }>("SELECT min(decided_at) AS at, 1 AS n FROM approval_decisions WHERE decision = 'approved' AND decided_at >= ? GROUP BY version_id", since));
+  const rejected = bucket(app.db.all<{ at: string; n: number }>("SELECT min(decided_at) AS at, 1 AS n FROM approval_decisions WHERE decision = 'rejected' AND decided_at >= ? GROUP BY version_id", since));
+  // A sales row covers a period; it is counted in the week its period ends.
+  const salesRows = app.db.all<{ source_kind: string; metric: string; at: string; n: number }>("SELECT source_kind, metric, period_end AS at, value AS n FROM performance_observations WHERE metric IN ('orders','revenue_cents') AND period_end >= ?", since.slice(0, 10));
+  const sales: Record<string, { orders: number[]; revenue_cents: number[] }> = {};
+  for (const r of salesRows) {
+    const s = (sales[r.source_kind] ??= { orders: zeros(), revenue_cents: zeros() });
+    const i = idx(r.at.length === 10 ? `${r.at}T12:00:00.000Z` : r.at);
+    if (i >= 0 && i < WEEKS) s[r.metric as 'orders' | 'revenue_cents'][i] += r.n;
+  }
+  return { weeks, made, approved, rejected, sales };
 }
 
 interface Rec {
@@ -135,6 +176,22 @@ interface Rec {
   confidence: number;
   subjectType: string | null;
   subjectId: string | null;
+}
+
+type KeyRow = { kind: string; subject_type: string | null; subject_id: string | null; title: string; evidence: string };
+
+/**
+ * What a suggestion is about, without its numbers: the kind and its subject (a category, a product type, a
+ * listing). "Try a small run" has no subject, so the product types it names stand in for one.
+ */
+export function recKey(r: KeyRow): string {
+  if (r.kind === 'run_experiment') return `run_experiment|${experimentTypes(r).join(',')}`;
+  return `${r.kind}|${r.subject_type ?? ''}|${r.subject_id ?? ''}`;
+}
+
+/** The product types a "Try a small run of …" suggestion names (the first three untried ones). */
+function experimentTypes(r: { evidence: string }): string[] {
+  return (json<{ untried?: string[] }>(r.evidence, {}).untried ?? []).slice(0, 3);
 }
 
 export function generateRecommendations(app: AppContext): { created: number; open: number } {
@@ -179,19 +236,217 @@ export function generateRecommendations(app: AppContext): { created: number; ope
   const untried = plannableTypes().filter((t) => !produced.has(t.id));
   if (untried.length) recs.push({ kind: 'run_experiment', title: `Try a small run of ${untried.slice(0, 3).map((t) => t.name.toLowerCase()).join(', ')}`, rationale: 'These product types have never been produced, so there is no evidence about them either way. A small test batch would create some.', evidence: { untried: untried.map((t) => t.id), note: 'No data — this is an experiment suggestion, not a demand signal.' }, confidence: 0.2, subjectType: null, subjectId: null });
 
+  // Dismiss hides a suggestion for good (owner, 2026-12-09), even when its numbers change later: a dismissed
+  // "Bundle 3 planners" also keeps "Bundle 5 planners" away. Undo on the Dismissed list brings it back.
+  // One card per thing (owner, 2026-12-09, "6 yes"): a suggestion is known by its kind and subject, not its
+  // wording. An open card gets the new numbers instead of a second card appearing beside it; an accepted one
+  // already counts what came of it, so no new card is made for the same thing; and an open card whose reason
+  // no longer holds is taken away. Open cards were never decided, so nothing the owner chose is lost.
+  const keyOf = (x: Rec) => recKey({ kind: x.kind, subject_type: x.subjectType, subject_id: x.subjectId, title: x.title, evidence: JSON.stringify(x.evidence) });
+  const decided = new Set(app.db.all<KeyRow>("SELECT kind, subject_type, subject_id, title, evidence FROM recommendations WHERE status IN ('dismissed','accepted')").map(recKey));
+  const fresh = new Map<string, Rec>();
+  for (const r of recs) if (!decided.has(keyOf(r)) && !fresh.has(keyOf(r))) fresh.set(keyOf(r), r);
   let created = 0;
-  for (const r of recs) {
-    const fingerprint = hashObject({ k: r.kind, s: r.subjectType, i: r.subjectId, t: r.title });
-    created += app.db.run(`INSERT OR IGNORE INTO recommendations (id, kind, title, rationale, evidence, confidence, subject_type, subject_id, fingerprint, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
-      newId('rec'), r.kind, r.title, r.rationale, JSON.stringify(r.evidence), r.confidence, r.subjectType, r.subjectId, fingerprint, new Date().toISOString()).changes;
-  }
+  let updated = 0;
+  let removed = 0;
+  const now = new Date().toISOString();
+  app.db.tx(() => {
+    // Open cards, newest first: the first of each key is kept, any older copies go.
+    const open = app.db.all<KeyRow & { id: string }>("SELECT id, kind, subject_type, subject_id, title, evidence FROM recommendations WHERE status = 'open' ORDER BY created_at DESC, id DESC");
+    const kept = new Map<string, string>();
+    for (const o of open) {
+      const k = recKey(o);
+      if (kept.has(k) || !fresh.has(k)) { app.db.run('DELETE FROM recommendations WHERE id = ?', o.id); removed++; continue; }
+      kept.set(k, o.id);
+    }
+    for (const [k, r] of fresh) {
+      const fingerprint = hashObject({ key: k });
+      const id = kept.get(k);
+      if (id) {
+        app.db.update('recommendations', id, { title: r.title, rationale: r.rationale, evidence: JSON.stringify(r.evidence), confidence: r.confidence, fingerprint });
+        updated++;
+      } else {
+        app.db.run(`INSERT INTO recommendations (id, kind, title, rationale, evidence, confidence, subject_type, subject_id, fingerprint, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
+          newId('rec'), r.kind, r.title, r.rationale, JSON.stringify(r.evidence), r.confidence, r.subjectType, r.subjectId, fingerprint, now);
+        created++;
+      }
+    }
+  });
+  if (removed) audit(app.db, 'system', 'recommendations.cleaned', 'recommendation', '', { removed, updated, created });
   return { created, open: app.db.value<number>("SELECT count(*) FROM recommendations WHERE status = 'open'") ?? 0 };
 }
 
-export function decideRecommendation(app: AppContext, id: string, status: 'accepted' | 'dismissed', actor: AuditActor = 'user'): void {
-  const r = app.db.get<{ status: string }>('SELECT status FROM recommendations WHERE id = ?', id);
+/** The approved, active products in a category that are not in any bundle yet: the ones a "Bundle …" suggestion counted. */
+export function bundleCandidates(app: AppContext, categoryId: string): string[] {
+  return app.db.all<{ id: string }>(`SELECT p.id FROM products p JOIN product_versions v ON v.id = p.current_version_id
+    WHERE p.category_id = ? AND p.status = 'active' AND p.product_type <> 'bundle' AND v.status = 'approved' AND p.id NOT IN (SELECT member_product_id FROM bundle_items)
+    ORDER BY p.created_at`, categoryId).map((r) => r.id);
+}
+
+/**
+ * What Accept does, so accepting a suggestion starts the work instead of only recording a choice
+ * (owner, 2026-12-08: "Accept actually does the work"). The web page carries out open_pack; retired is already done.
+ */
+export type AcceptAction =
+  | { kind: 'open_pack'; productIds: string[] }
+  | { kind: 'retired'; listingId: string }
+  /** Open the New product window filled in (owner, 2026-12-09, "1a"): nothing is made or spent until Start. */
+  | { kind: 'open_new'; productType?: string; category?: string }
+  /** Show that type's items on Rework, after a rule was added to Notes for the AI (owner, 2026-12-09, "2c"). */
+  | { kind: 'open_rework'; productType: string; lesson: string }
+  | { kind: 'none' };
+
+type DecideRow = { status: string; kind: Rec['kind']; subject_type: string | null; subject_id: string | null };
+
+export function getRecommendation(app: AppContext, id: string): DecideRow & { title: string } {
+  const r = app.db.get<DecideRow & { title: string }>('SELECT status, kind, subject_type, subject_id, title FROM recommendations WHERE id = ?', id);
   if (!r) throw notFound('Recommendation', id);
+  return r;
+}
+
+/**
+ * Accept or dismiss a suggestion. A dismissal's optional reason must already have passed the AI reason check
+ * (reasonQueue.ts sends it here once it has).
+ */
+export function decideRecommendation(app: AppContext, id: string, status: 'accepted' | 'dismissed', actor: AuditActor = 'user', dismissReason = ''): { action: AcceptAction } {
+  const r = getRecommendation(app, id);
   if (r.status !== 'open') throw conflict('This recommendation was already decided.');
-  app.db.update('recommendations', id, { status, decided_at: new Date().toISOString() });
-  audit(app.db, actor, `recommendation.${status}`, 'recommendation', id, {});
+  let action: AcceptAction = { kind: 'none' };
+  const now = new Date().toISOString();
+  app.db.tx(() => {
+    if (status === 'accepted' && r.kind === 'create_bundle' && r.subject_type === 'category' && r.subject_id) {
+      const productIds = bundleCandidates(app, r.subject_id);
+      if (productIds.length < 2) throw conflict('These products have been bundled or changed since this suggestion was made. Refresh recommendations to see what still applies.');
+      action = { kind: 'open_pack', productIds };
+    }
+    // Retire (owner, 2026-12-09: "ok"): the listing is marked retired here. It is not taken down on Etsy or
+    // Gumroad; the owner delists it there by hand.
+    if (status === 'accepted' && r.kind === 'retire_product' && r.subject_type === 'listing' && r.subject_id) {
+      const l = app.db.get<{ status: string }>('SELECT status FROM listings WHERE id = ?', r.subject_id);
+      if (!l) throw conflict('That listing no longer exists. Refresh recommendations to see what still applies.');
+      if (l.status !== 'retired') {
+        app.db.run("UPDATE listings SET status = 'retired', updated_at = ? WHERE id = ?", now, r.subject_id);
+        audit(app.db, actor, 'listing.retired', 'listing', r.subject_id, { from: l.status, by: 'recommendation', recommendationId: id });
+      }
+      action = { kind: 'retired', listingId: r.subject_id };
+    }
+    if (status === 'accepted' && r.kind === 'produce_more' && r.subject_id) {
+      const category = app.db.value<string>('SELECT name FROM categories WHERE id = ?', r.subject_id);
+      action = { kind: 'open_new', ...(category ? { category } : {}) };
+    }
+    if (status === 'accepted' && r.kind === 'run_experiment') {
+      const first = experimentTypes(getRow(app, id))[0];
+      action = { kind: 'open_new', ...(first ? { productType: first } : {}) };
+    }
+    if (status === 'accepted' && r.kind === 'improve_template' && r.subject_id) {
+      action = { kind: 'open_rework', productType: r.subject_id, lesson: addTemplateLesson(app, id, r.subject_id) };
+    }
+    app.db.update('recommendations', id, { status, decided_at: now, ...(status === 'dismissed' ? { dismiss_reason: dismissReason.trim().slice(0, 1000) } : {}) });
+    audit(app.db, actor, `recommendation.${status}`, 'recommendation', id, { action: action.kind, ...(dismissReason.trim() ? { reason: dismissReason.trim().slice(0, 1000) } : {}) });
+  });
+  return { action };
+}
+
+function getRow(app: AppContext, id: string): KeyRow {
+  return app.db.get<KeyRow>('SELECT kind, subject_type, subject_id, title, evidence FROM recommendations WHERE id = ?', id)!;
+}
+
+/**
+ * "Improve the template" accepted (owner, 2026-12-09, "2c"): a pinned rule goes into Notes for the AI, written
+ * from what the app actually saw (the QA messages that keep coming up, or how often review sent the type back),
+ * so the next products of that type come out better. The owner can edit, unpin or delete it there.
+ */
+function addTemplateLesson(app: AppContext, recId: string, productType: string): string {
+  const name = productTypes().find((t) => t.id === productType)?.name ?? productType;
+  const ev = json<{ topChecks?: { check_code: string }[]; decisions?: number; sentBack?: number }>(getRow(app, recId).evidence, {});
+  let text: string;
+  if (ev.topChecks?.length) {
+    const msgs = app.db.all<{ message: string; n: number }>(`SELECT r.message, count(*) AS n FROM qa_results r JOIN qa_runs q ON q.id = r.qa_run_id JOIN product_versions v ON v.id = q.version_id JOIN products p ON p.id = v.product_id
+      WHERE p.product_type = ? AND r.passed = 0 AND r.severity = 'hard' GROUP BY r.message ORDER BY n DESC LIMIT 2`, productType);
+    text = `${name}: QA keeps failing these, avoid them: ${msgs.map((m) => clip(m.message, 110)).join('; ') || ev.topChecks.map((c) => c.check_code).join(', ')}`;
+  } else {
+    text = `${name}: ${ev.sentBack ?? 'many'} of ${ev.decisions ?? 'the'} reviews sent this type back. Follow every owner note about ${name} before making one.`;
+  }
+  text = clip(text, 300);
+  const now = new Date().toISOString();
+  const same = app.db.value<string>('SELECT id FROM note_lessons WHERE text = ?', text);
+  if (same) app.db.update('note_lessons', same, { pinned: 1, updated_at: now });
+  else app.db.insert('note_lessons', { id: newId('lsn'), text, times: 1, source: 'ai', pinned: 1, created_at: now, updated_at: now });
+  audit(app.db, 'user', 'notes.lesson_added', 'note_lesson', same ?? '', { text, from: 'recommendation', recommendationId: recId });
+  return text;
+}
+
+/** Undo a dismissal from the Dismissed list: the suggestion is open again and can come back at refreshes. */
+export function undoDismiss(app: AppContext, id: string, actor: AuditActor = 'user'): void {
+  const r = app.db.get<KeyRow & { status: string }>('SELECT status, kind, subject_type, subject_id, title, evidence FROM recommendations WHERE id = ?', id);
+  if (!r) throw notFound('Recommendation', id);
+  if (r.status !== 'dismissed') throw conflict('Only a dismissed suggestion can be brought back.');
+  const k = recKey(r);
+  // An open card for the same thing already exists (made before Dismiss meant "for good"): keep that one.
+  const twin = app.db.all<KeyRow>("SELECT kind, subject_type, subject_id, title, evidence FROM recommendations WHERE status = 'open'").some((o) => recKey(o) === k);
+  if (twin) app.db.run('DELETE FROM recommendations WHERE id = ?', id);
+  else app.db.update('recommendations', id, { status: 'open', decided_at: null, dismiss_reason: '', fingerprint: hashObject({ key: k }) });
+  audit(app.db, actor, 'recommendation.undismissed', 'recommendation', id, {});
+}
+
+/**
+ * What came of an accepted suggestion since it was accepted (owner, 2026-12-09): products made, how many of them
+ * are approved, and their recorded orders (real sources only, never estimates). Counted from what happened after
+ * the Accept, so it is "since you accepted", not proof the suggestion caused it. Null where nothing is counted.
+ */
+export type Outcome = { made: number; approved: number; orders: number };
+
+export function recommendationOutcome(app: AppContext, r: KeyRow & { status: string; decided_at: string | null }): Outcome | null {
+  if (r.status !== 'accepted' || !r.decided_at) return null;
+  let where: string;
+  let args: unknown[];
+  if (r.kind === 'produce_more' && r.subject_id) { where = 'p.category_id = ?'; args = [r.subject_id]; }
+  else if (r.kind === 'improve_template' && r.subject_id) { where = 'p.product_type = ?'; args = [r.subject_id]; }
+  else if (r.kind === 'run_experiment') { const t = experimentTypes(r); if (!t.length) return null; where = `p.product_type IN (${t.map(() => '?').join(',')})`; args = t; }
+  else if (r.kind === 'create_bundle' && r.subject_id) {
+    where = "p.product_type = 'bundle' AND p.id IN (SELECT b.bundle_product_id FROM bundle_items b JOIN products m ON m.id = b.member_product_id WHERE m.category_id = ?)"; args = [r.subject_id];
+  } else return null;
+  const realSql = `o.source_kind IN (${REAL_SOURCES.map((x) => `'${x}'`).join(',')})`;
+  const row = app.db.get<Outcome>(`SELECT count(*) AS made,
+      coalesce(sum(CASE WHEN v.status = 'approved' THEN 1 ELSE 0 END), 0) AS approved,
+      coalesce(sum((SELECT coalesce(sum(o.value), 0) FROM performance_observations o WHERE o.product_id = p.id AND o.metric = 'orders' AND ${realSql})), 0) AS orders
+    FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE p.created_at > ? AND ${where}`, r.decided_at, ...args);
+  return row ? { made: row.made, approved: row.approved, orders: row.orders } : { made: 0, approved: 0, orders: 0 };
+}
+
+/** The suggestions list for the Analytics page, each with what came of it if it was accepted. */
+export function listRecommendations(app: AppContext, status?: string) {
+  const rows = app.db.all<Record<string, unknown> & KeyRow & { id: string; status: string; decided_at: string | null }>(`SELECT * FROM recommendations ${status ? 'WHERE status = ?' : ''} ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, confidence DESC, created_at DESC LIMIT 100`, ...(status ? [status] : []));
+  return rows.map((r) => ({ ...r, evidence: json(r.evidence, {}), outcome: recommendationOutcome(app, r) }));
+}
+
+const CHOICE_LIMIT = 10;
+
+function clip(t: string, max: number): string {
+  const x = t.replace(/\s+/g, ' ').trim();
+  return x.length <= max ? x : `${x.slice(0, max - 1)}…`;
+}
+
+/**
+ * The suggestions whose Accept or Dismiss says something about what the owner wants made, newest first, as one
+ * line each for the notes the AI reads (learning.ts) and for the Notes for the AI page. Retiring a listing and
+ * a bundle the owner took up say nothing about what to make next, so they are left out; any dismissal with a
+ * reason is kept, because the reason is the lesson.
+ */
+export function suggestionChoices(app: AppContext): { id: string; status: 'accepted' | 'dismissed'; title: string; line: string; at: string }[] {
+  const rows = app.db.all<KeyRow & { id: string; status: 'accepted' | 'dismissed'; decided_at: string; dismiss_reason: string }>(`SELECT id, kind, subject_type, subject_id, title, evidence, status, decided_at, dismiss_reason FROM recommendations
+    WHERE (status = 'accepted' AND kind IN ('produce_more','run_experiment','improve_template'))
+       OR (status = 'dismissed' AND (kind IN ('produce_more','run_experiment') OR dismiss_reason <> ''))
+    ORDER BY decided_at DESC LIMIT ${CHOICE_LIMIT}`);
+  return rows.map((r) => {
+    const title = clip(r.title, 90);
+    let line: string;
+    if (r.status === 'accepted') {
+      const o = recommendationOutcome(app, { ...r });
+      line = `TOOK UP "${title}"${o ? ` (since then: ${o.made} made, ${o.approved} approved, ${o.orders} recorded orders)` : ''}`;
+    } else {
+      line = `TURNED DOWN "${title}"${r.dismiss_reason ? `: ${clip(r.dismiss_reason, 200)}` : ' (no reason given)'}`;
+    }
+    return { id: r.id, status: r.status, title: r.title, line, at: r.decided_at };
+  });
 }

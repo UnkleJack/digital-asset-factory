@@ -1,4 +1,5 @@
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { madeByForVersions } from '../../engine/provenance/origin.ts';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
@@ -8,7 +9,10 @@ import { sampleProduct } from '../../engine/specification/sample.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
 import { editVersion } from '../../engine/approval/service.ts';
-import { createBundle, checkBundleMembers, suggestBundleCopy, createVariation, relatedProducts, setProductStatus } from '../../engine/bundling/service.ts';
+import { reworkForProduct } from '../../engine/approval/rework.ts';
+import { variationForReview, type VariationRequest } from '../../engine/approval/workbench.ts';
+import { submitWithReason } from '../../engine/approval/reasonQueue.ts';
+import { createBundle, checkBundleMembers, suggestBundleCopy, relatedProducts, setProductStatus } from '../../engine/bundling/service.ts';
 import { productTypes, describeType, productType } from '../../engine/producttypes/registry.ts';
 import { DesignTokensSchema, AudienceProfileSchema, BUILTIN_DESIGN_SYSTEMS, PaperSchema, FONTS, FONT_IDS, FONT_PAIRINGS, type FontId } from '../../engine/templates/library.ts';
 import { FontChoiceSchema } from '../../engine/templates/designSystems.ts';
@@ -21,11 +25,20 @@ import { seededRandom } from '../../core/hash.ts';
 import { newId } from '../../core/ids.ts';
 import { makeThumbnail } from '../../storage/thumbnail.ts';
 import { validation, notFound, conflict } from '../../core/errors.ts';
+import { SettingsSchema } from '../../config/settings.ts';
+import { sha256 } from '../../core/hash.ts';
+import { licenseTextFor } from '../../engine/packaging/service.ts';
+import { previewEdit } from '../../engine/specification/editPreview.ts';
+import { aiRewriteWords, suggestLook } from '../../engine/specification/aiAssist.ts';
+
+/** Saved with words the AI rewrote in Edit content, so the version says AI helped (provenance). */
+const AiAssistSchema = z.object({ model: z.string().max(200), generationRunIds: z.array(z.string().max(60)).max(10), note: z.string().max(500) });
 import { audit } from '../../logging/logger.ts';
 import { PRESETS } from '../../engine/templates/presets.ts';
 import { BRIEF_MAX, BRIEF_FIELD_MAX } from '../../engine/producttypes/types.ts';
 import { withProfit } from '../../engine/listing/service.ts';
 import { refreshList, makeNextEdition, setEvergreen, productLifecycle } from '../../engine/lifecycle/refresh.ts';
+import { versionsNeedingRepackaging, licenseStatus, NEEDS_REPACKAGING } from '../../engine/packaging/licenseCheck.ts';
 import { int, parse, LIST_MAX, type Q, type P } from './util.ts';
 
 const CreateBody = z.object({
@@ -74,13 +87,41 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     if (q.tag) { where.push('EXISTS (SELECT 1 FROM product_tags t WHERE t.product_id = p.id AND t.tag = ?)'); args.push(q.tag); }
     if (q.q) { where.push('(p.title LIKE ? OR p.slug LIKE ?)'); args.push(`%${q.q}%`, `%${q.q}%`); }
     const sql = `FROM products p LEFT JOIN product_versions v ON v.id = p.current_version_id LEFT JOIN categories c ON c.id = p.category_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`;
-    const total = app.db.value<number>(`SELECT count(*) ${sql}`, ...args) ?? 0;
-    const rows = app.db.all<Record<string, unknown>>(`SELECT p.id, p.title, p.slug, p.product_type, p.status, p.updated_at, c.name AS category, v.id AS version_id, v.version_no, v.status AS version_status, v.stage, v.qa_status,
+    const select = `SELECT p.id, p.title, p.slug, p.product_type, p.status, p.updated_at, c.name AS category, v.id AS version_id, v.version_no, v.status AS version_status, v.stage, v.qa_status,
       (SELECT a.id FROM assets a WHERE a.version_id = v.id AND a.role = 'preview' ORDER BY a.page_index LIMIT 1) AS thumb,
       (SELECT count(*) FROM listings l WHERE l.product_id = p.id) AS listings,
       (SELECT count(*) FROM external_listings e JOIN listings l2 ON l2.id = e.listing_id WHERE l2.product_id = p.id) AS published
-      ${sql} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`, ...args, int(q.limit, 50, 1, LIST_MAX), int(q.offset, 0, 0, 1_000_000));
-    return { total, items: rows };
+      ${sql} ORDER BY p.updated_at DESC`;
+    const limit = int(q.limit, 50, 1, LIST_MAX);
+    const offset = int(q.offset, 0, 0, 1_000_000);
+    const label = (rows: Record<string, unknown>[]) => {
+      const made = madeByForVersions(app.db, rows.map((r) => r.version_id).filter((x): x is string => typeof x === 'string'));
+      return rows.map((r) => ({ ...r, made_by: (r.version_id && made.get(r.version_id as string)) || 'app' }));
+    };
+    // "Made by" is worked out from provenance, not stored, so that filter is applied here, after the label.
+    if (q.madeBy && ['ai', 'app', 'human'].includes(q.madeBy)) {
+      const all = label(app.db.all<Record<string, unknown>>(select, ...args)).filter((r) => r.made_by === q.madeBy);
+      return { total: all.length, items: all.slice(offset, offset + limit) };
+    }
+    const total = app.db.value<number>(`SELECT count(*) ${sql}`, ...args) ?? 0;
+    return { total, items: label(app.db.all<Record<string, unknown>>(`${select} LIMIT ? OFFSET ?`, ...args, limit, offset)) };
+  });
+
+  // The library's sections (owner, 2026-12-05: "sections per product type, including new types"): every product
+  // type with how many products it has (by status) and how many of them are AI-, app- and human-made.
+  s.get('/api/products/sections', async (req) => {
+    const q = req.query as Q;
+    const status = q.status ?? 'active';
+    const rows = app.db.all<{ product_type: string; version_id: string | null }>(`SELECT p.product_type, p.current_version_id AS version_id FROM products p ${status ? 'WHERE p.status = ?' : ''}`, ...(status ? [status] : []));
+    const made = madeByForVersions(app.db, rows.map((r) => r.version_id).filter((x): x is string => !!x));
+    const counts = new Map<string, { type: string; total: number; ai: number; app: number; human: number }>();
+    for (const r of rows) {
+      const c = counts.get(r.product_type) ?? { type: r.product_type, total: 0, ai: 0, app: 0, human: 0 };
+      c.total++;
+      c[(r.version_id && made.get(r.version_id)) || 'app']++;
+      counts.set(r.product_type, c);
+    }
+    return [...counts.values()].sort((a, b) => b.total - a.total);
   });
 
   // The library's gallery: the last few product types that had something approved, a few of the newest approved items of each.
@@ -115,6 +156,41 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     return { productId: product.id, versionId: version.id, batchId };
   });
 
+  // License currency (owner, 2026-12-05): products whose packaged license no longer matches Settings → Selling → License text.
+  const repackage = (versionId: string): string => {
+    const v = getVersion(app.db, versionId);
+    if (v.status === 'in_progress') throw conflict('This version is still being made. Wait for it to finish, then repackage.');
+    if (['superseded', 'rejected'].includes(v.status)) throw conflict(`Version ${v.version_no} is ${v.status}; only the current version can be repackaged.`);
+    const marketplaces = [...new Set(listingsForVersion(app.db, versionId).map((l) => l.marketplace))];
+    startPipeline(app, versionId, { from: 'package', marketplaces });
+    audit(app.db, 'user', 'version.repackaged', 'version', versionId, { reason: NEEDS_REPACKAGING });
+    return versionId;
+  };
+  // The license a buyer gets, filled in (shop name, year), for the "Read it" pop-up (owner, 2026-12-05: license info as a popup).
+  s.get('/api/license/text', async (req) => {
+    const tier = String((req.query as Q).tier ?? 'personal');
+    if (!['personal', 'classroom', 'commercial'].includes(tier)) throw validation('tier must be personal, classroom or commercial');
+    const l = app.settings.get('licensing');
+    const raw = tier === 'classroom' ? l.classroomLicenseText : tier === 'commercial' ? l.commercialLicenseText : l.licenseText;
+    const draft = (SettingsSchema.parse({}).licensing as Record<string, string>)[tier === 'classroom' ? 'classroomLicenseText' : tier === 'commercial' ? 'commercialLicenseText' : 'licenseText'];
+    return { tier, text: licenseTextFor(app, tier as 'personal' | 'classroom' | 'commercial').text, unreviewedDraft: tier !== 'personal' && raw === draft };
+  });
+  s.get('/api/license/needs-repackaging', async () => ({ label: NEEDS_REPACKAGING, items: versionsNeedingRepackaging(app) }));
+  s.get('/api/versions/:id/license', async (req) => ({ label: NEEDS_REPACKAGING, ...licenseStatus(app, (req.params as P).id) }));
+  s.post('/api/versions/:id/repackage', async (req) => ({ versionId: repackage((req.params as P).id) }));
+  s.post('/api/license/repackage-all', async () => {
+    const started: string[] = [];
+    const skipped: { versionId: string; reason: string }[] = [];
+    for (const item of versionsNeedingRepackaging(app)) {
+      try {
+        started.push(repackage(item.versionId));
+      } catch (err) {
+        skipped.push({ versionId: item.versionId, reason: (err as Error).message });
+      }
+    }
+    return { started: started.length, skipped };
+  });
+
   s.get('/api/products/:id', async (req) => {
     const product = getProduct(app.db, (req.params as P).id);
     const versions = app.db.all<Record<string, unknown>>('SELECT id, version_no, origin, status, stage, qa_status, change_note, revision_notes, error, created_at FROM product_versions WHERE product_id = ? ORDER BY version_no DESC', product.id);
@@ -124,6 +200,11 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
       lifecycle: productLifecycle(app, product.id),
       related: relatedProducts(app, product.id),
       batches: app.db.all('SELECT DISTINCT b.id, b.name, b.status FROM approval_items i JOIN approval_batches b ON b.id = i.batch_id WHERE i.product_id = ? ORDER BY b.created_at DESC', product.id),
+      // What still waits on the Rework page for this product; the page shows Regenerate when there is any.
+      rework: reworkForProduct(app, product.id),
+      // What the AI can change on this kind of product, so the note boxes can say so (owner, 2026-12-08). Types
+      // without AI-written words (mandalas, mazes, patterns, imports...) only get AI-written listing copy.
+      ai: { writesWords: productType(product.product_type).aiContent, artwork: productType(product.product_type).artwork },
     };
   });
 
@@ -136,11 +217,17 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
   s.get('/api/products/:id/related', async (req) => relatedProducts(app, (req.params as P).id));
 
   s.post('/api/products/:id/variations', async (req) => {
-    const b = parse(z.object({ title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional() }), req.body, 'variation');
-    const r = createVariation(app, (req.params as P).id, { title: b.title, marketplaces: b.marketplaces, fonts: b.fonts, axes: { designSystemId: b.designSystemId, audienceId: b.audienceId, themeId: b.themeId, paper: b.paper, params: b.params, newSeed: b.newSeed, licenseTier: b.licenseTier } });
-    const batch = createBatch(app, `Variation — ${getProduct(app.db, r.productId).title}`.slice(0, 120), 'manual');
-    addToBatch(app, batch, r.versionId);
-    return { ...r, batchId: batch };
+    const b = parse(z.object({ content: z.unknown().optional(), title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional(), note: z.string().max(2000).optional() }), req.body, 'variation');
+    const productId = (req.params as P).id;
+    const { note, ...rest } = b;
+    const input: VariationRequest = { content: rest.content, title: rest.title, marketplaces: rest.marketplaces, fonts: rest.fonts, axes: { designSystemId: rest.designSystemId, audienceId: rest.audienceId, themeId: rest.themeId, paper: rest.paper, params: rest.params, newSeed: rest.newSeed, licenseTier: rest.licenseTier } };
+    // A note to the AI is checked first, like every other note box (owner, 2026-12-08). With the AI down the
+    // variation waits in line and is made once the note passes; a refused note throws and nothing is made.
+    if (note && note.trim().length >= 3) {
+      const r = await submitWithReason(app, { action: 'variation', productId, notes: note.trim(), input });
+      return r.queued ? r : r.result;
+    }
+    return variationForReview(app, productId, input);
   });
 
   // Yearly refresh: dated products whose dates are over or ending soon, and the button that makes the next edition.
@@ -186,9 +273,26 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     };
   });
 
+  // The visual editor's live preview: the first pages with the edited words, nothing saved (owner, 2026-12-05).
+  s.post('/api/versions/:id/edit-preview', async (req) => {
+    const b = parse(z.object({ content: z.unknown(), pages: z.number().int().min(1).max(6).optional() }), req.body, 'edit preview');
+    return previewEdit(app, (req.params as P).id, b.content, b.pages);
+  });
   s.post('/api/versions/:id/edit', async (req) => {
-    const b = parse(z.object({ content: z.unknown().optional(), params: z.record(z.string(), z.unknown()).optional(), paper: PaperSchema.partial().optional(), designSystemId: z.string().optional(), note: z.string().max(500).optional() }), req.body, 'edit');
+    const b = parse(z.object({ content: z.unknown().optional(), params: z.record(z.string(), z.unknown()).optional(), paper: PaperSchema.partial().optional(), designSystemId: z.string().optional(), note: z.string().max(500).optional(), aiAssist: AiAssistSchema.optional() }), req.body, 'edit');
     return editVersion(app, (req.params as P).id, b);
+  });
+
+  // Edit content → "Ask the AI to rewrite" and Change design → "Describe the look" (owner, 2026-12-09). Both return a
+  // suggestion only; the owner saves it, or changes it first, with the usual buttons.
+  s.post('/api/versions/:id/ai-rewrite', async (req) => {
+    const b = parse(z.object({ note: z.string().max(1500), content: z.unknown().optional() }), req.body, 'AI rewrite');
+    const r = await aiRewriteWords(app, (req.params as P).id, b.note, b.content);
+    return { content: r.content, aiAssist: { model: r.provenance.model, generationRunIds: r.provenance.generationRunIds, note: b.note.trim().slice(0, 500) } };
+  });
+  s.post('/api/versions/:id/suggest-look', async (req) => {
+    const b = parse(z.object({ note: z.string().max(1500) }), req.body, 'look');
+    return suggestLook(app, (req.params as P).id, b.note);
   });
 
   s.post('/api/versions/:id/retry', async (req) => {
@@ -207,6 +311,8 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     const download = (req.query as Q).download === '1' || !/^(image\/(png|svg\+xml)|application\/pdf)$/.test(a.mime);
     reply.header('Content-Type', a.mime);
     reply.header('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename="${name}"`);
+    // Every file, PDFs included, is locked down and can't be shown inside a frame. The preview tab draws a PDF's
+    // pages itself (web/src/pdfView.tsx) from the fetched bytes, so it never needs Chrome's PDF viewer or a frame.
     reply.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
     reply.header('Cache-Control', 'private, max-age=60');
     return reply.send(createReadStream(app.assets.pathOf(a)));
@@ -287,6 +393,16 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     return { ok: true };
   });
 
+  // One sample page (a habit tracker) drawn with a design system's tokens: the design cards and the live studio preview.
+  const drawSample = async (tokensIn: unknown): Promise<Buffer> => {
+      const def = productType('habit-tracker');
+      const tokens = DesignTokensSchema.parse(tokensIn);
+      const base = { params: def.paramsSchema.parse({ year: new Date().getUTCFullYear(), months: 1 }), paper: { size: 'letter' as const, orientation: 'portrait' as const, grayscale: false }, tokens, audience: null, theme: null, shopName: app.settings.get('general').shopName, seed: 1, revisionNotes: '' };
+      const ctx = { ...base, title: def.defaultTitle(base) };
+      const out = await renderProduct(def, ctx, def.contentSchema.parse(def.deterministicContent(ctx, seededRandom(1))), [], app.renderer, { fontsDir: app.paths.fontsDir, previewPages: 1, previewDpi: 60 });
+      return out.doc.previews[0];
+  };
+
   s.get('/api/design-systems/:id/preview.png', async (req, reply) => {
     const id = (req.params as P).id;
     const d = app.db.get<{ tokens: string; updated_at: string }>('SELECT tokens, updated_at FROM design_systems WHERE id = ?', id);
@@ -294,12 +410,22 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     const key = `${id}:${d.updated_at}`;
     let png = previewCache.get(key);
     if (!png) {
-      const def = productType('habit-tracker');
-      const tokens = DesignTokensSchema.parse(JSON.parse(d.tokens));
-      const base = { params: def.paramsSchema.parse({ year: new Date().getUTCFullYear(), months: 1 }), paper: { size: 'letter' as const, orientation: 'portrait' as const, grayscale: false }, tokens, audience: null, theme: null, shopName: app.settings.get('general').shopName, seed: 1, revisionNotes: '' };
-      const ctx = { ...base, title: def.defaultTitle(base) };
-      const out = await renderProduct(def, ctx, def.contentSchema.parse(def.deterministicContent(ctx, seededRandom(1))), [], app.renderer, { fontsDir: app.paths.fontsDir, previewPages: 1, previewDpi: 60 });
-      png = out.doc.previews[0];
+      png = await drawSample(JSON.parse(d.tokens));
+      previewCache.set(key, png);
+    }
+    reply.header('Content-Type', 'image/png');
+    return reply.send(png);
+  });
+
+  // The design studio's live sample (owner, 2026-12-05: "design systems interactive"): the same page, drawn from tokens
+  // that are not saved yet. Nothing is stored. Invalid tokens get the usual 422 with the field that is wrong.
+  s.post('/api/design-systems/preview', async (req, reply) => {
+    const b = parse(z.object({ tokens: DesignTokensSchema }), req.body, 'design preview');
+    const key = `live:${sha256(JSON.stringify(b.tokens))}`;
+    let png = previewCache.get(key);
+    if (!png) {
+      png = await drawSample(b.tokens);
+      if (previewCache.size > 200) previewCache.clear();
       previewCache.set(key, png);
     }
     reply.header('Content-Type', 'image/png');

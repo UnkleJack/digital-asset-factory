@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { imagePreview, usePreviews } from '../previews.tsx';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, errorText, readFileText, useApi, usePagedApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
@@ -7,6 +8,14 @@ import { fmtDate, label, pct } from '../format.ts';
 
 const FACTORS = ['demand', 'competition', 'differentiation', 'commercial', 'productionCost', 'bundlePotential', 'seasonality', 'risk'];
 const FACTOR_LABEL: Record<string, string> = { demand: 'Demand', competition: 'Competition (10 = little)', differentiation: 'Differentiation', commercial: 'Commercial potential', productionCost: 'Production cost (10 = cheap)', bundlePotential: 'Bundle potential', seasonality: 'Seasonality & timing', risk: 'Quality & policy risk (10 = safe)' };
+/** The score verdicts in plain words (owner, 2026-12-05: Research needs to be clearer). Thresholds: Settings → Quality & rules → Scoring. */
+const VERDICT: Record<string, { text: string; hint: string }> = {
+  meets_threshold: { text: "Worth making", hint: 'The score is at or above your minimum, with enough evidence behind it.' },
+  below_threshold: { text: "Weak idea", hint: 'Enough evidence, but the score is under your minimum.' },
+  insufficient_evidence: { text: "Needs more evidence", hint: 'Too little is known to trust the score. Add research data (keywords, competitor counts) to the idea.' },
+  policy_blocked: { text: "Blocked", hint: 'Uses a blocked word (trademark, licensed character or brand) from Settings → Quality & rules → Compliance.' },
+};
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function Research() {
@@ -19,8 +28,15 @@ export function Research() {
   const open = sp.get('open');
   return (
     <div className="page">
-      <PageHead title="Research & opportunities" sub="Ideas worth producing, the evidence behind them, and a transparent score. Nothing here is invented: missing data stays “unknown”." actions={<><button onClick={() => setSuggesting(true)}>Suggest ideas with AI</button><button className="primary" onClick={() => setAdding(true)}>Add opportunity</button></>} />
+      <PageHead title="Research & opportunities" sub="Product ideas, the evidence behind each, and its score. Missing data stays “unknown”." actions={<><button onClick={() => setSuggesting(true)}>Suggest ideas with AI</button><button className="primary" onClick={() => setAdding(true)}>Add opportunity</button></>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'opps', label: 'Opportunities' }, { id: 'obs', label: 'Research data' }, { id: 'rules', label: 'How scoring works' }]} />
+      {tab === 'opps' && (
+        <div className="how-it-works how-inline">
+          <b>How to use this page:</b> <span>1. <b>Add ideas</b>: by hand (Add opportunity), ask the AI (Suggest ideas with AI), or from the emailed <Link to="/digest">Research digest</Link>.</span>
+          <span>2. Each idea gets a <b>score out of 100</b> from its evidence, and a verdict: <i>Worth making</i>, <i>Weak idea</i>, <i>Needs more evidence</i> or <i>Blocked</i>.</span>
+          <span>3. Click an idea to see why, make a free <b>sample preview</b>, or <b>Produce now</b> to turn it into a real product.</span>
+        </div>
+      )}
       {tab === 'opps' && (
         <>
           <div className="row" style={{ marginBottom: 12 }}><select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status filter"><option value="">Open (not archived)</option>{['new', 'evaluating', 'approved', 'produced', 'rejected', 'archived'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
@@ -29,7 +45,7 @@ export function Research() {
             <Async state={opps}>{(list) => list.length === 0 ? <Empty title="No opportunities" action={<button className="primary" onClick={() => setAdding(true)}>Add one</button>}>Add ideas by hand, import keyword research, or ask the AI for idea suggestions (stored as hypotheses).</Empty> : (
               <CompactList total={opps.total} shown={list.length} onMore={opps.more} noun="opportunities">
               <table className="t">
-                <thead><tr><th>Opportunity</th><th>Type</th><th>Status</th><th>Score</th><th>Evidence confidence</th><th>Outcome</th><th>Origin</th></tr></thead>
+                <thead><tr><th>Idea</th><th>Product type</th><th>Status</th><th title="Out of 100, from the evidence">Score /100</th><th title="How much of the score rests on real evidence rather than unknowns">How sure</th><th>Verdict</th><th>Came from</th></tr></thead>
                 <tbody>{list.map((o) => (
                   <tr key={o.id} className="click" onClick={() => setSp({ open: o.id })}>
                     <td><div className="row-title"><PreviewThumb o={o} /><div><b>{o.title}</b><div className="small muted">{o.keywords.slice(0, 4).join(', ')}{o.seasonal_months.length ? ` · season ${o.seasonal_months.map((m: number) => MONTHS[m - 1]).join(', ')}` : ''}</div></div></div></td>
@@ -37,7 +53,7 @@ export function Research() {
                     <td><Pill value={o.status} /></td>
                     <td>{o.score?.score ?? '—'}</td>
                     <td>{o.score ? pct(o.score.confidence) : '—'}</td>
-                    <td>{o.score ? <Pill value={o.score.outcome} /> : <span className="muted small">not scored</span>}</td>
+                    <td>{o.score ? <span title={VERDICT[o.score.outcome]?.hint}><Pill value={o.score.outcome} text={VERDICT[o.score.outcome]?.text ?? label(o.score.outcome)} /></span> : <span className="muted small">not scored yet</span>}</td>
                     <td className="small">{o.origin === 'ai_suggestion' ? <Pill value="model_hypothesis" text="AI idea" /> : label(o.origin)}</td>
                   </tr>
                 ))}</tbody>
@@ -88,16 +104,17 @@ function MakePreviewsButton({ list, onDone }: { list: any[]; onDone: () => void 
 }
 
 function OpportunityPreview({ o, onChange }: { o: any; onChange: () => void }) {
+  const { openPreview } = usePreviews();
   const p = o.preview;
   const typeName = label(o.product_type);
   if (o.previewBlocker && !p) return <p className="small muted" style={{ margin: 0 }}>No sample preview: {o.previewBlocker}</p>;
   return (
     <div className="opp-preview">
       {p ? p.pages.map((url: string, i: number) => (
-        <a key={url} className={`frame${p.stale ? ' stale' : ''}`} href={url} target="_blank" rel="noreferrer" title={`Page ${i + 1}: open full size`}>
+        <button type="button" key={url} className={`frame thumb-btn${p.stale ? ' stale' : ''}`} title={`Page ${i + 1}: open full size in a preview tab`} onClick={() => openPreview(imagePreview(url, `Sample: ${o.title}, page ${i + 1}`))}>
           <img src={url} alt={`Sample preview, page ${i + 1} of a ${typeName} titled ${o.title}`} />
           <span className="banner">SAMPLE · PAGE {i + 1}</span>
-        </a>
+        </button>
       )) : <div className="frame none small">No preview yet</div>}
       <div className="about">
         <div className="small"><b>Sample preview, not the final product.</b> {p ? (p.pages.length > 1 ? 'These are the first pages' : 'This is page 1') : 'Make preview draws the first pages'} of a {typeName} with this idea's title, audience and theme, using the factory's built-in sample content. It's made offline, so it's free and needs no AI key.</div>
@@ -181,7 +198,7 @@ function OpportunityDrawer({ id, onClose }: { id: string; onClose: () => void })
             {o.description && <p style={{ margin: 0 }}>{o.description}</p>}
             {o.differentiation_note && <p className="small" style={{ margin: 0 }}><b>Differentiation:</b> {o.differentiation_note}</p>}
             <OpportunityPreview o={o} onChange={st.reload} />
-            <Card title={latest ? <>Score {latest.score ?? '—'} <Pill value={latest.outcome} /> <span className="small muted">confidence {pct(latest.confidence)} · {fmtDate(latest.created_at)}</span></> : 'Not scored yet'}>
+            <Card title={latest ? <>Score {latest.score ?? '—'} <span title={VERDICT[latest.outcome]?.hint}><Pill value={latest.outcome} text={VERDICT[latest.outcome]?.text} /></span> <span className="small muted">confidence {pct(latest.confidence)} · {fmtDate(latest.created_at)}</span></> : 'Not scored yet'}>
               {latest ? latest.factors.map((f: any) => (
                 <div key={f.factor} className="factor" style={{ marginBottom: 8 }}>
                   <span>{FACTOR_LABEL[f.factor]}</span>
@@ -189,7 +206,7 @@ function OpportunityDrawer({ id, onClose }: { id: string; onClose: () => void })
                   <span className="right">{f.value ?? '—'} <Evidence kind={f.evidence} /></span>
                 </div>
               )) : <p className="muted">Press Re-score to compute a score from the evidence below.</p>}
-              {latest && <p className="small muted">Thresholds when scored: score ≥ {latest.thresholds.minScore}, confidence ≥ {latest.thresholds.minConfidence}. These are starting points you can change in Settings → Scoring. Unknown factors are left out of the score and lower the confidence.</p>}
+              {latest && <p className="small muted">Thresholds when scored: score ≥ {latest.thresholds.minScore}, confidence ≥ {latest.thresholds.minConfidence}. These are starting points you can change in Settings → Quality & rules → Scoring. Unknown factors are left out of the score and lower the confidence.</p>}
             </Card>
             <Card title="Your ratings" actions={<ActionButton className="small primary" disabled={!inputs} onClick={async () => { await api(`/opportunities/${id}`, { method: 'PATCH', body: { inputs: ins } }); await api(`/opportunities/${id}/score`, { body: {} }); setInputs(null); st.reload(); }}>Save & re-score</ActionButton>}>
               <p className="small muted" style={{ marginTop: 0 }}>Optional. A rating you enter overrides derived values for that factor. Say honestly where it comes from.</p>
@@ -266,7 +283,7 @@ function Rules() {
       <table className="t"><tbody>{Object.entries(d.rules).map(([k, v]: any) => <tr key={k}><td><b>{label(k)}</b></td><td>{v}</td></tr>)}</tbody></table>
       <h3 style={{ marginTop: 14 }}>Current weights and thresholds</h3>
       <pre>{JSON.stringify(d.settings, null, 2)}</pre>
-      <p className="small muted">Change them in Settings → Scoring. Thresholds are starting points, not rules.</p>
+      <p className="small muted">Change them in Settings → Quality & rules → Scoring. Thresholds are starting points, not rules.</p>
     </Card>
   )}</Async>;
 }

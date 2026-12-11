@@ -1,21 +1,24 @@
 import { z } from 'zod';
+import { reworkRegenerate, reworkDiscard } from '../../engine/approval/workbench.ts';
 import type { FastifyInstance } from 'fastify';
 import type { ServerDeps } from '../app.ts';
-import { getJob, retryJob, cancelJob, mapJob } from '../../jobs/queue.ts';
+import { getJob, retryJob, cancelJob, mapJob, JOB_CATEGORY, type JobType } from '../../jobs/queue.ts';
 import { listBatches, batchDetail, decide, itemDetail, holdForResearch, releaseHold, listHolds } from '../../engine/approval/service.ts';
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
 import { reworkList, reworkCount, markFixed } from '../../engine/approval/rework.ts';
 import { warningHelp } from '../../engine/approval/warningHelp.ts';
 import { unacceptedApprovals } from '../../engine/approval/warnings.ts';
 import { allNotes, addReviewNote, listLessons, addLesson, updateLesson, deleteLesson, notesStatus, digestNotes, maybeDigest, NOTE_KINDS } from '../../engine/generation/notes.ts';
-import { listPlans, createPlan, updatePlan, deletePlan, runPlanNow, nextSlot, dueSlots } from '../../scheduler/scheduler.ts';
+import { listPlans, createPlan, updatePlan, deletePlan, runPlanNow, nextSlot, dueSlots, getPlan, selectCandidates, schedulerHealth } from '../../scheduler/scheduler.ts';
 import { textMode } from '../../engine/generation/service.ts';
 import { adapters } from '../../engine/publishing/adapters.ts';
 import { json } from '../../db/sqlite.ts';
 import { publishListing } from '../../engine/publishing/service.ts';
+import { publishingLocked } from '../../engine/publishing/lock.ts';
+import { adapterForApp } from '../../engine/publishing/gumroad.ts';
 import { errorMessage, validation } from '../../core/errors.ts';
 import { int, parse, LIST_MAX, totalHeader, type Q, type P } from './util.ts';
-import { submitWithReason, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote } from '../../engine/approval/reasonQueue.ts';
+import { submitWithReason, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote, retryQueuedNote } from '../../engine/approval/reasonQueue.ts';
 import { createBoxes, describeNow, discardBoxes, boxPicture, MAX_BOXES } from '../../engine/approval/reviewBoxes.ts';
 
 const BoxSchema = z.object({ previewId: z.string().min(1).max(80), x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0).max(1), h: z.number().min(0).max(1) });
@@ -90,7 +93,14 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     const total = app.db.value<number>(`SELECT count(*) FROM jobs j ${w}`, ...args) ?? 0;
     const rows = app.db.all<Record<string, unknown>>(`SELECT j.*, p.title AS product_title FROM jobs j LEFT JOIN products p ON p.id = j.product_id ${w} ORDER BY j.created_at DESC LIMIT ?`, ...args, int(q.limit, 100, 1, LIST_MAX));
     totalHeader(reply, total);
-    return { total, items: rows.map((r) => ({ ...mapJob(r), product_title: r.product_title })), counts: app.db.all('SELECT status, count(*) AS n FROM jobs GROUP BY status') };
+    // Queue position (owner, 2026-12-05): how many waiting jobs of the same kind run before each queued one.
+    const waiting = app.db.all<{ id: string; type: string; priority: number; created_at: string; run_after: string }>("SELECT id, type, priority, created_at, run_after FROM jobs WHERE status = 'queued'");
+    const ahead = (r: Record<string, unknown>): number | null => {
+      if (r.status !== 'queued') return null;
+      const cat = JOB_CATEGORY[r.type as JobType] ?? 'default';
+      return waiting.filter((w) => w.id !== r.id && (JOB_CATEGORY[w.type as JobType] ?? 'default') === cat && (w.priority < Number(r.priority) || (w.priority === Number(r.priority) && w.created_at < String(r.created_at)))).length;
+    };
+    return { total, items: rows.map((r) => ({ ...mapJob(r), product_title: r.product_title, ahead: ahead(r) })), counts: app.db.all('SELECT status, count(*) AS n FROM jobs GROUP BY status') };
   });
   s.get('/api/jobs/:id', async (req) => {
     const job = getJob(app, (req.params as P).id);
@@ -144,11 +154,24 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
   s.get('/api/reason-queue', async () => listReasonQueue(app));
   // A refused note has to be rewritten and sent again, or dropped with a reason; only a note that couldn't be used is just cleared.
   s.post('/api/reason-queue/:id/resend', async (req) => resendQueuedNote(app, (req.params as P).id, parse(z.object({ text: z.string().max(4000) }), req.body, 'note').text));
+  s.post('/api/reason-queue/:id/retry', async (req) => retryQueuedNote(app, (req.params as P).id));
   s.post('/api/reason-queue/:id/drop', async (req) => { await dropQueuedNote(app, (req.params as P).id, parse(z.object({ reason: z.string().max(2000) }), req.body, 'reason').reason); return { ok: true }; });
   s.delete('/api/reason-queue/:id', async (req) => { acknowledgeFailedNote(app, (req.params as P).id); return { ok: true }; });
 
   s.get('/api/rework', async (req) => reworkList(app, { showFixed: (req.query as Q).showFixed === '1' }));
   s.post('/api/rework/:versionId/fixed', async (req) => markFixed(app, (req.params as P).versionId, true));
+  // The workbench's one-click fixes (owner, 2026-12-05).
+  // Regenerate with notes: the AI checks the notes first, like Batch approval (owner, 2026-12-08). A refused note
+  // throws and nothing is made; when the AI can't be reached the regenerate waits in line. A fresh try (no notes,
+  // or under 3 characters, which the workbench treats as none) has nothing to check and starts at once.
+  s.post('/api/rework/:versionId/regenerate', async (req) => {
+    const versionId = (req.params as P).versionId;
+    const notes = parse(z.object({ notes: z.string().max(4000).optional() }), req.body ?? {}, 'regenerate').notes ?? '';
+    if (notes.trim().length < 3) return reworkRegenerate(app, versionId, '');
+    const r = await submitWithReason(app, { action: 'rework_regenerate', versionId, notes });
+    return r.queued ? r : r.result;
+  });
+  s.post('/api/rework/:versionId/discard', async (req) => reworkDiscard(app, (req.params as P).versionId));
   s.delete('/api/rework/:versionId/fixed', async (req) => markFixed(app, (req.params as P).versionId, false));
 
   s.get('/api/batches', async (req, reply) => {
@@ -216,14 +239,17 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     const result = decide(app, itemId, { ...b, boxIds });
     // A note was written: once 10 have piled up, the AI reads them all in the background.
     if (b.notes?.trim() || b.warningNote?.trim()) void maybeDigest(app);
-    const g = app.settings.get('marketplaces').gumroad;
-    if (b.decision !== 'approved' || !g.autoPublishEnabled || !g.autoPublishOnApproval) return result;
-    // Post approved Gumroad listings in the background; the outcome shows on the listing (Publishing page) and in the log.
-    const listings = app.db.all<{ id: string }>("SELECT l.id FROM approval_decisions d JOIN listings l ON l.id = d.listing_id WHERE d.id IN (SELECT value FROM json_each(?)) AND l.marketplace = 'gumroad' AND l.status NOT IN ('published_verified','published_manual','needs_reconciliation')", JSON.stringify(result.decisionIds));
+    if (b.decision !== 'approved' || publishingLocked(app)) return result;
+    // Post approved listings in the background where the marketplace's adapter asks for it (today only Gumroad, when
+    // both of its switches are on); the outcome shows on the listing (Publishing page) and in the log.
+    const approved = app.db.all<{ id: string; marketplace: string }>("SELECT l.id, l.marketplace FROM approval_decisions d JOIN listings l ON l.id = d.listing_id WHERE d.id IN (SELECT value FROM json_each(?)) AND l.status NOT IN ('published_verified','published_manual','needs_reconciliation')", JSON.stringify(result.decisionIds));
+    const listings = approved.filter((l) => adapterForApp(app, l.marketplace).publishOnApproval?.());
+    if (!listings.length) return result;
     for (const l of listings) {
+      const name = adapterForApp(app, l.marketplace).displayName;
       publishListing(app, l.id, 'system').then(
-        (r) => app.log.info('Auto-published to Gumroad after approval', { listingId: l.id, url: r.externalUrl }),
-        (err) => app.log.error('Auto-publish to Gumroad failed', { listingId: l.id, err: errorMessage(err) }),
+        (r) => app.log.info(`Auto-published to ${name} after approval`, { listingId: l.id, url: r.externalUrl }),
+        (err) => app.log.error(`Auto-publish to ${name} failed`, { listingId: l.id, err: errorMessage(err) }),
       );
     }
     return { ...result, autoPublishing: listings.map((l) => l.id) };
@@ -240,6 +266,14 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     return { ok: true };
   });
   s.post('/api/plans/:id/run', async (req) => ({ planRunId: runPlanNow(app, (req.params as P).id) }));
+  // "What would the next run make?" (owner, 2026-12-05: "scheduler more robust"): the same choice a run makes, with
+  // nothing made. Ideas are scored here when their score is over a day old, exactly as a real run would.
+  s.get('/api/plans/:id/preview', async (req) => {
+    const plan = getPlan(app, (req.params as P).id);
+    const r = selectCandidates(app, plan);
+    return { considered: r.considered, notes: r.notes, picked: r.picked.map((c) => ({ id: c.id, title: c.title, productType: c.productType, category: c.category, score: c.score })) };
+  });
+  s.get('/api/scheduler/health', async () => schedulerHealth(app));
 
   // Totals of things made since each of the given moments (the page sends the start of today, this week and this month in its own time zone).
   s.get('/api/made-counts', async (req) => {

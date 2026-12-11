@@ -27,7 +27,7 @@ Three line-art pictures (PNG, JPEG, WebP, GIF or similar). Check each tool's ter
 ![The product made from imports](../images/product-imported.png)
 
 ## What to inspect
-Each page is clean; the order is right; the warning. Open Batch approval: the item shows **1 warning to review** and Approve is locked until you tick **I accept these warnings** (or fix it, or add the word to Settings → QA → spelling allowlist).
+Each page is clean; the order is right; the warning. Open Batch approval: the item shows **1 warning to review** and Approve is locked until you tick **I accept these warnings** (or fix it, or add the word to Settings → Quality & rules → QA → spelling allowlist).
 
 ## Common mistakes
 Ticking in the wrong order; dropping a file with a key-like name (refused); expecting AI to tag pictures.

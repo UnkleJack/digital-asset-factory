@@ -1,4 +1,6 @@
 import { Link } from 'react-router';
+import { IdeaButton } from '../ideas.tsx';
+import { StartPanel } from '../nav.tsx';
 import { useApi } from '../api.ts';
 import { Async, Card, Empty, PageHead, Pill } from '../ui.tsx';
 import { ago, fmtDate, label, providerLabel, usd } from '../format.ts';
@@ -8,14 +10,18 @@ export function Dashboard() {
   const state = useApi<any>('/dashboard', { poll: 5000 });
   return (
     <div className="page">
-      <PageHead title="Dashboard" sub="Factory status at a glance. Updates every few seconds." actions={<Link className="btn primary" to="/library?new=1">New product</Link>} />
+      <PageHead title="Dashboard" sub="Pick where to go, or check the factory status below. Updates every few seconds." actions={<><IdeaButton /><Link className="btn primary" to="/library?new=1">New product</Link></>} />
       <Async state={state}>{(d) => (
         <>
           {d.providers.text.mode !== 'ai' && (
             <div className="banner warn"><b>AI text generation is not active.</b> {d.providers.text.reason}. Products are still produced with the built-in content library and are labelled that way in their provenance. <Link to="/settings?tab=ai">Configure AI providers</Link></div>
           )}
-          {!d.providers.chrome && <div className="banner bad"><b>Google Chrome was not found.</b> PDF rendering will fail until it is installed or its path is set in <Link to="/settings?tab=rendering">Settings → Rendering</Link>.</div>}
+          {!d.providers.chrome && <div className="banner bad"><b>Google Chrome was not found.</b> PDF rendering will fail until it is installed or its path is set in <Link to="/settings?tab=rendering">Settings → Making → Rendering</Link>.</div>}
           {d.counts.needsReconciliation > 0 && <div className="banner warn"><b>{d.counts.needsReconciliation} listing(s) need reconciliation:</b> a publish attempt has an unknown outcome. <Link to="/publishing">Resolve in Publishing</Link></div>}
+
+          <StartPanel data={d} />
+
+          <h2 className="section-title">Factory status</h2>
 
           {/* Production Pipeline Metrics */}
           <div className="grid g4">

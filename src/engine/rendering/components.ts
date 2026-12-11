@@ -12,6 +12,7 @@ export const COMPONENT_CSS = `
 .cal .out{background:var(--soft)}
 .cal .wkend .num{color:var(--accent)}
 .cal .hol{font-size:calc(var(--base)*.62);color:var(--primary);line-height:1.1;font-weight:600}
+.holiday-note{font-size:calc(var(--base)*.72);color:var(--primary);font-weight:600;line-height:1.2;margin:.4mm 0 .6mm}
 .mini{display:grid;grid-template-columns:repeat(7,1fr);gap:.4mm;font-size:calc(var(--base)*.62);text-align:center}
 .mini b{color:var(--primary);font-weight:700}
 .tb{display:flex;flex-direction:column;flex:1 1 0;min-height:0}

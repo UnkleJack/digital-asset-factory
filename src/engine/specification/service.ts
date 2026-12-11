@@ -1,3 +1,4 @@
+import { loadModelFile } from '../models/service.ts';
 import type { AppContext } from '../../app/context.ts';
 import { productType } from '../producttypes/registry.ts';
 import type { TypeContext } from '../producttypes/types.ts';
@@ -87,6 +88,7 @@ export function buildContextFromSpec(app: AppContext, spec: SpecRow, title: stri
     brief: composeBrief(spec.brief, spec.brief_fields),
     licenseTier: spec.license_tier,
     loadReferenceImage: (id: string) => referenceImageAsPng(app, id),
+    loadModel: (id: string) => loadModelFile(app, id),
   };
 }
 
@@ -107,7 +109,7 @@ export function createProduct(app: AppContext, input: CreateProductInput, actor:
   const base = def.id === 'bundle' ? {} : { ...(def.defaultParams(app.clock.now()) as object), ...json<Record<string, unknown>>(template?.default_params, {}) };
   if (def.id !== 'bundle') delete (base as Record<string, unknown>).members;
   const params = resolveParams(def.id, base, input.params);
-  if (def.importOnly && !((params as { references?: unknown[] }).references ?? []).length) throw validation(`${def.name} are made from the Imports screen, from images you imported.`);
+  if (def.importOnly && !((params as { references?: unknown[]; models?: unknown[] }).references ?? (params as { models?: unknown[] }).models ?? []).length) throw validation(`${def.name} are made from the Imports screen, from what you imported.`);
   const paperParsed = PaperSchema.safeParse(input.paper ?? {});
   if (!paperParsed.success) throw validation('Invalid paper settings', zodIssues(paperParsed.error));
   const baseDesignSystemId = input.designSystemId ?? template?.default_design_system_id ?? app.db.value<string>('SELECT id FROM design_systems ORDER BY is_builtin DESC, created_at LIMIT 1');
@@ -140,6 +142,8 @@ export interface NewVersionInput {
   specChanges?: { params?: Record<string, unknown>; paper?: Partial<Paper>; designSystemId?: string; audienceId?: string | null; themeId?: string | null; newSeed?: boolean; licenseTier?: LicenseTier };
   content?: unknown;
   copyContent?: boolean;
+  /** Edited words that the AI rewrote from the owner's note in Edit content (owner, 2026-12-09); kept in provenance. */
+  aiAssist?: { model: string; generationRunIds: string[]; note: string };
 }
 
 export function createVersion(app: AppContext, input: NewVersionInput, actor: AuditActor = 'user'): VersionRow {
@@ -163,7 +167,7 @@ export function createVersion(app: AppContext, input: NewVersionInput, actor: Au
   if (input.content !== undefined) {
     const parsed = def.contentSchema.safeParse(input.content);
     if (!parsed.success) throw validation('Edited content is invalid', zodIssues(parsed.error));
-    contentPatch = { content: JSON.stringify(parsed.data), content_provenance: JSON.stringify({ generator: 'user_edit', basedOnVersion: from.id, previous: from.content_provenance }), content_signature: contentSignature(def.id, spec, parsed.data), stage: 'content_generated' };
+    contentPatch = { content: JSON.stringify(parsed.data), content_provenance: JSON.stringify({ generator: 'user_edit', basedOnVersion: from.id, ...(input.aiAssist && { aiAssist: input.aiAssist }), previous: from.content_provenance }), content_signature: contentSignature(def.id, spec, parsed.data), stage: 'content_generated' };
   } else if (input.copyContent && from.content !== null) {
     contentPatch = { content: JSON.stringify(from.content), content_provenance: JSON.stringify({ ...(from.content_provenance ?? {}), copiedFromVersion: from.id }), content_signature: contentSignature(def.id, spec, from.content), stage: 'content_generated' };
   }

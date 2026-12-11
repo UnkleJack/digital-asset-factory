@@ -67,7 +67,7 @@ and run it there.
 
 API keys (if you use AI providers, search or Gumroad) are stored per machine — in the
 macOS Keychain or encrypted for the Windows account — and are never in this package.
-Enter them again in Settings → AI providers / Settings → Integrations.
+Enter them again in Settings → AI / Settings → Integrations.
 
 No internet needed to run: dependencies are included, fonts are bundled, and products
 are produced offline. Internet is only needed for AI text/images, the research digest

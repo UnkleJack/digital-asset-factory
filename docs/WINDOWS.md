@@ -24,7 +24,7 @@ Prefer PowerShell? Right-click **`start.ps1`** → **Run with PowerShell**.
 
 ## 3. Your keys
 
-Paste keys in **Settings → AI providers** and **Settings → Integrations**, exactly as in the [getting started guide](GETTING_STARTED.md#3-get-your-keys-about-30-minutes-all-free). On Windows they are encrypted so that only your Windows account on this laptop can read them, and stored in `data\secrets.dpapi.json`. Copying that file to another computer does not copy the keys; enter them again there.
+Paste keys in **Settings → AI** and **Settings → Integrations**, exactly as in the [getting started guide](GETTING_STARTED.md#3-get-your-keys-about-30-minutes-all-free). On Windows they are encrypted so that only your Windows account on this laptop can read them, and stored in `data\secrets.dpapi.json`. Copying that file to another computer does not copy the keys; enter them again there.
 
 ## 4. Using it with your Mac
 
@@ -37,6 +37,6 @@ If the laptop also runs its own copy of the app, give it its own production plan
 | What you see | What to do |
 |---|---|
 | `'node' is not recognized` | Node.js isn't installed, or the window was open during install. Install it, then close and reopen. |
-| `Google Chrome or Microsoft Edge was not found` | Install Chrome, or set **Settings → Rendering → Chrome path** to `chrome.exe` / `msedge.exe`. |
+| `Google Chrome or Microsoft Edge was not found` | Install Chrome, or set **Settings → Making → Rendering → Chrome path** to `chrome.exe` / `msedge.exe`. |
 | `Windows secret storage failed` | PowerShell is blocked on this computer (some work laptops). Use environment variables instead: see `.env.example`. |
 | `Port 4317 is already in use` | The app is already running in another window, or set `DAF_PORT=4318` in a `.env` file. |

@@ -16,6 +16,8 @@ export class Pacer {
   private callsToday: (provider: string, sinceIso: string) => number;
   private now: () => number;
   private sleep: (ms: number) => Promise<void>;
+  /** The shop's time zone (Settings → General), for times shown to the owner. Empty: UTC. */
+  timeZone: () => string = () => '';
 
   constructor(cfg: () => PacingConfig, callsToday: (provider: string, sinceIso: string) => number, now: () => number = Date.now, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))) {
     this.cfg = cfg;
@@ -27,15 +29,32 @@ export class Pacer {
   /** Why this provider should be skipped right now, or null if it can be used. */
   blocked(provider: string): string | null {
     const until = this.cooledUntil.get(provider) ?? 0;
-    if (until > this.now()) return `cooling down after a rate limit until ${new Date(until).toISOString().slice(11, 16)} UTC`;
-    const limit = this.cfg().dailyCallLimits[provider] ?? 0;
-    if (limit > 0) {
-      const day = new Date(this.now());
-      day.setUTCHours(0, 0, 0, 0);
-      const used = this.callsToday(provider, day.toISOString());
-      if (used >= limit) return `reached today's limit of ${limit} calls set in Settings → Generation → pacing`;
+    if (until > this.now()) return `cooling down after a rate limit until ${clockTime(until, this.timeZone())}`;
+    if (this.atDailyLimit(provider)) return `reached today's limit of ${this.cfg().dailyCallLimits[provider]} calls set in Settings → Generation → pacing`;
+    return null;
+  }
+
+  /**
+   * When a provider skipped right now can be used again: the end of its rate-limit rest, or the next UTC
+   * midnight when it is at its daily limit. Null when it isn't held back.
+   */
+  freeAt(provider: string): string | null {
+    const until = this.cooledUntil.get(provider) ?? 0;
+    if (until > this.now()) return new Date(until).toISOString();
+    if (this.atDailyLimit(provider)) {
+      const next = new Date(this.now());
+      next.setUTCHours(24, 0, 0, 0);
+      return next.toISOString();
     }
     return null;
+  }
+
+  private atDailyLimit(provider: string): boolean {
+    const limit = this.cfg().dailyCallLimits[provider] ?? 0;
+    if (limit <= 0) return false;
+    const day = new Date(this.now());
+    day.setUTCHours(0, 0, 0, 0);
+    return this.callsToday(provider, day.toISOString()) >= limit;
   }
 
   /** Waits for this provider's turn so calls are at least minSecondsBetweenCalls apart. */
@@ -70,4 +89,17 @@ export class Pacer {
     const ids = new Set([...this.cooledUntil.keys(), ...Object.keys(this.cfg().dailyCallLimits)]);
     return Object.fromEntries([...ids].map((id) => [id, this.blocked(id)]));
   }
+}
+
+/** "8:24 PM PST" in the given time zone, or "04:24 UTC" when there is none (or it isn't a real zone). */
+export function clockTime(at: number | string, timeZone = ''): string {
+  const d = new Date(at);
+  if (timeZone) {
+    try {
+      return new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(d);
+    } catch {
+      // Unknown zone name: fall through to UTC.
+    }
+  }
+  return `${d.toISOString().slice(11, 16)} UTC`;
 }

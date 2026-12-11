@@ -23,6 +23,7 @@ let app: App;
 let worker: Worker;
 before(() => {
   app = bootstrap({ dataDir: tempDir(), secrets: new MemorySecretStore(), logConsole: false, pacing: false });
+  app.settings.update('marketplaces', { publishingEnabled: true }); // publishing is locked by default; these tests are about what happens once it is unlocked
   worker = createWorker(app);
   worker.start();
 });

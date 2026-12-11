@@ -1,5 +1,7 @@
 import type { AppContext } from '../../app/context.ts';
+import { fixEarlierVersions } from './workbench.ts';
 import { getProduct, getVersion, listingsForVersion, updateVersion, nameOf } from '../../db/repos.ts';
+import { productType } from '../producttypes/registry.ts';
 import { json } from '../../db/sqlite.ts';
 import { createVersion } from '../specification/service.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
@@ -85,6 +87,8 @@ export function decide(app: AppContext, itemId: string, input: DecideInput, acto
   const result = decideNow(app, itemId, input, actor);
   const versionId = app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', itemId);
   if (versionId) clearHold(app, versionId, actor, 'decided');
+  // A newer version passed QA and is approved: its older versions leave the Rework page by themselves.
+  if (versionId && input.decision === 'approved') fixEarlierVersions(app, versionId);
   return result;
 }
 
@@ -156,19 +160,21 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
   const withBoxes = boxed ? `${notes}${notes ? '\n' : ''}${boxed}` : notes;
   const markets = listingsForVersion(app.db, version.id).map((l) => l.marketplace);
   const next = input.decision === 'revision_requested'
-    ? createVersion(app, { origin: 'revision', fromVersionId: version.id, revisionNotes: withBoxes, changeNote: 'Returned for revision' }, actor)
+    // Seed-drawn kinds (mandala, maze, patterns...): the notes only reach the listing, so keeping the seed would draw the
+    // same pages again. Roll new ones, like Redo with a note (owner, 2026-12-09).
+    ? createVersion(app, { origin: 'revision', fromVersionId: version.id, revisionNotes: withBoxes, changeNote: 'Returned for revision', ...(!productType(getProduct(app.db, version.product_id).product_type).aiContent && { specChanges: { newSeed: true } }) }, actor)
     : createVersion(app, { origin: 'regenerate', fromVersionId: version.id, changeNote: withBoxes || 'Regenerated', specChanges: { newSeed: true } }, actor);
   startPipeline(app, next.id, { marketplaces: markets });
   for (const b of new Set([item.batch_id, ...batchesContaining(app, version.id)])) addToBatch(app, b, next.id);
   return { decisionIds: [id], newVersionId: next.id };
 }
 
-export function editVersion(app: AppContext, versionId: string, input: { content?: unknown; params?: Record<string, unknown>; paper?: Record<string, unknown>; designSystemId?: string; note?: string }, actor: AuditActor = 'user'): { newVersionId: string } {
+export function editVersion(app: AppContext, versionId: string, input: { content?: unknown; params?: Record<string, unknown>; paper?: Record<string, unknown>; designSystemId?: string; note?: string; aiAssist?: { model: string; generationRunIds: string[]; note: string } }, actor: AuditActor = 'user'): { newVersionId: string } {
   const version = getVersion(app.db, versionId);
   if (version.status === 'in_progress') throw conflict('Wait for the current production to finish before editing.');
   if (input.content === undefined && !input.params && !input.paper && !input.designSystemId) throw validation('Nothing to change.');
   const specChanges = input.params || input.paper || input.designSystemId ? { params: input.params, paper: input.paper as never, designSystemId: input.designSystemId } : undefined;
-  const next = createVersion(app, { origin: 'edit', fromVersionId: versionId, changeNote: input.note ?? 'Edited', content: input.content, copyContent: input.content === undefined && !input.params, specChanges }, actor);
+  const next = createVersion(app, { origin: 'edit', fromVersionId: versionId, changeNote: input.note ?? 'Edited', content: input.content, aiAssist: input.content !== undefined ? input.aiAssist : undefined, copyContent: input.content === undefined && !input.params, specChanges }, actor);
   const markets = listingsForVersion(app.db, versionId).map((l) => l.marketplace);
   startPipeline(app, next.id, { marketplaces: markets.length ? markets : undefined });
   for (const b of batchesContaining(app, versionId)) addToBatch(app, b, next.id);

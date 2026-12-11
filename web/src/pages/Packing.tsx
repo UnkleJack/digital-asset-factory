@@ -10,6 +10,8 @@ const KINDS = ['theme', 'category', 'audience', 'season', 'style', 'type', 'cust
 /**
  * The factory floor: finished products are sorted onto up to six carts, each building one pack.
  * Anything that fits no open cart waits in the backlog until the factory takes a break.
+ * Plain words on screen (owner, 2026-12-05: "I don't understand what it does"): a cart is a "pack in progress",
+ * the backlog is "waiting to be packed", the conveyor is "still being made", a break is "sort the waiting ones".
  */
 export function Packing() {
   const st = useApi<any>('/packing', { poll: 6000 });
@@ -20,32 +22,33 @@ export function Packing() {
     <div className="page">
       <PageHead
         title="Factory floor"
-        sub="Products you approve in batch review are sorted onto carts by their tags (nothing unapproved, and no unreviewed warnings, gets past this gate). A full cart becomes a pack and goes to review. What fits no cart waits in the backlog and is re-sorted at the next break, when nothing is being made."
+        sub="Turns approved products into bundles (packs) of similar items, to sell together."
         actions={<>
-          <ActionButton onClick={run('/packing/remix', (r) => `Remix cart opened around "${r.tag.tag}" with ${r.added} item(s)`)} title="Open a cart around a tag your best sellers share but haven't been packed under">↻ Remix winners</ActionButton>
-          <ActionButton onClick={run('/packing/break', (r) => `Break done: ${r.placed} re-sorted, ${r.sealed.length} packed, ${r.stillWaiting} still waiting`)} title="Re-sort the backlog now, even if products are still being made">☕ Take a break now</ActionButton>
-          <button className="primary" onClick={() => setOpening(true)}>New cart</button>
+          <ActionButton onClick={run('/packing/remix', (r) => `New pack started around "${r.tag.tag}" with ${r.added} item(s)`)} title="Start a pack around a tag your best sellers share but haven't been packed under">↻ Pack from best sellers</ActionButton>
+          <ActionButton onClick={run('/packing/break', (r) => `Sorted: ${r.placed} placed in packs, ${r.sealed.length} pack(s) finished, ${r.stillWaiting} still waiting`)} title="Try again now to place the products waiting to be packed (with a looser match), even if products are still being made. The app does this by itself whenever nothing is being made.">☕ Sort the waiting ones now</ActionButton>
+          <button className="primary" onClick={() => setOpening(true)}>New pack</button>
         </>}
       />
       <Async state={st}>{(d) => (
         <>
+          <HowItWorks d={d} />
           <div className="floor-status">
-            <span><b>{d.conveyor}</b> on the conveyor</span>
-            <span><b>{d.open.length}</b> of {d.slots} carts in use</span>
-            <span><b>{d.backlog.length}</b> waiting in the backlog</span>
-            <span className="muted small">Packs of {d.settings.targetSize} · at least {d.settings.minSize} · {d.settings.autoBuild ? 'full carts pack themselves' : 'you pack full carts'} · <Link to="/settings?tab=packing">change</Link></span>
+            <span title="Products still being made. While any are, waiting products are not re-sorted."><b>{d.conveyor}</b> still being made</span>
+            <span><b>{d.open.length}</b> of {d.slots} packs in progress</span>
+            <span><b>{d.backlog.length}</b> waiting to be packed</span>
+            <span className="muted small">Packs of {d.settings.targetSize} · at least {d.settings.minSize} · {d.settings.autoBuild ? 'a full pack finishes by itself' : 'you finish full packs'} · <Link to="/settings?tab=packing">change</Link></span>
           </div>
           <div className="carts">
             {Array.from({ length: d.slots }, (_, i) => d.open.find((c: any) => c.slot === i + 1)).map((c: any, i: number) => c ? <CartCard key={c.id} cart={c} onChange={st.reload} /> : (
-              <div key={`empty${i}`} className="cart empty"><div className="slot-no">Cart {i + 1}</div><p className="muted small">Empty. The next product that fits no other cart starts one here.</p></div>
+              <div key={`empty${i}`} className="cart empty"><div className="slot-no">Pack {i + 1}</div><p className="muted small">Empty. The next approved product that fits no other pack starts one here.</p></div>
             ))}
           </div>
           <div className="grid g2" style={{ marginTop: 14 }}>
-            <Card title={`Backlog (${d.backlog.length})`}>
-              {d.backlog.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing waiting.</p> : <Backlog items={d.backlog} carts={d.open} onDone={st.reload} />}
+            <Card title={`Waiting to be packed (${d.backlog.length})`}>
+              {d.backlog.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing waiting. Every approved product is in a pack in progress or already packed.</p> : <Backlog items={d.backlog} carts={d.open} onDone={st.reload} />}
             </Card>
-            <Card title="Recently packed">
-              {d.closed.length === 0 ? <p className="muted small" style={{ margin: 0 }}>No packs built from carts yet.</p> : (
+            <Card title="Packed: now bundles" actions={<span className="small muted">Approve each in Batch approval; then it is ready to sell</span>}>
+              {d.closed.length === 0 ? <p className="muted small" style={{ margin: 0 }}>No packs finished yet.</p> : (
                 <div className="stack">{d.closed.map((c: any) => (
                   <div key={c.id} className="spread small">
                     <span><b>{c.name}</b> <span className="muted">{c.items} items · {ago(c.closed_at)}</span></span>
@@ -63,6 +66,22 @@ export function Packing() {
 }
 
 /** Waiting products as slim lines, newest first. Pictures only on Preview, one at a time. */
+/** Four plain steps, with the owner's own numbers. Open until closed once (remembered on this computer). */
+function HowItWorks({ d }: { d: any }) {
+  const [open, setOpen] = useState(() => typeof window === 'undefined' || localStorage.getItem('floor:how') !== 'closed');
+  return (
+    <details className="how-it-works" open={open} onToggle={(e) => { const o = (e.target as HTMLDetailsElement).open; setOpen(o); localStorage.setItem('floor:how', o ? 'open' : 'closed'); }}>
+      <summary><b>How the factory floor works</b></summary>
+      <ol>
+        <li>You <b>approve</b> a product in <Link to="/batches">Batch approval</Link> (with any warnings accepted). Only approved products come here.</li>
+        <li>It goes into a <b>pack in progress</b> with products that share its tags: theme, audience, season, style. Up to {d.slots} packs are in progress at once.</li>
+        <li>When a pack reaches {d.settings.targetSize} products, it is <b>finished</b>{d.settings.autoBuild ? ' by itself' : ' when you press Pack it'}: it becomes one <b>bundle</b> product, which goes to Batch approval. Once you approve that, it's ready to list and sell.</li>
+        <li>A product that fits no pack is <b>waiting to be packed</b>. When nothing is being made, the app tries again with a looser match, and puts leftovers into a mixed pack.</li>
+      </ol>
+    </details>
+  );
+}
+
 function Backlog({ items, carts, onDone }: { items: any[]; carts: any[]; onDone: () => void }) {
   const newest = [...items].reverse();
   const { shown, total, more } = useReveal(newest, 50);
@@ -87,7 +106,7 @@ function CartCard({ cart, onChange }: { cart: any; onChange: () => void }) {
   const pct = Math.min(100, Math.round((cart.items.length / cart.target_size) * 100));
   return (
     <div className={`cart${full ? ' full' : ''}`}>
-      <div className="spread"><span className="slot-no">Cart {cart.slot}</span><span className="small muted">{label(cart.origin)}</span></div>
+      <div className="spread"><span className="slot-no">Pack {cart.slot}</span><span className="small muted">{label(cart.origin)}</span></div>
       <div className="cart-name">{cart.name}</div>
       <div className="chips">{cart.tags.length ? cart.tags.map((t: any) => <span key={`${t.kind}${t.tag}`} className="chip on small" title={t.kind}>{t.tag}</span>) : <span className="small muted">takes anything</span>}</div>
       <div className="fill" aria-label={`${cart.items.length} of ${cart.target_size}`}><div style={{ width: `${pct}%` }} /></div>
@@ -101,7 +120,7 @@ function CartCard({ cart, onChange }: { cart: any; onChange: () => void }) {
       <div className="row" style={{ marginTop: 'auto' }}>
         <ActionButton className="primary small" disabled={cart.items.length < Math.max(2, cart.min_size)} onClick={async () => { const r = await api(`/packing/carts/${cart.id}/seal`, { body: {} }); toast('Pack created — it is being made now'); onChange(); return r; }}>Pack it</ActionButton>
         <ActionButton className="small" onClick={async () => { const r = await api(`/packing/carts/${cart.id}/fill`, { body: {} }); toast(`${r.added} matching product(s) added from the library`); onChange(); }} title="Pull matching finished products from the whole library">Fill from library</ActionButton>
-        <ActionButton className="small danger" confirm="Empty this cart? Its products go back to the backlog." onClick={async () => { await api(`/packing/carts/${cart.id}/dissolve`, { body: {} }); onChange(); }}>Empty</ActionButton>
+        <ActionButton className="small danger" confirm="Empty this pack? Its products go back to waiting to be packed." onClick={async () => { await api(`/packing/carts/${cart.id}/dissolve`, { body: {} }); onChange(); }}>Empty</ActionButton>
       </div>
     </div>
   );
@@ -111,8 +130,8 @@ function AddToCart({ productId, carts, onDone }: { productId: string; carts: any
   const toast = useToast();
   if (!carts.length) return null;
   return (
-    <select aria-label="Put into a cart" value="" onChange={async (e) => { try { await api(`/packing/carts/${e.target.value}/items`, { body: { productId } }); onDone(); } catch (err) { toast(errorText(err)); } }}>
-      <option value="">Put in cart…</option>
+    <select aria-label="Put into a pack" value="" onChange={async (e) => { try { await api(`/packing/carts/${e.target.value}/items`, { body: { productId } }); onDone(); } catch (err) { toast(errorText(err)); } }}>
+      <option value="">Put in a pack…</option>
       {carts.map((c) => <option key={c.id} value={c.id}>{c.slot}. {c.name}</option>)}
     </select>
   );
@@ -128,9 +147,9 @@ function NewCartModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
   const has = (t: { kind: string; tag: string }) => picked.some((p) => p.kind === t.kind && p.tag === t.tag);
   const toggle = (t: { kind: string; tag: string }) => setPicked((cur) => (has(t) ? cur.filter((p) => !(p.kind === t.kind && p.tag === t.tag)) : [...cur, t].slice(0, 6)));
   return (
-    <Modal title="New cart" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" onClick={async () => { try { await api('/packing/carts', { body: { name: name || undefined, tags: picked } }); onDone(); } catch (e) { setErr(errorText(e)); } }}>Open cart</ActionButton></>}>
+    <Modal title="New pack" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" onClick={async () => { try { await api('/packing/carts', { body: { name: name || undefined, tags: picked } }); onDone(); } catch (e) { setErr(errorText(e)); } }}>Open cart</ActionButton></>}>
       <div className="stack">
-        <p className="small muted" style={{ margin: 0 }}>A cart collects products that share its tags. Leave tags empty for a cart that takes anything you add by hand.</p>
+        <p className="small muted" style={{ margin: 0 }}>A pack collects approved products that share its tags. Leave tags empty for a pack that takes anything you add by hand.</p>
         <label className="f">Name (optional)<input value={name} maxLength={120} placeholder="Made from the tags if left blank" onChange={(e) => setName(e.target.value)} /></label>
         <Async state={tags}>{(list) => list.length === 0 ? <Empty title="No tags yet">Tags appear as products are made.</Empty> : (
           <div className="chips">{list.slice(0, 60).map((t: any) => <button key={`${t.kind}${t.tag}`} className={`chip${has(t) ? ' on' : ''}`} title={`${t.kind} · ${t.products} product(s)`} onClick={() => toggle(t)}>{t.tag} <span className="muted">{t.products}</span></button>)}</div>

@@ -1,6 +1,6 @@
 # Production calendar
 
-**Route:** `/calendar` · **Sidebar:** top group · **Verification:** screen captured live (VERIFIED). Creating and running a plan was NOT exercised in this pass (NOT VERIFIED live); plan fields and rules come from the code and the Walkthrough.
+**Route:** `/calendar` · **Menu:** Make · **Verification:** screen captured live (VERIFIED). Creating and running a plan was NOT exercised in this pass (NOT VERIFIED live); plan fields and rules come from the code and the Walkthrough.
 
 ![Production calendar](../images/calendar.png)
 
@@ -18,10 +18,12 @@ A plan picks from **research ideas** (statuses New, Evaluating or Approved). **W
 
 ## 5. Understand the interface
 
+**New on 2026-12-06:** The line at the top says whether the scheduler is on, when it last checked, and any gap it noticed (computer asleep). **What would it make?** on each plan lists the next run's picks without making anything. A run whose production job stopped is closed as failed with the reason, so **Run now** always works again. **Due for a new edition** always shows, with an explanation even when nothing is due.
+
 - **Blue banner:** plans run only while the app is open. If the computer is off or asleep, the run is recorded as **missed**, and the most recent missed run is caught up when the app starts.
 - **Made today / this week / this month:** everything the factory finished making *before review*, including regenerations and versions that failed QA. Production that failed outright is not counted. Weeks start on Sunday.
 - **Month grid:** **‹ Prev**, **Today**, **Next ›**. Each day shows how many were made. Event colours: green finished run, yellow missed, red failed, blue running, grey upcoming.
-- **Due for a new edition** (appears only when something is due): approved dated products (monthly calendar, weekly planner, dated daily planner) whose dates end within the window set in Settings → New editions (90 days to begin with), or already ended. **Make next edition** makes the same product with its dates moved on by exactly what it covered, in its own review batch, **once per product**. **Never expires** removes a product from the list. **Track its end date again** (on the product page) puts it back.
+- **Due for a new edition** (appears only when something is due): approved dated products (monthly calendar, weekly planner, dated daily planner) whose dates end within the window set in Settings → Selling → New editions (90 days to begin with), or already ended. **Make next edition** makes the same product with its dates moved on by exactly what it covered, in its own review batch, **once per product**. **Never expires** removes a product from the list. **Track its end date again** (on the product page) puts it back.
 - **Production plans card:** one row per plan with schedule, quota, cost limit, next run and the last three runs. Buttons: **Run now**, **Edit**, **Pause/Enable**.
 - **Seasonal opportunities:** ideas with peak months.
 

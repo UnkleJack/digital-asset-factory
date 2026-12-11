@@ -1,6 +1,6 @@
 # Rework
 
-**Route:** `/rework` · **Sidebar:** Sell · **Verification:** screen captured and read live with a QA-failed item and a regenerated item (VERIFIED). **Add note**, **Mark fixed** and **Put back** were NOT clicked.
+**Route:** `/rework` · **Menu:** Review · **Verification:** screen captured and read live with a QA-failed item and a regenerated item (VERIFIED). **Add note**, **Mark fixed** and **Put back** were NOT clicked.
 
 ![Rework](../images/rework.png)
 
@@ -17,6 +17,8 @@ After review, to clear what you can. Use [Batch approval](12-batch-approval.md) 
 Nothing.
 
 ## 5. Understand the interface
+
+**New on 2026-12-06:** **Fix it** opens the workbench: pages and notes beside **Regenerate with these notes** (or fresh), **Edit the words**, **Change design or paper**, **Make a variation**, **Discard** (archived). Approving the new version takes the item off Rework by itself; **Mark fixed** stays for anything else.
 - **Notes waiting on the AI (N):** same panel as Batch approval.
 - **Show items already marked fixed.** Marked-fixed items return with a **Put back** button.
 - **Failed by the machine:** production that failed and versions that failed a hard QA check. Live: the sample daily planner, "Failed QA · Daily planner · Productivity · QA: Dated requires start · Hard failure".

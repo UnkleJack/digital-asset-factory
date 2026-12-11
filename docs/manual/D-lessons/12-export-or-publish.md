@@ -22,7 +22,7 @@ An **approved** Etsy listing. No keys for Etsy: it is export-only.
 
 ## Expected results (live)
 - Export built the ZIP. Re-pressing reuses the same one.
-- **Publish directly** on Etsy: *"Etsy direct publishing is not available... Use the export package and then record the publication."* On Gumroad while off: *"Gumroad direct publishing is off. Turn it on in Settings → Marketplaces → Gumroad..."*
+- **Publish directly** on Etsy: *"Etsy direct publishing is not available... Use the export package and then record the publication."* On Gumroad while off: *"Gumroad direct publishing is off. Turn it on in Settings → Selling → Marketplaces → Gumroad..."*
 - Recording a non-Etsy address: **"That URL is not an address on Etsy"**. Recording an `etsy.com` address set the listing to **Published (manual, unverified)**; the Dashboard Published tile and Analytics count it.
 
 ## What to inspect

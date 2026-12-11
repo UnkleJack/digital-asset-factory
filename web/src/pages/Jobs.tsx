@@ -45,7 +45,7 @@ export function Jobs() {
     <tr key={j.id} className="click" onClick={() => setOpen(j.id)}>
       <td style={inGroup ? { paddingLeft: 28 } : undefined}>{label(j.type)}</td>
       {!inGroup && <td>{j.product_id ? <Link to={`/products/${j.product_id}`} onClick={(e) => e.stopPropagation()}>{j.product_title ?? j.product_id}</Link> : <span className="muted">—</span>}</td>}
-      <td><Pill value={j.status} />{j.status === 'queued' && new Date(j.run_after) > new Date() && <div className="small muted">retry {ago(j.run_after)}</div>}</td>
+      <td><Pill value={j.status} />{j.status === 'queued' && new Date(j.run_after) > new Date() && <div className="small muted">retry {ago(j.run_after)}</div>}{j.status === 'queued' && typeof j.ahead === 'number' && <div className="small muted">{j.ahead === 0 ? 'next in line' : `${j.ahead} ahead of it`}</div>}</td>
       <td>{j.attempts}/{j.max_attempts}</td>
       <td className="small">{ago(j.created_at)}</td>
       <td className="small" style={{ color: j.status === 'failed' ? 'var(--bad)' : 'var(--muted)' }}><span className="one-line" title={j.last_error ?? ''}>{j.last_error ?? ''}</span></td>
@@ -57,7 +57,7 @@ export function Jobs() {
   );
   return (
     <div className="page">
-      <PageHead title="Production jobs" sub="Every background step, its attempts and errors. Transient failures retry automatically with back-off; interrupted jobs resume after a restart." />
+      <PageHead title="Production jobs" sub="Every background step. Failed steps retry by themselves." />
       <div className="row" style={{ marginBottom: 12 }}>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">All statuses</option>{['queued', 'running', 'succeeded', 'failed', 'cancelled'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
         <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type"><option value="">All types</option>{TYPES.map((t) => <option key={t} value={t}>{label(t)}</option>)}</select>

@@ -76,7 +76,7 @@
 | Gumroad | **Implemented** (same structure, Gumroad-specific steps) | `not_implemented` | Gumroad's own API page did not render during inspection; only third-party mirrors describe a product-create endpoint and `edit_products` scope. Must be verified with a real token before any adapter claims support |
 | Generic | **Implemented**: ZIP + CSV catalog row + instructions | n/a | — |
 
-### Listing rules (defaults, editable in Settings → Marketplaces)
+### Listing rules (defaults, editable in Settings → Selling → Marketplaces)
 
 | Rule | Etsy default | Gumroad default | Source confidence |
 |---|---|---|---|

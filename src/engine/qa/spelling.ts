@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 const DICT_PATH = '/usr/share/dict/words';
 
 const MODERN = `email emails online website websites app apps wifi smartphone smartphones checklist checklists declutter decluttering decluttered
+pixel pixels sprite sprites spaceship spaceships unitypackage indie retro godot blender glb gltf fbx
 printable printables planner planners todo meal prep juneteenth selfcare self podcast podcasts laptop laptops internet subscription subscriptions
 screen screens microchip microchipped onesie onesies dishwasher dishwashers microwave microwaves smoothie smoothies skincare workout workouts
 login logins password passwords app's ok okay journaling journal's vs etc spreadsheet spreadsheets pdf pdfs csv xlsx zip svg png usa us
@@ -16,7 +17,9 @@ succulent succulents monstera trellis treehouse lighthouse teapot bouquet wildfl
 etsy gumroad invoice invoices invoicing receipt receipts subtotal subtotals freelancer freelancers solopreneur startup startups
 mandala mandalas maze mazes download downloads downloadable downloaded editable fillable customizable reusable worksheet worksheets
 ipad tablet tablets goodnotes notability homeschoolers classroom classrooms unisex giftable keepsake adhd box boxes proud checkpoint checkpoints childcare doormat doormats flashcard flashcards
-google nightstand nightstands workspace workspaces unzip unzipped decor tessellation tessellations truchet guilloche spirograph sierpinski herringbone quatrefoil girih`;
+google nightstand nightstands workspace workspaces unzip unzipped decor tessellation tessellations truchet guilloche spirograph sierpinski herringbone quatrefoil girih
+postcard postcards paperwork outgrown bodysuit bodysuits fridge fridges sleepwear sunscreen toothpaste
+freelance onboarding pasta unticked qty thu fri has paid ups`;
 
 let dict: Set<string> | null = null;
 

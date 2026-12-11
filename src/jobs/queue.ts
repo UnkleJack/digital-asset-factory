@@ -1,14 +1,14 @@
 import type { AppContext } from '../app/context.ts';
 import { json } from '../db/sqlite.ts';
 import { newId } from '../core/ids.ts';
-import { classifyError, errorMessage, notFound, conflict, type ErrorClass } from '../core/errors.ts';
+import { classifyError, errorMessage, notFound, conflict, retryAtOf, ProviderError, type ErrorClass } from '../core/errors.ts';
 import { redact, audit, type AuditActor } from '../logging/logger.ts';
 
-export type JobType = 'generate_content' | 'generate_artwork' | 'render' | 'qa' | 'package' | 'prepare_listings' | 'run_production_plan' | 'refresh_recommendations' | 'research_digest';
+export type JobType = 'generate_content' | 'generate_artwork' | 'render' | 'qa' | 'package' | 'prepare_listings' | 'run_production_plan' | 'refresh_recommendations' | 'research_digest' | 'structure_idea' | 'recheck_listings';
 
 export const JOB_CATEGORY: Record<JobType, 'ai' | 'render' | 'default'> = {
   generate_content: 'ai', generate_artwork: 'ai', prepare_listings: 'ai', render: 'render', package: 'render', qa: 'render',
-  run_production_plan: 'default', refresh_recommendations: 'default', research_digest: 'ai',
+  run_production_plan: 'default', refresh_recommendations: 'default', research_digest: 'ai', structure_idea: 'default', recheck_listings: 'render',
 };
 
 export interface JobRow {
@@ -111,18 +111,35 @@ export function complete(app: AppContext, job: JobRow, result: unknown): void {
   });
 }
 
-export function fail(app: AppContext, job: JobRow, err: unknown): { final: boolean; errorClass: ErrorClass } {
+/**
+ * How many times one job may wait out an AI rate limit without it counting as one of its attempts. A rest
+ * after a rate limit isn't the job's fault, so it shouldn't use up the 3 tries, but it can't wait forever
+ * either: with the default 10-minute rest this is about an hour and a half of waiting.
+ */
+export const MAX_RATE_LIMIT_WAITS = 8;
+const RATE_LIMIT_WAIT = 'rate_limit_wait';
+
+export function fail(app: AppContext, job: JobRow, err: unknown): { final: boolean; errorClass: ErrorClass; runAfter?: string } {
   const cls = classifyError(err);
   const message = redact(errorMessage(err)).slice(0, 2000);
-  const retry = cls === 'transient' && job.attempts < job.max_attempts;
   const base = app.settings.get('scheduler').retryBaseSeconds;
+  const now = app.clock.now().getTime();
+  // An AI that's only resting after a rate limit: wait for it without using up an attempt, a limited number of times.
+  const rateLimited = err instanceof ProviderError && err.kind === 'rate_limit';
+  const waits = rateLimited ? app.db.value<number>('SELECT count(*) FROM job_attempts WHERE job_id = ? AND error_class = ?', job.id, RATE_LIMIT_WAIT) ?? 0 : 0;
+  const freeWait = rateLimited && waits < MAX_RATE_LIMIT_WAITS;
+  const retry = cls === 'transient' && (freeWait || job.attempts < job.max_attempts);
+  // The usual backoff, but never before the time the error says the AI is free again (plus a little slack).
+  const backoff = now + base * 1000 * 4 ** ((freeWait ? waits : job.attempts) - (freeWait ? 0 : 1));
+  const at = retryAtOf(err);
+  const runAfter = new Date(Math.max(Math.min(backoff, now + 30 * 60_000), at ? new Date(at).getTime() + 15_000 : 0)).toISOString();
   app.db.tx(() => {
     app.db.update('jobs', job.id, retry
-      ? { status: 'queued', run_after: new Date(app.clock.now().getTime() + base * 1000 * 4 ** (job.attempts - 1)).toISOString(), lease_owner: null, lease_expires_at: null, last_error: message, error_class: cls, updated_at: new Date().toISOString() }
+      ? { status: 'queued', run_after: runAfter, attempts: freeWait ? job.attempts - 1 : job.attempts, lease_owner: null, lease_expires_at: null, last_error: message, error_class: cls, updated_at: new Date().toISOString() }
       : { status: 'failed', lease_owner: null, lease_expires_at: null, last_error: message, error_class: cls, updated_at: new Date().toISOString(), finished_at: new Date().toISOString() });
-    closeAttempt(app, job, cls === 'transient' ? 'failed_transient' : 'failed_permanent', message, cls);
+    closeAttempt(app, job, cls === 'transient' ? 'failed_transient' : 'failed_permanent', message, retry && freeWait ? RATE_LIMIT_WAIT : cls);
   });
-  return { final: !retry, errorClass: cls };
+  return { final: !retry, errorClass: cls, ...(retry ? { runAfter } : {}) };
 }
 
 export function recoverInterrupted(app: AppContext, onlyExpired = false): { requeued: number; failed: number } {

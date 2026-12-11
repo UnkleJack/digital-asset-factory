@@ -309,7 +309,7 @@ Return coverSubtitle and subjects: exactly ${ctx.params.pages} distinct scene de
   }),
   deterministicContent: (ctx, rand) => ({ coverSubtitle: `${ctx.params.pages} pages to color`, subjects: shuffle(rand, COLORING_SUBJECTS[coloringKey(ctx.theme?.name)]).slice(0, ctx.params.pages) }),
   async generateArtwork(ctx, content, _rand, imageGen) {
-    if (!imageGen) throw new ProviderError('image', 'unconfigured', 'Illustrated coloring pages need an image provider. Configure one in Settings → AI providers.');
+    if (!imageGen) throw new ProviderError('image', 'unconfigured', 'Illustrated coloring pages need an image provider. Configure one in Settings → AI.');
     const kid = ctx.audience?.profile.readingLevel === 'early-reader';
     const out: ArtworkItem[] = [];
     for (const [i, subject] of content.subjects.slice(0, ctx.params.pages).entries()) {

@@ -1,6 +1,6 @@
 # Missions
 
-**Route:** `/missions` (and the MISSIONS tab in the arcade) · **Sidebar:** top group · **Verification:** both versions captured live (VERIFIED). Reports were NOT submitted.
+**Route:** `/missions` (and the MISSIONS tab in the arcade) · **Menu:** Learn · **Verification:** both versions captured live (VERIFIED). Reports were NOT submitted.
 
 ![Missions](../images/missions.png)
 

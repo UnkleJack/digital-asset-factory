@@ -9,6 +9,8 @@ import { useArcadeInput, type Direction } from './input.ts';
 import { WorldList, WorldDetail, BuilderScreen, BuilderWorldScreen, ArcadeTabs } from './Worlds.tsx';
 import { StatsTicker } from './Ticker.tsx';
 import { MissionsScreen } from './Missions.tsx';
+import { OptionsPopup } from './Options.tsx';
+import { ARCADE_SCALE, currentAppearance, onAppearanceChange } from '../appearance.ts';
 import { TaskWorkspace, QaReview, BinScreen, PacksScreen, LeaderboardsScreen, CodexScreen, BmoScreen, type TabDestination } from './Play.tsx';
 import { ARCADE_GAME_NAME, ARCADE_TAGLINE, ENGINE_NAME } from '../../../src/core/brand.ts';
 
@@ -93,6 +95,9 @@ export function Arcade() {
   const [stick, setStick] = useState<Direction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [coin, setCoin] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [look, setLook] = useState(currentAppearance);
+  useEffect(() => onAppearanceChange(() => setLook(currentAppearance())), []);
   const [worldId, setWorldId] = useState<string | null>(null);
   const [builderWorldId, setBuilderWorldId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
@@ -205,7 +210,7 @@ export function Arcade() {
   }
 
   return (
-    <div className={`arcade-room${reduced ? ' reduced' : ''}`}>
+    <div className={`arcade-room${reduced ? ' reduced' : ''}`} data-arc-theme={look.arcadeTheme} style={{ ['--arc-text' as string]: ARCADE_SCALE[look.arcadeText] ?? 1.15 }}>
       <div className="cabinet">
         <header className="cab-marquee" aria-label={ARCADE_GAME_NAME}>
           <div className="marquee-lights" aria-hidden="true" />
@@ -226,6 +231,7 @@ export function Arcade() {
             <button type="button" className="cab-switch" onClick={toggleMotion} aria-pressed={reduced} title="Reduce CRT flicker, scrolling and other movement">
               MOTION: {reduced ? 'LOW' : 'FULL'}
             </button>
+            <button type="button" className="cab-switch" onClick={() => setOptionsOpen(true)} title="Arcade options: the test credits number">OPTIONS</button>
             <Link className="cab-switch" to="/" title={`The factory's back-office screens (${ENGINE_NAME})`}>BACK OFFICE</Link>
           </div>
         </div>
@@ -241,6 +247,8 @@ export function Arcade() {
             <div className="crt-glare" aria-hidden="true" />
           </div>
         </div>
+
+        {optionsOpen ? <OptionsPopup onClose={() => setOptionsOpen(false)} onChanged={() => void reload()} /> : null}
 
         <div className="control-panel">
           <div className={`joystick${stick ? ` tilt-${stick}` : ''}`} aria-hidden="true">
@@ -290,7 +298,7 @@ function CreditMeter({ credits, error }: { credits?: ArcadeData['credits']; erro
   const tag = credits.live ? 'LIVE' : 'TEST';
   const title = credits.live
     ? `AI calls left today at ${credits.bottleneck}, the provider with the least room.${credits.unknown.length ? ` No daily limit is set for ${credits.unknown.join(', ')}, so they can't be counted.` : ''}`
-    : 'Test number from Settings: no AI provider here reports a daily limit yet (Settings → Generation → pacing).';
+    : 'Test number from Settings: no AI provider here reports a daily limit yet (Settings → AI → Generation → pacing).';
   return (
     <div className={`credit-meter${zero ? ' zero' : low ? ' low' : ''}`} aria-label={`Credits ${credits.value}, ${credits.live ? 'live' : 'test data'}${zero ? ', no credits' : low ? ', low' : ''}. Earned credits ${credits.earned}`}>
       <span className="led-label">CREDITS</span>

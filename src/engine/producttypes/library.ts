@@ -86,7 +86,16 @@ export const CLEANING: { room: string; tasks: { task: string; freq: 'Daily' | 'W
   { room: 'Bedroom', tasks: [{ task: 'Make the bed', freq: 'Daily' }, { task: 'Change the bed linen', freq: 'Weekly' }, { task: 'Dust nightstands', freq: 'Weekly' }, { task: 'Vacuum under the bed', freq: 'Monthly' }, { task: 'Wash pillows', freq: 'Seasonal' }, { task: 'Rotate the mattress', freq: 'Seasonal' }] },
   { room: 'Entryway', tasks: [{ task: 'Put shoes away', freq: 'Daily' }, { task: 'Sweep the floor', freq: 'Weekly' }, { task: 'Wipe door handles', freq: 'Weekly' }, { task: 'Clean the doormat', freq: 'Monthly' }, { task: 'Sort coats by season', freq: 'Seasonal' }] },
   { room: 'Laundry', tasks: [{ task: 'Start one load', freq: 'Daily' }, { task: 'Fold and put away', freq: 'Weekly' }, { task: 'Clean the lint trap', freq: 'Weekly' }, { task: 'Clean the washer seal', freq: 'Monthly' }, { task: 'Run a machine cleaning cycle', freq: 'Monthly' }] },
+  // More rooms (owner, 2026-12-05). The first six above are the default set when no rooms are picked.
+  { room: 'Dining room', tasks: [{ task: 'Wipe the table', freq: 'Daily' }, { task: 'Sweep under the table', freq: 'Weekly' }, { task: 'Dust chairs and sideboard', freq: 'Weekly' }, { task: 'Wash the table linens', freq: 'Monthly' }, { task: 'Polish wood furniture', freq: 'Seasonal' }] },
+  { room: 'Home office', tasks: [{ task: 'Clear the desk', freq: 'Daily' }, { task: 'Wipe keyboard and mouse', freq: 'Weekly' }, { task: 'Empty the paper bin', freq: 'Weekly' }, { task: 'Dust shelves and screen', freq: 'Weekly' }, { task: 'Sort paperwork', freq: 'Monthly' }] },
+  { room: 'Kids room', tasks: [{ task: 'Put toys back in bins', freq: 'Daily' }, { task: 'Change the bed linen', freq: 'Weekly' }, { task: 'Vacuum the floor', freq: 'Weekly' }, { task: 'Wipe toys and surfaces', freq: 'Monthly' }, { task: 'Sort outgrown clothes', freq: 'Seasonal' }] },
+  { room: 'Garage', tasks: [{ task: 'Sort the recycling', freq: 'Weekly' }, { task: 'Sweep the floor', freq: 'Monthly' }, { task: 'Wipe down shelves', freq: 'Seasonal' }, { task: 'Check for leaks and pests', freq: 'Seasonal' }] },
+  { room: 'Outdoor / patio', tasks: [{ task: 'Sweep the patio', freq: 'Weekly' }, { task: 'Wipe outdoor furniture', freq: 'Monthly' }, { task: 'Clean the grill', freq: 'Monthly' }, { task: 'Wash the outside windows', freq: 'Seasonal' }] },
 ];
+
+/** How many of the CLEANING rooms make the default set when the owner picks none (the original six). */
+export const DEFAULT_CLEANING_ROOMS = 6;
 
 export const INVENTORY_ROOMS = ['Living room', 'Kitchen', 'Primary bedroom', 'Second bedroom', 'Bathroom', 'Home office', 'Garage', 'Storage'];
 export const INVENTORY_COLUMNS = ['Item', 'Room', 'Brand / model', 'Serial no.', 'Purchased', 'Price', 'Warranty', 'Notes'];
@@ -163,6 +172,12 @@ export const WORD_LISTS: Record<string, string[]> = {
   kitchen: ['SPATULA', 'WHISK', 'OVEN', 'KETTLE', 'LADLE', 'COLANDER', 'SKILLET', 'BLENDER', 'TOASTER', 'APRON', 'RECIPE', 'MUFFIN', 'BUTTER', 'FLOUR', 'PANTRY', 'TEAPOT'],
   sports: ['SOCCER', 'TENNIS', 'HOCKEY', 'CRICKET', 'RUGBY', 'SWIMMING', 'CYCLING', 'ARCHERY', 'ROWING', 'KARATE', 'GOLF', 'SKIING', 'RELAY', 'TROPHY', 'REFEREE', 'STADIUM'],
   weather: ['THUNDER', 'LIGHTNING', 'DRIZZLE', 'HAIL', 'FOG', 'SUNSHINE', 'TORNADO', 'CLOUD', 'RAINBOW', 'BREEZE', 'MONSOON', 'FORECAST', 'HUMIDITY', 'SLEET', 'DEWDROP', 'CYCLONE'],
+  // More topics (owner, 2026-12-05: "a bit more ingredients"). 16 words each, letters only, 12 letters at most.
+  farm: ['TRACTOR', 'BARN', 'CHICKEN', 'COW', 'PIG', 'SHEEP', 'GOAT', 'HORSE', 'HAY', 'FARMER', 'ROOSTER', 'DUCK', 'FIELD', 'SILO', 'PLOW', 'FENCE'],
+  garden: ['FLOWER', 'SHOVEL', 'SEED', 'ROSE', 'DAISY', 'SPROUT', 'SOIL', 'WORM', 'BEE', 'LADYBUG', 'WATERING', 'HOSE', 'RAKE', 'TOMATO', 'CARROT', 'SUNFLOWER'],
+  school: ['PENCIL', 'ERASER', 'TEACHER', 'RULER', 'BACKPACK', 'LUNCHBOX', 'LIBRARY', 'CRAYON', 'NOTEBOOK', 'RECESS', 'SCISSORS', 'CHALK', 'DESK', 'LESSON', 'GLUE', 'MARKER'],
+  music: ['GUITAR', 'PIANO', 'DRUM', 'VIOLIN', 'FLUTE', 'TRUMPET', 'MELODY', 'RHYTHM', 'SONG', 'CHORUS', 'BANJO', 'HARP', 'NOTE', 'TEMPO', 'CONCERT', 'SINGER'],
+  travel: ['SUITCASE', 'PASSPORT', 'TICKET', 'AIRPLANE', 'TRAIN', 'MAP', 'HOTEL', 'BEACH', 'CAMERA', 'JOURNEY', 'COMPASS', 'LUGGAGE', 'CRUISE', 'VOYAGE', 'POSTCARD', 'SOUVENIR'],
 };
 
 export function wordListKey(themeName: string | undefined, topic: string | undefined): string {
@@ -195,30 +210,7 @@ export function coloringKey(themeName: string | undefined): string {
   return 'general';
 }
 
-export const US_FEDERAL_HOLIDAYS = (year: number): Record<string, string> => {
-  const nth = (month0: number, weekday: number, n: number) => {
-    const first = new Date(Date.UTC(year, month0, 1)).getUTCDay();
-    return 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
-  };
-  const last = (month0: number, weekday: number) => {
-    const lastDay = new Date(Date.UTC(year, month0 + 1, 0));
-    return lastDay.getUTCDate() - ((lastDay.getUTCDay() - weekday + 7) % 7);
-  };
-  const k = (m0: number, d: number) => `${m0}-${d}`;
-  return {
-    [k(0, 1)]: "New Year's Day",
-    [k(0, nth(0, 1, 3))]: 'Martin Luther King Jr. Day',
-    [k(1, nth(1, 1, 3))]: "Washington's Birthday",
-    [k(4, last(4, 1))]: 'Memorial Day',
-    [k(5, 19)]: 'Juneteenth',
-    [k(6, 4)]: 'Independence Day',
-    [k(8, nth(8, 1, 1))]: 'Labor Day',
-    [k(9, nth(9, 1, 2))]: 'Columbus Day',
-    [k(10, 11)]: 'Veterans Day',
-    [k(10, nth(10, 4, 4))]: 'Thanksgiving',
-    [k(11, 25)]: 'Christmas Day',
-  };
-};
+// US federal holidays moved to src/engine/holidays/regions.ts with the other regions (2026-12-06).
 
 // ---------------------------------------------------------------- student types (2026-11-10)
 
@@ -267,3 +259,14 @@ export const READING_REVIEW_PROMPTS: Record<'general' | 'kids', string[]> = {
 export function readingKey(audienceName: string | undefined): 'general' | 'kids' {
   return (audienceName ?? '').toLowerCase().includes('kid') ? 'kids' : 'general';
 }
+
+// ---------------------------------------------------------------- 2D sprites (2026-12-06)
+
+/** Names for pixel sprites, by kind: an adjective and a noun each. Plain dictionary words, so the spelling check passes. */
+export const SPRITE_NAMES: Record<'creature' | 'ship' | 'potion' | 'robot' | 'gem', { adjectives: string[]; nouns: string[] }> = {
+  creature: { adjectives: ['Moss', 'Ember', 'Frost', 'Shadow', 'Sun', 'Storm', 'Pebble', 'Coral', 'Thorn', 'Amber', 'Cinder', 'Mist'], nouns: ['Beetle', 'Slime', 'Imp', 'Bat', 'Sprout', 'Toad', 'Crab', 'Moth', 'Spider', 'Owl', 'Newt', 'Snail'] },
+  ship: { adjectives: ['Swift', 'Iron', 'Silver', 'Crimson', 'Solar', 'Lunar', 'Thunder', 'Silent', 'Golden', 'Rapid', 'Distant', 'Bright'], nouns: ['Scout', 'Raider', 'Comet', 'Falcon', 'Lancer', 'Arrow', 'Hornet', 'Ranger', 'Shuttle', 'Cruiser', 'Pilot', 'Voyager'] },
+  potion: { adjectives: ['Healing', 'Mana', 'Swift', 'Stone', 'Fire', 'Frost', 'Shadow', 'Lucky', 'Giant', 'Tiny', 'Sleepy', 'Mystic'], nouns: ['Tonic', 'Elixir', 'Draught', 'Brew', 'Potion', 'Remedy', 'Philter', 'Cordial', 'Essence', 'Serum', 'Mixture', 'Flask'] },
+  robot: { adjectives: ['Rusty', 'Chrome', 'Tiny', 'Heavy', 'Clever', 'Brave', 'Steel', 'Copper', 'Laser', 'Rocket', 'Patrol', 'Helper'], nouns: ['Bot', 'Drone', 'Sentry', 'Walker', 'Guard', 'Worker', 'Scout', 'Pilot', 'Builder', 'Keeper', 'Runner', 'Watcher'] },
+  gem: { adjectives: ['Ruby', 'Sapphire', 'Emerald', 'Amber', 'Royal', 'Ancient', 'Starlit', 'Frozen', 'Burning', 'Hidden', 'Polished', 'Rare'], nouns: ['Gem', 'Crystal', 'Jewel', 'Stone', 'Shard', 'Prism', 'Diamond', 'Opal', 'Pearl', 'Garnet', 'Topaz', 'Quartz'] },
+};

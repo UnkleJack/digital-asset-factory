@@ -1,6 +1,6 @@
 # Publishing status
 
-**Route:** `/publishing` · **Sidebar:** Sell · **Verification:** screen captured live. Export, the two direct-publish refusals, a bad link, and recording a publication were exercised through the app's API (VERIFIED). Direct Gumroad posting was NOT run (it is switched off by default and has never been proven against a live account: NOT VERIFIED).
+**Route:** `/publishing` · **Menu:** Sell · **Verification:** screen captured live. Export, the two direct-publish refusals, a bad link, and recording a publication were exercised through the app's API (VERIFIED). Direct Gumroad posting was NOT run (it is switched off by default and has never been proven against a live account: NOT VERIFIED).
 
 ![Publishing status](../images/publishing.png)
 
@@ -17,6 +17,8 @@ After approving. Daily or whenever you post something.
 An **approved** listing. Without one the row says **Needs approval**.
 
 ## 5. Understand the interface
+
+**New on 2026-12-06:** **What the buttons on each listing do** explains Export package (a ZIP; press Download to save it), Publish directly (Gumroad only; every reason it is greyed out) and Record publication (a manual address, never checked).
 
 **Marketplace cards** at the top say how each marketplace works:
 - **Etsy:** *Export package + manual publishing.* Direct Etsy publishing is not built (it needs an approved Etsy Open API app, OAuth and a real-shop check). The two Etsy keys in Settings are marked "not used yet".
@@ -35,6 +37,8 @@ An **approved** listing. Without one the row says **Needs approval**.
 | **Publish directly** | Posts through the marketplace's API. Only Gumroad, and only when switched on |
 | **Reconcile** | Appears when a publish request was sent but the result could not be confirmed. Check the marketplace, then **It IS live** (paste the address) or **It was NOT published** |
 
+**Pinterest pins** (new on 2026-12-08), a card under the list. Every packaged product's marketing kit has three pins (1000 x 1500). A product shows up here once one of its listings has a live address (recorded with **Record publication**, or returned by Gumroad). Tabs: **Waiting**, **Posted**, **All**. For each product: the board from Settings → Selling → Pinterest boards (with **Copy**), the search words, and a **Link to** choice when it is live on more than one marketplace. For each pin: the image (click to preview), **Download image**, and the title, description and full link (live address plus the tracking ending), each with **Copy**. **Mark posted** asks for the board and, if you like, the pin's address on Pinterest, then moves the pin to Posted; **Undo** puts it back. The app never contacts Pinterest and the Publishing lock does not apply, because it only keeps a record of what you posted yourself.
+
 **What is in an export package** (live, Etsy): `files/` (the customer ZIP), `images/01.png`, `02.png`, `03.png`, `listing.json`, `listing.txt`, and `PUBLISHING_STEPS.md`, a numbered checklist for that marketplace (open Shop Manager, upload the photos in order, paste the title block, choose "Digital files", set the price, upload the files, preview and publish, then come back and Record publication).
 
 > **Consequence:** the app never retries blindly. A publish with an unknown outcome is held in **Needs reconciliation** until you answer, so duplicates are impossible.
@@ -46,11 +50,18 @@ An **approved** listing. Without one the row says **Needs approval**.
 4. Copy the live listing's address.
 5. Press **Record publication**, paste the address, press **Record**.
 
+## 6b. Step-by-step: post a pin
+1. Record the publication (step 5 above). The product's pins appear under **Pinterest pins → Waiting**.
+2. Press **Download image** on a pin.
+3. On Pinterest press **Create → Pin**, drop the image in, then paste the **Title**, **Description** and **Link** with the Copy buttons and pick the board.
+4. Publish (or schedule) it on Pinterest.
+5. Back here press **Mark posted**, check the board, optionally paste the pin's address, and confirm.
+
 ## 7. Expected results (live)
 - Export built a ZIP and returned its id.
 - Recording `https://example.com/not-etsy` returned **"That URL is not an address on Etsy"**.
 - Recording an `etsy.com` address changed the listing to **Published (manual, unverified)**; the Dashboard and Analytics now count it.
-- Pressing **Publish directly** on Etsy returned: *"Etsy direct publishing is not available... Use the export package and then record the publication."* On Gumroad (off) it returned: *"Gumroad direct publishing is off. Turn it on in Settings → Marketplaces → Gumroad → 'Auto publish enabled'..."*
+- Pressing **Publish directly** on Etsy returned: *"Etsy direct publishing is not available... Use the export package and then record the publication."* On Gumroad (off) it returned: *"Gumroad direct publishing is off. Turn it on in Settings → Selling → Marketplaces → Gumroad → 'Auto publish enabled'..."*
 
 ## 8. Practical example (sample)
 The sample mandala: exported for Etsy, then recorded with a made-up `etsy.com/listing/...` address. **Sample data: no real listing was created.**
@@ -59,6 +70,7 @@ The sample mandala: exported for Etsy, then recorded with a made-up `etsy.com/li
 - Forgetting to **Record** after posting, so Foundry never knows.
 - Editing a listing after approval (the approval is withdrawn and Export is blocked).
 - Believing "Published (manual)" means verified.
+- Posting the same pin twice. Pinterest treats the same picture with the same link as repetitive; each pin is meant to go out once.
 
 ## 10. Troubleshooting
 | Message | Meaning and fix |

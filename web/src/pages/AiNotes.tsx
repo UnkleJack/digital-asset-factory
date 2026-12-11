@@ -22,9 +22,10 @@ const KIND_PILL: Record<string, string> = { rejected: 'rejected', revision_reque
 export function AiNotes() {
   return (
     <div className="page">
-      <PageHead title="Notes for the AI" sub="Every note you write in review is kept here. After every 10 new notes the AI reads all of them and writes the repeat problems below, which go into every AI prompt. You can edit, pin, delete or add your own." />
+      <PageHead title="Notes for the AI" sub="Your review notes, and the repeat problems the AI learned from them." />
       <WaitingNotes />
       <Lessons />
+      <SuggestionChoices />
       <AllNotes />
     </div>
   );
@@ -39,7 +40,7 @@ function Lessons() {
   const s = status.data;
   return (
     <Card title="Repeat problems the AI keeps in mind" actions={
-      <ActionButton className="primary" disabled={!s?.aiReady || s?.running || !s?.totalNotes} title={!s?.aiReady ? 'Needs an AI provider key (Settings → AI providers)' : !s?.totalNotes ? 'No notes yet' : ''} onClick={async () => { const r = await api('/ai-notes/digest', { body: {} }); reload(); return r; }} successText="Read your notes and updated the list">Read my notes now</ActionButton>
+      <ActionButton className="primary" disabled={!s?.aiReady || s?.running || !s?.totalNotes} title={!s?.aiReady ? 'Needs an AI provider key (Settings → AI)' : !s?.totalNotes ? 'No notes yet' : ''} onClick={async () => { const r = await api('/ai-notes/digest', { body: {} }); reload(); return r; }} successText="Read your notes and updated the list">Read my notes now</ActionButton>
     }>
       {s && (
         <p className="small muted" style={{ marginTop: 0 }}>
@@ -97,6 +98,20 @@ function AllNotes() {
           ))}
         </CompactList>
       )}</Async>
+    </Card>
+  );
+}
+
+/** Accept/Dismiss choices on the Analytics suggestions, exactly as the AI is told them (owner, 2026-12-09). */
+function SuggestionChoices() {
+  const st = useApi<{ id: string; status: string; line: string; at: string }[]>('/ai-notes/suggestions', { poll: 30000 });
+  if (!st.data?.length) return null;
+  return (
+    <Card title="Your choices on suggestions">
+      <p className="small muted" style={{ marginTop: 0 }}>What you accepted and dismissed on <Link to="/analytics">Analytics</Link>, as the AI reads it with every new idea and product. The newest 10 count.</p>
+      <CompactList total={st.data.length} shown={st.data.length} noun="choices">
+        {st.data.map((c) => <CompactRow key={c.id} main={c.line} sub={ago(c.at)} actions={<Pill value={c.status} />} />)}
+      </CompactList>
     </Card>
   );
 }

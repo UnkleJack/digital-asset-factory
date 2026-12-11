@@ -2,6 +2,8 @@ import { z } from 'zod';
 import type { Db } from '../db/sqlite.ts';
 import { validation } from '../core/errors.ts';
 import { SUITE_NAME } from '../core/brand.ts';
+import { retireModels, type ModelSwap } from './retiredModels.ts';
+import { MARKETPLACES } from '../core/marketplaces.ts';
 
 /** A web address as typed or pasted ("https://DAF.example.com/", "daf.example.com:443") down to its bare host name. */
 export function normalizeHost(value: string): string {
@@ -33,6 +35,41 @@ export type ListingRules = z.infer<typeof ListingRulesSchema>;
 
 const MB = 1024 * 1024;
 
+/*
+ * Hard limits set by the marketplaces themselves. A listing rule above one of these can never be met on that platform,
+ * so Settings refuses to save it. Read on 2026-12-09 from:
+ * - Etsy: help.etsy.com/hc/en-us/articles/115015628707 "How to Create a Listing": up to 20 photos, a title up to 140
+ *   characters, up to 13 tags, up to 5 files for a digital item.
+ * - Gumroad: gumroad.com/help/article/60-adding-a-cover-image: "You can add up to 8 covers to your product".
+ * Platforms change these: check the pages again if a marketplace starts allowing more.
+ */
+export const PLATFORM_LIMITS: Record<'etsy' | 'gumroad', Partial<Record<'titleMax' | 'tagsMax' | 'imagesMax' | 'filesMax', number>>> = {
+  etsy: { titleMax: 140, tagsMax: 13, imagesMax: 20, filesMax: 5 },
+  gumroad: { imagesMax: 8 },
+};
+
+const RULE_WORDS: Record<string, string> = { titleMax: 'title length', tagsMax: 'number of tags', imagesMax: 'number of images', filesMax: 'number of files' };
+
+/** Plain-language problems with marketplace rules that ask for more than the platform allows, or a minimum above the maximum. */
+export function marketplaceRuleProblems(m: { etsy: { rules: ListingRules }; gumroad: { rules: ListingRules }; generic: { rules: ListingRules } }): string[] {
+  const out: string[] = [];
+  for (const [name, caps] of Object.entries(PLATFORM_LIMITS) as ['etsy' | 'gumroad', Partial<Record<string, number>>][]) {
+    const r = m[name].rules as unknown as Record<string, number>;
+    const label = name === 'etsy' ? 'Etsy' : 'Gumroad';
+    for (const [k, cap] of Object.entries(caps)) {
+      if (cap !== undefined && r[k] > cap) out.push(`${label} allows at most ${cap} for ${RULE_WORDS[k]}; the rule asks for up to ${r[k]}.`);
+    }
+  }
+  for (const name of ['etsy', 'gumroad', 'generic'] as const) {
+    const r = m[name].rules;
+    const label = name === 'etsy' ? 'Etsy' : name === 'gumroad' ? 'Gumroad' : 'Other shop';
+    for (const [lo, hi, what] of [['titleMin', 'titleMax', 'title length'], ['descriptionMin', 'descriptionMax', 'description length'], ['tagsMin', 'tagsMax', 'tags'], ['imagesMin', 'imagesMax', 'images']] as const) {
+      if (r[lo] > r[hi]) out.push(`${label}: the minimum ${what} (${r[lo]}) is above the maximum (${r[hi]}).`);
+    }
+  }
+  return out;
+}
+
 export const DEFAULT_PRICES: Record<string, number> = {
   'monthly-calendar': 499, 'weekly-planner': 599, 'daily-planner': 499, 'habit-tracker': 349,
   'todo-checklist': 299, 'cleaning-schedule': 349, 'home-inventory': 399, 'budget-planner': 599,
@@ -61,7 +98,7 @@ All designs are copyright {{year}} {{shopName}}. Fonts are licensed under the SI
 /*
  * DRAFT wording for the two extra license tiers (2026-11-17). The owner has not written or approved these, and a
  * license decides what a buyer is allowed to do, so QA raises a warning ("license_draft") on any product that ships
- * one of these unchanged. Edit the text in Settings → License text, and the warning goes away.
+ * one of these unchanged. Edit the text in Settings → Selling → License text, and the warning goes away.
  */
 export const LICENSE_CLASSROOM_DRAFT = `CLASSROOM USE LICENSE
 
@@ -83,6 +120,17 @@ or claim the files as your own.
 
 All designs are copyright {{year}} {{shopName}}. Fonts are licensed under the SIL Open Font License.`;
 
+/**
+ * The product categories that get a board box under Settings → Selling → Pinterest boards. Keep in step with the
+ * categories in src/engine/producttypes/ (tests/pin-queue.test.ts checks). A category missing here uses the fallback board.
+ */
+export const PIN_BOARD_CATEGORIES = [
+  'Calendars & Planners', 'Productivity', 'Home Organization', 'Journals & Worksheets', 'Finance & Business',
+  'School & Study', 'Coloring Pages', 'Kids Activities', 'Geometric Patterns', 'Game Assets', 'Food & Cooking', 'Health & Fitness', 'Bundles',
+];
+/** "Calendars & Planners" → "calendars-and-planners": the settings key, which the form shows as "Calendars and planners". */
+export const pinBoardKey = (category: string) => category.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 export const SettingsSchema = z.object({
   general: z.object({
     shopName: z.string().min(1).max(80).default('My Printables Shop'),
@@ -90,6 +138,25 @@ export const SettingsSchema = z.object({
     currency: z.string().length(3).default('USD'),
     // This computer's name when several share the work (production plans can be pinned to one). Empty = the computer's own name.
     machineName: z.string().trim().max(60).default(''),
+    // Master switch (owner, 2026-12-05): pause every AI call. Products still get made from the built-in content
+    // library and the app's own artwork; anything that only an AI can do says AI is paused.
+    aiPaused: z.boolean().default(false),
+  }).prefault({}),
+  // What a new product starts with (owner, 2026-12-05: "General: overall preferences and standard options").
+  // Empty ids mean the product type's own default. Changeable on every product as before.
+  productDefaults: z.object({
+    paperSize: z.enum(['letter', 'a4', 'a5', 'half-letter', 'legal']).default('letter'),
+    orientation: z.enum(['portrait', 'landscape']).default('portrait'),
+    grayscale: z.boolean().default(false),
+    designSystemId: z.string().max(80).default(''),
+    audienceId: z.string().max(80).default(''),
+    marketplaces: z.array(z.enum(MARKETPLACES)).max(MARKETPLACES.length).default(['etsy']),
+    licenseTier: z.enum(['personal', 'classroom', 'commercial']).default('personal'),
+  }).prefault({}),
+  // How lists behave (owner, 2026-12-05).
+  behavior: z.object({
+    // Rows a list shows before "Load more".
+    pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]).default(50),
   }).prefault({}),
   generation: z.object({
     textProvider: z.enum(['anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface', 'deterministic']).default('nvidia'),
@@ -113,7 +180,8 @@ export const SettingsSchema = z.object({
     anthropic: z.object({
       model: z.string().min(1).default('claude-opus-5-5'),
       effort: effort.default('medium'),
-      maxTokens: z.number().int().min(256).max(64000).default(16000),
+      // Longest answer any text AI may write. Raised from 16000 on 2026-12-05 (owner request); longer calls are never cut below this.
+      maxTokens: z.number().int().min(256).max(64000).default(32000),
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),
       baseUrl: z.url().default('https://api.anthropic.com'),
@@ -142,8 +210,11 @@ export const SettingsSchema = z.object({
     nvidia: z.object({
       // The old default, meta/llama-3.1-70b-instruct, was retired (HTTP 410). IDs checked against
       // https://integrate.api.nvidia.com/v1/models on 2026-11-04.
-      model: z.string().min(1).default('nvidia/nemotron-3-ultra-550b-a55b'),
-      backupModels: backupModels.unwrap().default(() => ['minimaxai/minimax-m3.1-flash']),
+      // Owner's choice, 2026-12-09: Nemotron 3.5 Super first, Ultra as the first backup, then MiniMax. NVIDIA lists
+      // Super 3.5 only as this vision-language model (the id the picture-reading AI already uses); it takes plain
+      // text too, but no text call to it has been seen live yet. Settings → Check the free AIs tries it.
+      model: z.string().min(1).default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
+      backupModels: backupModels.unwrap().default(() => ['nvidia/nemotron-3-ultra-550b-a55b', 'minimaxai/minimax-m3.1-flash']),
       baseUrl: z.url().default('https://integrate.api.nvidia.com/v1'),
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),
@@ -234,7 +305,7 @@ export const SettingsSchema = z.object({
     }).prefault({}),
     huggingfaceImage: z.object({
       model: z.string().min(1).default('black-forest-labs/FLUX.1-schnell'),
-      baseUrl: z.url().default('https://api-inference.huggingface.co/models'),
+      baseUrl: z.url().default('https://router.huggingface.co/hf-inference/models'),
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),
     }).prefault({}),
@@ -246,11 +317,22 @@ export const SettingsSchema = z.object({
     }).prefault({}),
     // Picture-reading AI: looks at the boxes drawn on page previews in reject and revise notes (review boxes).
     // It uses that provider's key, base address and time limit from its own settings above.
-    // Owner's pick (2026-11-10): NVIDIA, with meta/llama-3.2-90b-vision-instruct (on NVIDIA's model list and
-    // documented as taking pictures). Whether a free key covers it was not confirmed; use Test in Settings.
+    // Owner's pick (2026-11-10): NVIDIA. Its first model, meta/llama-3.2-90b-vision-instruct, was retired by
+    // NVIDIA (HTTP 410, live check 2026-12-06); nvidia/nemotron-3.5-super-vl-120b-a12b read the test picture
+    // correctly the same day on the owner's free key. Settings → AI → Check the free AIs re-checks.
     vision: z.object({
       provider: z.enum(['off', 'anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface']).default('nvidia'),
-      model: z.string().trim().max(200).default('meta/llama-3.2-90b-vision-instruct'),
+      model: z.string().trim().max(200).default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
+    }).prefault({}),
+    // Quick checks (owner, 2026-12-08): the small AI calls you wait on while reviewing, namely the reason check on
+    // review notes and "Help me with this" on QA warnings. They get one try per provider and a hard time limit,
+    // so a slow free tier can't hang them; past the limit a review note waits in the queue as when the AI is down.
+    // checkProvider 'main' uses the main text AI and its backups. Any other provider is tried first, even a paid
+    // one, with checkModel (empty: that provider's own model). Claude Haiku 5.5 suits this: checks are short.
+    quickChecks: z.object({
+      checkProvider: z.enum(['main', 'anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface']).default('main'),
+      checkModel: z.string().trim().max(200).default(''),
+      timeoutSeconds: z.number().int().min(10).max(300).default(45),
     }).prefault({}),
     textPrices: z.record(z.string(), z.object({ inputPerMTok: z.number().min(0), outputPerMTok: z.number().min(0) })).default({
       'claude-opus-5-5': { inputPerMTok: 4, outputPerMTok: 20 },
@@ -325,12 +407,15 @@ export const SettingsSchema = z.object({
     }).prefault({}),
   }).prefault({}),
   marketplaces: z.object({
+    // Master Publishing lock (owner's decision, 2026-12-05). false = LOCKED: nothing is posted, exported or pulled.
+    // Locked is the default for now; the owner unlocks it deliberately (Publishing page or Settings → Selling → Marketplaces).
+    publishingEnabled: z.boolean().default(false),
     etsy: z.object({
       enabled: z.boolean().default(true),
       rules: ListingRulesSchema.default({
         titleMin: 10, titleMax: 140, descriptionMin: 150, descriptionMax: 10000, tagsMin: 1, tagsMax: 13, tagMaxLen: 20,
-        imagesMin: 1, imagesMax: 10, filesMax: 5, fileMaxBytes: 20 * MB, priceMinCents: 20,
-        unverifiedRules: ['imagesMax', 'filesMax', 'fileMaxBytes', 'priceMinCents'],
+        imagesMin: 1, imagesMax: 20, filesMax: 5, fileMaxBytes: 20 * MB, priceMinCents: 20,
+        unverifiedRules: ['fileMaxBytes', 'priceMinCents'],
       }),
     }).prefault({}),
     gumroad: z.object({
@@ -345,8 +430,8 @@ export const SettingsSchema = z.object({
       timeoutMs: z.number().int().min(5000).max(600000).default(120000),
       rules: ListingRulesSchema.default({
         titleMin: 5, titleMax: 255, descriptionMin: 150, descriptionMax: 20000, tagsMin: 0, tagsMax: 20, tagMaxLen: 40,
-        imagesMin: 1, imagesMax: 10, filesMax: 20, fileMaxBytes: 250 * MB, priceMinCents: 0,
-        unverifiedRules: ['titleMax', 'tagsMax', 'tagMaxLen', 'imagesMax', 'filesMax', 'fileMaxBytes', 'priceMinCents'],
+        imagesMin: 1, imagesMax: 8, filesMax: 20, fileMaxBytes: 250 * MB, priceMinCents: 0,
+        unverifiedRules: ['titleMax', 'tagsMax', 'tagMaxLen', 'filesMax', 'fileMaxBytes', 'priceMinCents'],
       }),
     }).prefault({}),
     generic: z.object({
@@ -356,6 +441,10 @@ export const SettingsSchema = z.object({
         imagesMin: 0, imagesMax: 30, filesMax: 50, fileMaxBytes: 1024 * MB, priceMinCents: 0, unverifiedRules: [],
       }),
     }).prefault({}),
+    // How many shop images packing makes for each product (hero, what's included, detail, then each preview page on its
+    // own, then a how-it-works card and a printing card). All drawn from the product's own pages, no AI. Owner chose 8 on
+    // 2026-12-09: Gumroad takes at most 8 covers, Etsy at most 20 photos (see PLATFORM_LIMITS).
+    listingImageCount: z.number().int().min(3).max(20).default(8),
     defaultPriceCents: z.record(z.string(), z.number().int().min(0)).default(DEFAULT_PRICES),
     // When an Etsy listing gets an "AI DISCLOSURE" paragraph (Etsy's Creativity Standards require one for items
     // "created with the use of AI"). art_only: only when AI-made pictures are part of the product.
@@ -384,6 +473,14 @@ export const SettingsSchema = z.object({
         fixedCents: z.number().int().min(0).default(0),
       }).prefault({}),
     }).prefault({}),
+  }).prefault({}),
+  pinterest: z.object({
+    // Pin queue (owner chose "A now, B later", 2026-12-08): the Factory prepares pins and you post them yourself.
+    // The board each product's pins go to, by product category, typed exactly as the board is named on Pinterest.
+    // Blank means "use the fallback board". Nothing here contacts Pinterest.
+    boards: z.record(z.string(), z.string().trim().max(200)).default(() => Object.fromEntries(PIN_BOARD_CATEGORIES.map((c) => [pinBoardKey(c), '']))),
+    // Used for a category left blank above, and for categories added later (custom product types).
+    fallbackBoard: z.string().trim().max(200).default(''),
   }).prefault({}),
   licensing: z.object({
     // The license a product ships with is chosen per product: personal (this text), classroom or commercial.
@@ -449,7 +546,7 @@ export const SettingsSchema = z.object({
     staleHours: z.number().int().min(1).max(24 * 30).default(72),
     // When a cart fills up, build the pack straight away (it still goes through QA and your review).
     autoBuild: z.boolean().default(true),
-    marketplaces: z.array(z.enum(['etsy', 'gumroad', 'generic'])).min(1).default(['etsy', 'gumroad']),
+    marketplaces: z.array(z.enum(MARKETPLACES)).min(1).default(['etsy', 'gumroad']),
   }).prefault({}),
   remote: z.object({
     // Hub mode: other computers on your network (or Tailscale) can open this app with the access token. Restart to apply.
@@ -459,6 +556,20 @@ export const SettingsSchema = z.object({
     // such as daf.promptpimps.com. The tunnel connects from this computer, so without this list its
     // requests would look local. Requests to a listed address always need the access token. See docs/PUBLIC_ACCESS.md.
     publicHosts: z.array(z.string().trim().max(300).transform(normalizeHost).pipe(z.string().regex(HOSTNAME, 'Use a web address like daf.example.com'))).max(10).default(() => []),
+  }).prefault({}),
+  // Appearance (owner, 2026-12-05): the back office and the arcade each have their own theme and text size.
+  appearance: z.object({
+    // 'system' follows the computer's light or dark setting.
+    officeTheme: z.enum(['system', 'dark', 'light', 'contrast', 'paper']).default('system'),
+    officeText: z.enum(['normal', 'large', 'xlarge']).default('normal'),
+    // Every arcade theme is dark (spec G1).
+    arcadeTheme: z.enum(['classic', 'clean', 'contrast', 'synthwave']).default('classic'),
+    arcadeText: z.enum(['normal', 'large', 'xlarge']).default('normal'),
+  }).prefault({}),
+  backups: z.object({
+    // Where the rolling backup goes (owner, 2026-12-05). Empty = data/backups/rolling on this computer. A full path to a
+    // cloud-synced folder (iCloud Drive, Google Drive, Dropbox) gives an off-computer copy with no extra steps.
+    folder: z.string().trim().max(1000).default(''),
   }).prefault({}),
   arcade: z.object({
     // The arcade's credit meter runs on this test number until live provider headroom is wired in
@@ -539,6 +650,7 @@ function deepMerge(base: unknown, patch: unknown): unknown {
 export class SettingsService {
   private db: Db;
   private cached: Settings | null = null;
+  private retiredSwaps: ModelSwap[] = [];
 
   constructor(db: Db) {
     this.db = db;
@@ -555,8 +667,29 @@ export class SettingsService {
       }
     }
     const parsed = SettingsSchema.safeParse(raw);
-    this.cached = parsed.success ? parsed.data : SettingsSchema.parse({});
+    const settings = parsed.success ? parsed.data : SettingsSchema.parse({});
+    // A retired model name saved in an older Settings save is swapped for its replacement, and the fix is saved
+    // so Settings shows it too (retiredModels.ts). Saving needs a row to fix: defaults are current already.
+    const { generation, swaps } = retireModels(settings.generation);
+    if (swaps.length) {
+      settings.generation = generation;
+      // Only when the saved settings parsed: otherwise `settings` is all defaults and must not overwrite the saved row.
+      if (parsed.success && raw.generation !== undefined) {
+        try {
+          this.db.run('UPDATE settings SET value = ?, updated_at = ? WHERE key = ?', JSON.stringify(generation), new Date().toISOString(), 'generation');
+          this.retiredSwaps.push(...swaps);
+        } catch {
+          // Read-only for now (e.g. a busy database): the swap still applies in memory, and the next load saves it.
+        }
+      }
+    }
+    this.cached = settings;
     return this.cached;
+  }
+
+  /** Retired model names swapped out since the last call (each reported once), for the log. */
+  takeRetiredModelSwaps(): ModelSwap[] {
+    return this.retiredSwaps.splice(0);
   }
 
   get<K extends SettingsKey>(key: K): Settings[K] {
@@ -568,6 +701,10 @@ export class SettingsService {
     const merged = deepMerge(this.get(key), patch);
     const result = SettingsSchema.shape[key].safeParse(merged);
     if (!result.success) throw validation(`Invalid ${String(key)} settings`, result.error.issues);
+    if (key === 'marketplaces') {
+      const problems = marketplaceRuleProblems(result.data as Settings['marketplaces']);
+      if (problems.length) throw validation(`These listing rules can't be met: ${problems.join(' ')}`, problems.map((message) => ({ message })));
+    }
     this.db.run(
       'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
       key, JSON.stringify(result.data), new Date().toISOString(),

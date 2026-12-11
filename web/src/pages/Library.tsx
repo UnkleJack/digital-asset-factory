@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { MADE_BY, MadeByBadge } from '../madeBy.tsx';
+import { LicenseButton } from '../license.tsx';
+import { IdeaButton, IdeaInbox } from '../ideas.tsx';
+import { MARKETPLACES } from '../../../src/core/marketplaces.ts';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, useApi, usePagedApi, errorText } from '../api.ts';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, usePreview } from '../compact.tsx';
-import { AssetImg, Async, Empty, Modal, PageHead, Pill, useToast } from '../ui.tsx';
+import { AssetImg, Async, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
+import { DrawPackButton } from '../spriteStudio.tsx';
 import { ago, label } from '../format.ts';
 import { PackBuilder } from './PackBuilder.tsx';
 import { resumeDraftFor, usePackResume } from '../packDraft.tsx';
@@ -14,21 +19,24 @@ export function Library() {
   const type = sp.get('type') ?? '';
   const versionStatus = sp.get('versionStatus') ?? '';
   const status = sp.get('status') ?? 'active';
-  const qs = new URLSearchParams({ ...(type && { type }), ...(versionStatus && { versionStatus }), ...(status && { status }), ...(sp.get('q') && { q: sp.get('q')! }) });
+  const madeBy = sp.get('madeBy') ?? '';
+  const qs = new URLSearchParams({ ...(type && { type }), ...(versionStatus && { versionStatus }), ...(status && { status }), ...(madeBy && { madeBy }), ...(sp.get('q') && { q: sp.get('q')! }) });
   // Gallery unless the address asks for a list or carries a filter (links from the Dashboard do).
-  const filtered = !!(type || versionStatus || sp.get('q') || (sp.get('status') && sp.get('status') !== 'active'));
+  const filtered = !!(type || versionStatus || madeBy || sp.get('q') || (sp.get('status') && sp.get('status') !== 'active'));
   const view = sp.get('view') === 'gallery' ? 'gallery' : sp.get('view') === 'list' || filtered ? 'list' : 'gallery';
   const state = usePagedApi<any>(view === 'list' ? `/products?${qs}` : null, { poll: 8000 });
   const preview = usePreview();
   const types = useApi<any[]>('/product-types');
-  const [creating, setCreating] = useState(sp.get('new') === '1');
+  const [creating, setCreating] = useState(!!sp.get('new'));
   const [packing, setPacking] = useState(sp.get('pack') === '1' || !!resumeDraftFor('/library'));
   usePackResume(() => setPacking(true));
   const nav = useNavigate();
-  const update = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('new'); n.delete('preset'); setSp(n); };
+  const update = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('new'); n.delete('preset'); n.delete('newCategory'); setSp(n); };
   return (
     <div className="page">
-      <PageHead title="Product library" sub="Every product, its current version and where it is in production." actions={<><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
+      <PageHead title="Product library" sub="Every product and where it is in production." actions={<><IdeaButton /><DrawPackButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
+      <IdeaInbox />
+      <Sections types={types.data ?? []} status={status} value={type} onPick={(t) => update('type', t)} />
       <div className="row" style={{ marginBottom: 14 }}>
         <span className="view-switch" role="group" aria-label="View">
           <button className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => update('view', 'gallery')}>Gallery</button>
@@ -38,8 +46,8 @@ export function Library() {
       {view === 'gallery' ? <Spread types={types.data ?? []} onList={() => update('view', 'list')} /> : (<>
       <div className="row" style={{ marginBottom: 14 }}>
         <form onSubmit={(e) => { e.preventDefault(); update('q', q); }} className="row"><input placeholder="Search titles…" value={q} onChange={(e) => setQ(e.target.value)} /><button>Search</button></form>
-        <select value={type} onChange={(e) => update('type', e.target.value)} aria-label="Product type"><option value="">All types</option>{types.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         <select value={versionStatus} onChange={(e) => update('versionStatus', e.target.value)} aria-label="Version status"><option value="">Any production status</option>{['in_progress', 'ready', 'approved', 'qa_failed', 'failed', 'rejected'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
+        <select value={madeBy} onChange={(e) => update('madeBy', e.target.value)} aria-label="Made by" title="Who made it: worked out from what made its text and artwork"><option value="">Made by anyone</option>{(['ai', 'app', 'human'] as const).map((m) => <option key={m} value={m}>{MADE_BY[m].icon} {MADE_BY[m].label}</option>)}</select>
         <select value={status} onChange={(e) => update('status', e.target.value)} aria-label="Product status"><option value="active">Active</option><option value="archived">Archived</option><option value="retired">Retired</option><option value="">All</option></select>
       </div>
       <Async state={state}>{(d) => d.items.length === 0 ? (
@@ -51,7 +59,7 @@ export function Library() {
               <CompactRow key={p.id}
                 main={<Link to={`/products/${p.id}`}><b>{p.title}</b></Link>}
                 sub={<>{types.data?.find((t) => t.id === p.product_type)?.name ?? p.product_type} · v{p.version_no}{p.category ? ` · ${p.category}` : ''} · updated {ago(p.updated_at)}</>}
-                actions={<><Pill value={p.version_status} />{p.qa_status !== 'pending' && <Pill value={p.qa_status} text={`QA ${label(p.qa_status)}`} />}{p.published > 0 && <Pill value="published_manual" text="Published" />}<PreviewButton open={preview.open === p.id} disabled={!p.thumb} onClick={() => preview.toggle(p.id)} /></>}>
+                actions={<><MadeByBadge value={p.made_by} /><Pill value={p.version_status} />{p.qa_status !== 'pending' && <Pill value={p.qa_status} text={`QA ${label(p.qa_status)}`} />}{p.published > 0 && <Pill value="published_manual" text="Published" />}<PreviewButton open={preview.open === p.id} disabled={!p.thumb} onClick={() => preview.toggle(p.id)} /></>}>
                 {preview.open === p.id && <PreviewPane assets={[p.thumb]} alt={`${p.title} preview`} />}
               </CompactRow>
             ))}
@@ -59,8 +67,40 @@ export function Library() {
         </>
       )}</Async>
       </>)}
-      {packing && <PackBuilder onClose={() => setPacking(false)} onDone={(id) => { setPacking(false); nav(`/products/${id}`); }} />}
-      {creating && <NewProductModal startPreset={sp.get('preset') ?? ''} onClose={() => { setCreating(false); update('new', ''); }} />}
+      {packing && <PackBuilder initial={(sp.get('picks') ?? '').split(',').filter(Boolean)} onClose={() => { setPacking(false); if (sp.has('pack') || sp.has('picks')) { const n = new URLSearchParams(sp); n.delete('pack'); n.delete('picks'); setSp(n); } }} onDone={(id) => { setPacking(false); nav(`/products/${id}`); }} />}
+      {creating && <NewProductModal startCategory={sp.get('newCategory') ?? ''} startPreset={sp.get('preset') ?? ''} startType={sp.get('new') !== '1' ? sp.get('new') ?? '' : ''} onClose={() => { setCreating(false); update('new', ''); }} />}
+    </div>
+  );
+}
+
+/**
+ * Sections (owner, 2026-12-05: "product library sections per product type, including new types"): one chip per
+ * product type that has products, biggest first, with its count. Types with nothing yet (a new one included) sit
+ * behind "+ N more", so a type you just added is never missing from the list.
+ */
+function Sections({ types, status, value, onPick }: { types: any[]; status: string; value: string; onPick: (type: string) => void }) {
+  const st = useApi<any[]>(`/products/sections?status=${encodeURIComponent(status)}`, { poll: 30000 });
+  const rows = st.data ?? [];
+  const name = (id: string) => types.find((t) => t.id === id)?.name ?? label(id);
+  const total = rows.reduce((a, r) => a + r.total, 0);
+  const empty = types.filter((t) => !rows.some((r) => r.type === t.id));
+  return (
+    <div className="sections" role="group" aria-label="Product type sections">
+      <button type="button" className={`chip${value ? '' : ' on'}`} aria-pressed={!value} onClick={() => onPick('')}>All types <span className="n">{total}</span></button>
+      {rows.map((r) => (
+        <button key={r.type} type="button" className={`chip${value === r.type ? ' on' : ''}`} aria-pressed={value === r.type} onClick={() => onPick(r.type)}
+          title={`${r.total} ${name(r.type)}: ${r.ai} AI-made, ${r.app} app-made, ${r.human} human-made`}>
+          {name(r.type)} <span className="n">{r.total}</span>
+        </button>
+      ))}
+      {empty.length > 0 && (
+        <details>
+          <summary>+ {empty.length} type{empty.length === 1 ? '' : 's'} with nothing yet</summary>
+          <div className="sections" style={{ marginTop: 6 }}>
+            {empty.map((t) => <button key={t.id} type="button" className={`chip${value === t.id ? ' on' : ''}`} onClick={() => onPick(t.id)}>{t.name} <span className="n">0</span></button>)}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -96,25 +136,68 @@ function Spread({ types, onList }: { types: any[]; onList: () => void }) {
 }
 
 type ParamField = { options?: Array<string | number>; min?: number; max?: number };
+type ParamChoice = { values: string[]; multi: boolean; allowCustom: boolean; note?: string; labels?: Record<string, string>; groupOf?: Record<string, string>; emptyText?: string };
+type OptionGroup = { id: string; label: string; keys: string[] };
 
-export function ParamsEditor({ value, onChange, defaults, fields = {} }: { value: Record<string, any>; onChange: (v: Record<string, any>) => void; defaults: Record<string, any>; fields?: Record<string, ParamField> }) {
-  const keys = Object.keys(defaults).filter((k) => k !== 'members');
+/**
+ * A product type's own settings (owner, 2026-12-05): on tabs by what they change, each with a one-line hint, and
+ * pick-lists as chips where the type has a known list of ingredients. Only the chosen type's settings appear.
+ */
+export function ParamsEditor({ value, onChange, defaults, fields = {}, groups, hints = {}, choices = {} }: { value: Record<string, any>; onChange: (v: Record<string, any>) => void; defaults: Record<string, any>; fields?: Record<string, ParamField>; groups?: OptionGroup[]; hints?: Record<string, string>; choices?: Record<string, ParamChoice> }) {
+  const keys = [...new Set([...Object.keys(defaults), ...Object.keys(choices)])].filter((k) => k !== 'members');
+  const tabs = (groups ?? []).map((g) => ({ ...g, keys: g.keys.filter((k) => keys.includes(k)) })).filter((g) => g.keys.length);
+  const [tab, setTab] = useState(tabs[0]?.id ?? '');
   if (!keys.length) return <p className="muted small">This product type has no settings.</p>;
+  const current = tabs.find((t) => t.id === tab) ?? tabs[0];
+  const shown = current ? current.keys : keys;
   return (
-    <div className="form">
-      {keys.map((k) => {
-        const d = defaults[k];
-        const v = value[k] ?? d;
-        const name = label(k.replace(/([A-Z])/g, ' $1').toLowerCase());
-        const fd = fields[k] ?? {};
-        if (fd.options) return <label key={k} className="f">{name}<select value={String(v)} onChange={(e) => { const o = fd.options!.find((x) => String(x) === e.target.value); onChange({ ...value, [k]: o }); }}>{fd.options.map((o) => <option key={String(o)} value={String(o)}>{typeof o === 'string' ? label(o) : k === 'weekStart' ? (o === 0 ? 'Sunday' : 'Monday') : o}</option>)}</select></label>;
-        if (typeof d === 'boolean') return <label key={k} className="check"><input type="checkbox" checked={!!v} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} />{name}</label>;
-        if (typeof d === 'number') return <label key={k} className="f">{name}<input type="number" min={fd.min} max={fd.max} value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>;
-        if (typeof d === 'string') return <label key={k} className="f">{name}<input value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value })} /></label>;
-        return <label key={k} className="f">{name} (JSON)<input value={JSON.stringify(v)} onChange={(e) => { try { onChange({ ...value, [k]: JSON.parse(e.target.value) }); } catch { /* keep typing */ } }} /></label>;
-      })}
+    <div>
+      {tabs.length > 1 && <Tabs tabs={tabs.map((t) => ({ id: t.id, label: `${t.label} (${t.keys.length})` }))} value={current?.id ?? ''} onChange={setTab} />}
+      <div className="form">
+        {shown.map((k) => <ParamField key={k} k={k} value={value} defaults={defaults} fd={fields[k] ?? {}} hint={hints[k]} choice={choices[k]} onChange={onChange} />)}
+      </div>
     </div>
   );
+}
+
+function ParamField({ k, value, defaults, fd, hint, choice, onChange }: { k: string; value: Record<string, any>; defaults: Record<string, any>; fd: ParamField; hint?: string; choice?: ParamChoice; onChange: (v: Record<string, any>) => void }) {
+  const d = defaults[k];
+  const v = value[k] ?? d;
+  const name = label(k.replace(/([A-Z])/g, ' $1').toLowerCase());
+  const [custom, setCustom] = useState('');
+  const help = hint ? <span className="small muted field-hint">{hint}</span> : null;
+  if (choice?.multi) {
+    const picked: string[] = Array.isArray(v) ? v : [];
+    const all = [...choice.values, ...picked.filter((p) => !choice.values.includes(p))];
+    const toggle = (x: string) => onChange({ ...value, [k]: picked.includes(x) ? picked.filter((p) => p !== x) : [...picked, x] });
+    return (
+      <div className="f" style={{ gridColumn: '1 / -1' }}>
+        <span>{name} {help}</span>
+        {(() => {
+          const chip = (x: string) => <button key={x} type="button" className={`chip${picked.includes(x) ? ' on' : ''}`} aria-pressed={picked.includes(x)} onClick={() => toggle(x)}>{choice.labels?.[x] ?? x}</button>;
+          if (!choice.groupOf) return <div className="chips">{all.map(chip)}</div>;
+          const heads = [...new Set(all.map((x) => choice.groupOf![x] ?? 'Other'))];
+          return heads.map((h) => <div key={h} style={{ marginTop: 6 }}><div className="small muted">{h}</div><div className="chips">{all.filter((x) => (choice.groupOf![x] ?? 'Other') === h).map(chip)}</div></div>);
+        })()}
+        {choice.allowCustom && <div className="row" style={{ marginTop: 6 }}><input value={custom} placeholder="Add your own…" maxLength={30} onChange={(e) => setCustom(e.target.value)} /><button type="button" className="small" disabled={custom.trim().length < 2} onClick={() => { toggle(custom.trim()); setCustom(''); }}>Add</button></div>}
+        <span className="small muted">{picked.length ? `${picked.length} picked.` : choice.emptyText ?? 'None picked: the usual set is used.'} {choice.note ?? ''} {picked.length > 0 && <button type="button" className="linkish small" onClick={() => onChange({ ...value, [k]: undefined })}>Use the usual set</button>}</span>
+      </div>
+    );
+  }
+  if (choice) {
+    return (
+      <label className="f">{name} {help}
+        <input list={`choices-${k}`} value={v ?? ''} placeholder="Pick or type your own" onChange={(e) => onChange({ ...value, [k]: e.target.value === '' ? undefined : e.target.value })} />
+        <datalist id={`choices-${k}`}>{choice.values.map((x) => <option key={x} value={x} />)}</datalist>
+        {choice.note && <span className="small muted">{choice.note}</span>}
+      </label>
+    );
+  }
+  if (fd.options) return <label className="f">{name} {help}<select value={String(v)} onChange={(e) => { const o = fd.options!.find((x) => String(x) === e.target.value); onChange({ ...value, [k]: o }); }}>{fd.options.map((o) => <option key={String(o)} value={String(o)}>{typeof o === 'string' ? label(o) : k === 'weekStart' ? (o === 0 ? 'Sunday' : 'Monday') : k === 'pixelScale' ? `${o}× (${16 * Number(o)} px)` : o}</option>)}</select></label>;
+  if (typeof d === 'boolean') return <label className="check"><input type="checkbox" checked={!!v} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} />{name} {help}</label>;
+  if (typeof d === 'number') return <label className="f">{name} {help}<input type="number" min={fd.min} max={fd.max} value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>;
+  if (typeof d === 'string') return <label className="f">{name} {help}<input value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value })} /></label>;
+  return <label className="f">{name} (JSON) {help}<input value={JSON.stringify(v)} onChange={(e) => { try { onChange({ ...value, [k]: JSON.parse(e.target.value) }); } catch { /* keep typing */ } }} /></label>;
 }
 
 type Fonts = { heading: string; body: string; accent: string };
@@ -131,20 +214,32 @@ export function fontPreview(id: string, fallback = 'sans-serif') {
 
 const ARTWORK_NOTE: Record<string, string> = { none: 'Layout only, no artwork', procedural: 'Pattern artwork made by the app, no AI needed', 'ai-image': 'AI-drawn pictures, needs an image key', imported: 'Your imported images (make these from Imports)' };
 
-function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; startPreset?: string }) {
+function NewProductModal({ onClose, startPreset = '', startType = '', startCategory = '' }: { onClose: () => void; startPreset?: string; startType?: string; startCategory?: string }) {
   const types = useApi<any[]>('/product-types');
   const designs = useApi<any[]>('/design-systems');
   const audiences = useApi<any[]>('/audiences');
   const themes = useApi<any[]>('/themes');
   const presets = useApi<any[]>('/presets');
   const fontsApi = useApi<any>('/fonts');
+  const settingsApi = useApi<any>('/settings');
   const secrets = useApi<any>('/secrets');
   const nav = useNavigate();
   const toast = useToast();
-  const [category, setCategory] = useState('');
-  const [typeId, setTypeId] = useState('');
+  // A "Produce more …" suggestion accepted on Analytics opens the form on its category (owner, 2026-12-09).
+  const [category, setCategory] = useState(startCategory);
+  const [typeId, setTypeId] = useState(startType);
+  // Opened from Templates → Your product types → Make one: that type, in its category.
+  useEffect(() => { const t = startType && types.data?.find((x) => x.id === startType); if (t) setCategory(t.category); }, [types.data, startType]);
   const [params, setParams] = useState<Record<string, any>>({});
   const [f, setF] = useState({ title: '', designSystemId: '', audienceId: '', themeId: '', size: 'letter', orientation: 'portrait', grayscale: false, marketplaces: ['etsy'] as string[], brief: '', customer: '', problem: '', differentiation: '', licenseTier: 'personal' });
+  // Start from the defaults in Settings → General → New product defaults (owner, 2026-12-05), once, before any choice is made.
+  const [defaultsApplied, setDefaultsApplied] = useState(false);
+  useEffect(() => {
+    const d = settingsApi.data?.settings?.productDefaults;
+    if (!d || defaultsApplied) return;
+    setDefaultsApplied(true);
+    setF((cur) => ({ ...cur, size: d.paperSize, orientation: d.orientation, grayscale: d.grayscale, designSystemId: d.designSystemId || cur.designSystemId, audienceId: d.audienceId || cur.audienceId, marketplaces: d.marketplaces?.length ? d.marketplaces : cur.marketplaces, licenseTier: d.licenseTier }));
+  }, [settingsApi.data, defaultsApplied]);
   const [presetId, setPresetId] = useState('');
   // The seed shown in Try it first. Creating the product with the same seed gives it the designs that were previewed.
   const [seed, setSeed] = useState(newSeed);
@@ -165,6 +260,7 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
   const shownFonts: Fonts | null = fonts ?? baseDesign?.tokens.fonts ?? null;
   const imageKeyMissing = secrets.data && !secrets.data.secrets.find((s: any) => s.name === 'openai_api_key')?.configured;
 
+  const [presetGroup, setPresetGroup] = useState('');
   const categories = [...new Set((types.data ?? []).filter((t) => t.id !== 'bundle' && !t.importOnly).map((t) => t.category as string))];
   const kinds = (types.data ?? []).filter((t) => t.id !== 'bundle' && !t.importOnly && t.category === category);
 
@@ -215,14 +311,17 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
     try {
       const r = await api('/products', { body: { productType: typeId, title: f.title || undefined, params, designSystemId: f.designSystemId || undefined, audienceId: f.audienceId || null, themeId: f.themeId || null, paper: { size: f.size, orientation: f.orientation, grayscale: f.grayscale }, marketplaces: f.marketplaces, ...(f.brief.trim() && { brief: f.brief.trim() }), ...((f.customer.trim() || f.problem.trim() || f.differentiation.trim()) && { briefFields: { customer: f.customer.trim() || undefined, problem: f.problem.trim() || undefined, differentiation: f.differentiation.trim() || undefined } }), licenseTier: f.licenseTier, ...(fonts && { fonts }), seed } });
       const bodies = axis === 'seed' ? Array.from({ length: extraCount }, () => ({ newSeed: true })) : chosen.map((v) => v.body);
-      let made = 0;
-      const failures: string[] = [];
-      for (const body of bodies) {
-        try { await api(`/products/${r.productId}/variations`, { body: { ...body, marketplaces: f.marketplaces } }); made++; } catch (e) { failures.push(errorText(e)); }
-      }
-      toast(made ? `Production started for ${made + 1} products` : 'Production started');
-      if (failures.length) toast(`${failures.length} variation(s) could not be made: ${failures[0]}`);
+      // The product is saved and queued: go to it now. Variations are asked for in the background, so the form never
+      // holds you up while they are sent (owner, 2026-12-05: "don't lose ideas or steam").
+      toast(bodies.length ? `Production started. ${bodies.length} variation${bodies.length === 1 ? '' : 's'} on the way.` : 'Production started');
       nav(`/products/${r.productId}`);
+      if (bodies.length) {
+        void Promise.allSettled(bodies.map((body) => api(`/products/${r.productId}/variations`, { body: { ...body, marketplaces: f.marketplaces } }))).then((res) => {
+          const failed = res.filter((x): x is PromiseRejectedResult => x.status === 'rejected');
+          if (failed.length) toast(`${failed.length} variation(s) could not be made: ${errorText(failed[0].reason)}`, 'bad');
+          else toast(`All ${res.length} variation${res.length === 1 ? '' : 's'} queued`);
+        });
+      }
     } catch (e) {
       setErr(errorText(e));
     } finally {
@@ -238,7 +337,9 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
           {(presets.data ?? []).length > 0 && <>
             <h3>Quick start (optional)</h3>
             <p className="small muted" style={{ margin: 0 }}>One click fills in the kind, audience, design, settings and brief below. Change anything you like before you press Create.</p>
-            <div className="chips">{(presets.data ?? []).map((pr: any) => <button key={pr.id} className="chip" title={`${pr.group}${pr.brief ? ' · ' + pr.brief : ''}`} onClick={() => applyPreset(pr)}>{pr.name}</button>)}</div>
+            {/* Grouped so a long list of starting points stays short: pick a group, or All. */}
+            <div className="chips"><button className={`chip${!presetGroup ? ' on' : ''}`} onClick={() => setPresetGroup('')}>All</button>{[...new Set((presets.data ?? []).map((pr: any) => pr.group as string))].map((g) => <button key={g} className={`chip${g === presetGroup ? ' on' : ''}`} onClick={() => setPresetGroup(g)}>{g}</button>)}</div>
+            <div className="chips">{(presets.data ?? []).filter((pr: any) => !presetGroup || pr.group === presetGroup).map((pr: any) => <button key={pr.id} className="chip" title={`${pr.group}${pr.brief ? ' · ' + pr.brief : ''}`} onClick={() => applyPreset(pr)}>{pr.name}</button>)}</div>
           </>}
           <h3>1. What are you making?</h3>
           <div className="chips">{categories.map((c) => <button key={c} className={`chip${c === category ? ' on' : ''}`} onClick={() => { setCategory(c); setTypeId(''); }}>{c}</button>)}</div>
@@ -257,7 +358,7 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
           </>}
           {type && (
             <>
-              {type.artwork === 'ai-image' && imageKeyMissing && <div className="banner warn">This kind needs an OpenAI image key (Settings → AI providers), and none is set, so production will fail. {kinds.some((k) => k.artwork === 'procedural') && 'The pattern option above works without any key.'}</div>}
+              {type.artwork === 'ai-image' && imageKeyMissing && <div className="banner warn">This kind needs an OpenAI image key (Settings → AI), and none is set, so production will fail. {kinds.some((k) => k.artwork === 'procedural') && 'The pattern option above works without any key.'}</div>}
               <h3>3. Look and feel</h3>
               <div className="form">
                 <label className="f">Title (optional)<input value={f.title} placeholder="Generated from the settings if left blank" onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
@@ -305,7 +406,7 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
                 <label className="f">Theme<select value={f.themeId} onChange={(e) => setF({ ...f, themeId: e.target.value })}><option value="">None</option>{themes.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
                 <label className="f">Paper size<select value={f.size} onChange={(e) => setF({ ...f, size: e.target.value })}>{['letter', 'a4', 'a5', 'half-letter', 'legal'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></label>
                 <label className="f">Orientation<select value={f.orientation} onChange={(e) => setF({ ...f, orientation: e.target.value })}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
-                <label className="f">License<select value={f.licenseTier} onChange={(e) => setF({ ...f, licenseTier: e.target.value })}><option value="personal">Personal use</option><option value="classroom">Classroom use</option><option value="commercial">Commercial use</option></select><span className="field-help">Which license comes in the download. The wording of each is in Settings → License text.</span></label>
+                <label className="f">License<select value={f.licenseTier} onChange={(e) => setF({ ...f, licenseTier: e.target.value })}><option value="personal">Personal use</option><option value="classroom">Classroom use</option><option value="commercial">Commercial use</option></select><span className="field-help">Which license comes in the download. <LicenseButton tier={f.licenseTier} className="linkish">Read it</LicenseButton></span></label>
                 <label className="f">Who it is for (optional)<input maxLength={200} value={f.customer} placeholder="e.g. College students juggling four classes" onChange={(e) => setF({ ...f, customer: e.target.value })} /></label>
                 <label className="f">The problem it solves (optional)<input maxLength={200} value={f.problem} placeholder="e.g. Missed deadlines" onChange={(e) => setF({ ...f, problem: e.target.value })} /></label>
                 <label className="f">What makes it different (optional)<input maxLength={200} value={f.differentiation} placeholder="e.g. Shows which assignment to do first" onChange={(e) => setF({ ...f, differentiation: e.target.value })} /></label>
@@ -320,7 +421,7 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
                 {!fonts && <div className="small muted">These are the fonts of {baseDesign?.name ?? 'the template default design system'}.</div>}
               </div>}
               <h3>4. Settings for {type.name}</h3>
-              <ParamsEditor defaults={type.defaultParams} fields={type.paramFields} value={params} onChange={setParams} />
+              <ParamsEditor key={type.id} defaults={type.defaultParams} fields={type.paramFields} groups={type.optionGroups} hints={type.paramHints} choices={type.paramChoices} value={params} onChange={setParams} />
               <SamplePanel type={type} form={f} seed={seed} setSeed={setSeed} params={params} setParams={setParams} />
               {axes.length > 0 && <>
                 <h3>5. Also make variations (optional)</h3>
@@ -335,7 +436,7 @@ function NewProductModal({ onClose, startPreset = '' }: { onClose: () => void; s
                 )}
               </>}
               <h3>Prepare listings for</h3>
-              <div className="row">{['etsy', 'gumroad', 'generic'].map((m) => <label key={m} className="check"><input type="checkbox" checked={f.marketplaces.includes(m)} onChange={() => setF({ ...f, marketplaces: f.marketplaces.includes(m) ? f.marketplaces.filter((x) => x !== m) : [...f.marketplaces, m] })} />{label(m)}</label>)}</div>
+              <div className="row">{MARKETPLACES.map((m) => <label key={m} className="check"><input type="checkbox" checked={f.marketplaces.includes(m)} onChange={() => setF({ ...f, marketplaces: f.marketplaces.includes(m) ? f.marketplaces.filter((x) => x !== m) : [...f.marketplaces, m] })} />{label(m)}</label>)}</div>
             </>
           )}
           {err && <div className="err">{err}</div>}

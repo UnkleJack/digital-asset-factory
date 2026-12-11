@@ -3,22 +3,24 @@
 **Verification:** commands read from `package.json` and `scripts/`; a backup was made live in a throwaway copy (22 products, 416 files, about 46 MB); the state of your real backups was read from the file system (VERIFIED). **A real restore was not run** (restores are destructive and were never run in this pass).
 
 ## The one thing to know
-`data/` holds your database, every product file, logs and backups. It is **never in Git**. **Nothing backs it up off the Mac** (Constitution, Undecided D). The Constitution's rule: **back up before touching data**.
+`data/` holds your database, every product file, logs and backups. It is **never in Git**. It is backed up off the Mac only once you choose a cloud-synced **Backup folder** in Settings → Backups (Constitution, Undecided D). The Constitution's rule: **back up before touching data**.
 
 ## What a backup contains
-`data/backups/backup-<time>/` with `daf.sqlite` (the database), `assets/` (every generated file) and `backup.json` (counts and size). **API keys are not included** (they live in the Keychain), so enter them again on a new machine.
+Since 2026-12-05 there is **one rolling backup**, updated in place each time instead of a new full copy every time. It lives in `data/backups/rolling/`, or in an "Asset Foundry backup" folder inside the Backup folder you choose. It holds `daf.sqlite` (the database, copied whole and checked), `daf.previous.sqlite` (the copy before that), `assets/` (every generated file: only new or changed files are copied, and files the app no longer has are removed) and `backup.json` (counts, size and what the last run changed). **See what's inside** on Settings → Backups lists its products and files by folder. **API keys are not included** (they live in the Keychain), so enter them again on a new machine. The Chrome window's cache (`data/chrome-app-profile`) is never backed up.
+
+Older backups made before then are full copies in `data/backups/backup-<time>/`. Settings → Backups lists them under **Old full copies**, where you can look inside and **Delete** them to free space.
 
 ## When backups happen
 - **By hand:** Settings → Backups → **Back up now**, or `npm run backup` (`-- --list` to list).
-- **Automatically:** a database-only `pre-migrate-<time>.sqlite` before any schema change; and a full backup before `tidy-folders --apply` and `restore-products --apply`.
-- **Not scheduled.** There is no automatic full backup in the code.
+- **Automatically:** a database-only `pre-migrate-<time>.sqlite` before any schema change; and the rolling backup is updated before `tidy-folders --apply` and `restore-products --apply`.
+- **Not scheduled.** There is no automatic backup on a timer in the code.
 
 ## The state of your real backups (2026-11-17)
 The newest full backup was `backup-2026-11-11` and held **21 products**; the database held **35**. About 14 products were not in any full backup. **Run `npm run backup` now and again before any recovery work, and weekly.**
 
 ## Restore
 1. Quit the app.
-2. `npm run restore` (lists backups), then `npm run restore -- <backup-name>`.
+2. `npm run restore` (lists backups), then `npm run restore -- rolling` (or the name of an old full copy).
 3. Your current data is moved to `data/pre-restore-<time>/`, not deleted. The backup is integrity-checked first. The command refuses to run while the app is open.
 
 ## Other data commands (dry run unless told otherwise)

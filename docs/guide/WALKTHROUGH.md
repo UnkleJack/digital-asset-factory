@@ -83,8 +83,8 @@ While products are being made you can watch them on [Production jobs](#10-produc
 
 You'll see these on almost every screen, so they're explained once here.
 
-- **The sidebar.** It's grouped into **Make**, **Sell** and **System**. A green number next to an item is a count of things waiting there, for example items awaiting review. Hover over an item to see a one-line description.
-- **The AI line under "Asset Foundry".** It says either which AI model is writing the text or "AI not configured".
+- **The slim menu.** The strip of icons on the left goes to every screen, in the same five groups as the Dashboard's start screen (Make, Review, Sell, Learn, Settings), with a thin line between groups. Hover an icon for its name and what it's for. A green number on an icon is a count of things waiting there, for example items awaiting review. The arrow at the top (▶) shows the names beside the icons; ◀ hides them again. The app remembers which you chose.
+- **The AI line on the Dashboard's start screen.** It says either which AI model is writing the text or "AI not configured". A long model name wraps onto a second line instead of being cut off.
 - **Compact lists.** Long lists sit in a box with a fixed height. The header shows the true total ("Showing 50 of 212 products"). Press **Load more (N more)** at the bottom of the box to see more rows.
 - **Preview / Hide preview.** Pictures only load when you press **Preview** on a row, one row at a time, so pages stay quick. The button is greyed out when there's nothing to show yet.
 - **"Show done" boxes.** Finished, closed or fixed work is hidden until you tick the box ("Show finished jobs", "Show closed batches", "Show items already marked fixed").
@@ -109,17 +109,22 @@ Every back-office screen also has a round **? Instructions** button in the botto
 
 ## 2. Dashboard
 
-**What it's for:** a summary of what the factory is doing right now. It refreshes itself every few seconds.
+**What it's for:** the start screen, with a big button for every screen, and below it a summary of what the factory is doing right now. It refreshes itself every few seconds.
 
 ![Dashboard](images/01-dashboard.png)
 
 **Top right**
+- **💡 Idea** saves an idea the moment you write it, even when the factory is busy, and makes it into a product in the background ([chapter 6](#6-product-library)).
 - **New product** opens the New product window on the Product library ([chapter 6](#making-a-new-product)).
 
+**The start screen.** Every screen as a big button, in five groups: **Make** (Product library, Research & opportunities, Production calendar, Imports, Templates, Production jobs), **Review** (Batch approval, Rework, QA results, Factory floor), **Sell** (Marketplace listings, Publishing status, Analytics), **Learn** (Missions, Research digest, Notes for the AI, the HAPPY DAFFY arcade) and **Settings**. Each button has a one-line hint, and a green number when something is waiting there. The top right of the panel names the AI model that's writing.
+
 **Banners** (each one only shows when it applies)
-- **AI text generation is not active.** No text AI key is working, so products are being written from the built-in content library and are labelled that way. The **Configure AI providers** link opens Settings → AI providers.
-- **Google Chrome was not found.** PDFs can't be made until Chrome is installed or its path is set. The link opens Settings → Rendering.
+- **AI text generation is not active.** No text AI key is working, so products are being written from the built-in content library and are labelled that way. The **Configure AI providers** link opens Settings → AI.
+- **Google Chrome was not found.** PDFs can't be made until Chrome is installed or its path is set. The link opens Settings → Making → Rendering.
 - **N listing(s) need reconciliation.** A publish attempt came back with an unknown result. The link opens Publishing status, where you tell the app what happened.
+
+Below the start screen, under **Factory status**:
 
 **The eight number tiles.** Each one is a link:
 
@@ -140,7 +145,7 @@ Every back-office screen also has a round **? Instructions** button in the botto
 - When it suggests an action (make a world, add a task, start a product), the action shows as a card with **Yes, do it**, **Save for later** and **No**. Nothing happens until you press **Yes** on that card, and each card can be answered once.
 - **Saved ideas (N)** opens the ideas you saved, here or in the arcade (it's one list). **Do it** runs one once; **Discard** removes it.
 - **New chat** clears the conversation. The chat isn't saved when you leave the page. **Open in the arcade** opens HAPPY DAFFY.
-- It needs a working text AI provider. Without one it says so and links to Settings → AI providers.
+- It needs a working text AI provider. Without one it says so and links to Settings → AI.
 
 **Cards**
 - **Ready for review** lists the batches waiting for you. Click a batch name to review it, or click **All batches** to open the full list.
@@ -154,6 +159,8 @@ Every back-office screen also has a round **? Instructions** button in the botto
 
 **What it's for:** daily production plans, what ran, what was missed and what's coming up.
 
+**At the top:** a line says whether the scheduler is on, when it last checked, and whether it noticed a gap (the computer was asleep). Each plan has **What would it make?**, which lists the ideas the next run would pick, chosen exactly as a real run chooses, without making anything. A run whose production job stopped is now closed as failed with the reason, so **Run now** always works again. **Due for a new edition** always shows, with a short explanation even when nothing is due.
+
 ![Production calendar](images/02-calendar.png)
 
 **The blue banner** is a reminder that plans only run while the app is open. If the computer is off or asleep at the set time, the run is recorded as missed, and the most recent missed run is caught up when the app starts again.
@@ -164,7 +171,7 @@ Every back-office screen also has a round **? Instructions** button in the botto
 - **‹ Prev** and **Next ›** move a month at a time. **Today** jumps back to this month. The header shows how many things were made in the month on screen.
 - Each day shows how many things were made ("3 made") and up to four events. Green is a finished run, yellow a missed run, red a failed run, blue a run in progress and grey a run that's coming up. Click a run to open its batch. "+N more" means there are more events that day, and hovering over it lists them.
 
-**Due for a new edition card** (only appears when something is due). It lists approved dated products (monthly calendar, weekly planner, dated daily planner) whose dates end within the window in Settings → New editions (90 days to begin with), or have already ended. Each row shows the dates it covers and how many days are left. **Make next edition** makes the same product with its dates moved on by exactly what it covered (a 2027 calendar becomes 2028, a 52-week planner starts the day after its last week), with a year in the title moved on too, in its own review batch. It can only be made once per product. **Never expires** takes a product off the list, for products whose dates don't matter; **Track its end date again** on the product page puts it back. A product's own page shows the same reminder.
+**Due for a new edition card** (only appears when something is due). It lists approved dated products (monthly calendar, weekly planner, dated daily planner) whose dates end within the window in Settings → Selling → New editions (90 days to begin with), or have already ended. Each row shows the dates it covers and how many days are left. **Make next edition** makes the same product with its dates moved on by exactly what it covered (a 2027 calendar becomes 2028, a 52-week planner starts the day after its last week), with a year in the title moved on too, in its own review batch. It can only be made once per product. **Never expires** takes a product off the list, for products whose dates don't matter; **Track its end date again** on the product page puts it back. A product's own page shows the same reminder.
 
 ![Due for a new edition](images/02b-new-edition.png)
 
@@ -209,7 +216,7 @@ At the bottom: **Save plan**, **Cancel**, and on an existing plan **Delete**. De
 
 ![Research digest](images/03-digest.png)
 
-**Before the first run** it needs three things: an AI key (Settings → AI providers), a Tavily or Exa search key, and the Gmail address and app password (both in Settings → Integrations). Press **Send a test email** there first.
+**Before the first run** it needs three things: an AI key (Settings → AI), a Tavily or Exa search key, and the Gmail address and app password (both in Settings → Integrations). Press **Send a test email** there first.
 
 **Top right**
 - **Run a digest now** starts one straight away. It takes a few minutes. The **Running now** line on the Schedule card changes to Yes while it works.
@@ -239,6 +246,8 @@ At the bottom: **Save plan**, **Cancel**, and on an existing plan **Delete**. De
 ## 5. Research & opportunities
 
 **What it's for:** ideas worth making, the evidence behind them and a score that shows its working. Nothing here is invented, and missing data stays "unknown".
+
+**How to use it, in three steps** (shown above the list): add ideas (by hand, **Suggest ideas with AI**, or from the Research digest); each gets a score out of 100 and a verdict; open one to see why, make a free sample, or **Produce now**. The verdicts are **Worth making**, **Weak idea**, **Needs more evidence** and **Blocked**; hover one for the reason. The columns are Score /100, How sure, Verdict and Came from.
 
 ![Research & opportunities](images/04-research.png)
 
@@ -280,13 +289,23 @@ At the bottom: **Save plan**, **Cancel**, and on an existing plan **Delete**. De
 
 ![How scoring works](images/04d-scoring.png)
 
-This tab explains the maths. Each factor is a 0–10 value. The score is the weighted average of the factors that have values, scaled to 0–100. Confidence weights each piece of evidence by quality: measured 100%, external estimates 80%, AI hypotheses 30% and unknown 0%. The current weights and thresholds are shown underneath, and you change them in Settings → Scoring.
+This tab explains the maths. Each factor is a 0–10 value. The score is the weighted average of the factors that have values, scaled to 0–100. Confidence weights each piece of evidence by quality: measured 100%, external estimates 80%, AI hypotheses 30% and unknown 0%. The current weights and thresholds are shown underneath, and you change them in Settings → Quality & rules → Scoring.
 
 ---
 
 ## 6. Product library
 
 **What it's for:** every product you have, its current version and where it is in production.
+
+**Sprite packs** (Game Assets). A pack holds 4 to 16 sprites in one of two styles: **8-bit** (16 × 16 pixels, 3 colours each from one shared retro palette) or **16-bit** (32 × 32, rounder and shaded, up to 15 colours). The buyer gets transparent PNGs, a sprite sheet, any animation strips, Unity import files and a `.unitypackage`, and a PDF contact sheet. **✎ Draw a sprite pack** (top of the page) starts one from blank grids: draw each sprite, name it, press **Make the pack**. It is labelled ✋ Human-made.
+
+**Sections:** a row of chips, one per product type with how many products it has, biggest first. Click one to list that type. Types with nothing yet (a new type included) sit behind **+ N types with nothing yet**.
+
+**Who made it:** every product has a badge. **✦ AI-made** means an AI wrote the words or drew the artwork. **⚙ App-made** means the app's built-in library or drawing code, with no AI. **✋ Human-made** means it was built from your own pictures brought in through Imports. The **Made by** menu filters the list. An edit keeps the original maker.
+
+### Idea inbox
+
+**💡 Idea** opens a small box: write the idea the way it comes to you, pick a product type or leave it on "Let the AI pick", and **Save**. It's written down at once, however busy the factory is. **Save and add another** (or Cmd+Enter) keeps the box open for the next one. A background step then makes each idea into a product. With no AI to pick the type, it waits in the **Idea inbox** card as **Needs a type**: pick one and press **Make it**. **Discard** drops an idea you changed your mind about; **Open product** goes to what was made.
 
 ### Gallery and List
 
@@ -309,6 +328,8 @@ This tab explains the maths. Each factor is a 0–10 value. The score is the wei
 ### Making a new product
 
 **New product** opens a step-by-step window. Each step appears once you've answered the one before.
+
+**Holidays** (monthly calendar, weekly planner, daily planner): pick any mix of regions, under three headings: National holidays (US, UK, Ireland, Canada, Australia, New Zealand, Germany, France, Spain, Italy, Netherlands, Mexico, Brazil), Observances (US observances and awareness days) and Religious and cultural (Western Christian, Orthodox, Jewish, Lunar New Year, Diwali). Nothing picked prints no holidays. Every date is calculated or taken from a published table for the years it covers. Islamic holidays are not printed, because they begin with the sighting of the new moon. **Read it** next to License shows the license a buyer gets.
 
 ![New product](images/05c-new-product.png)
 
@@ -333,7 +354,7 @@ This tab explains the maths. Each factor is a 0–10 value. The score is the wei
    - **Design system** sets colours, fonts and layout. The **Make your own design system** link opens Templates.
    - **Fonts.** Leave it on the design system's default, pick a pairing (grouped into everyday, bold display, hollow outline and decorative), or choose **Pick fonts myself…** to set the heading, body and accent fonts one by one. A sample underneath shows the fonts in use.
    - **Audience**, **Theme**, **Paper size**, **Orientation** and **Ink-saver grayscale**.
-   - **License.** Personal use (the original), Classroom use or Commercial use. It decides which license text goes into the download, and the listing says which one it is. The wording of each is in Settings → License text. The classroom and commercial wording starts as a draft nobody has reviewed, and QA warns until you edit it.
+   - **License.** Personal use (the original), Classroom use or Commercial use. It decides which license text goes into the download, and the listing says which one it is. The wording of each is in Settings → Selling → License text. The classroom and commercial wording starts as a draft nobody has reviewed, and QA warns until you edit it.
    - **Who it is for**, **The problem it solves** and **What makes it different.** Three short answers (200 characters each) that go to the AI with the Brief box, so the product and its listing are written to them. All optional.
 4. **Settings for (type).** These fields change with the type: pages, cover, week start and so on. The monthly calendar, weekly planner and dated daily planner have **Month tabs**: a row of month tabs along the top of every page that are links inside the PDF, so on a tablet or computer you tap a month to jump to it. On paper they are just a month guide. It is off by default, and QA checks the finished PDF to make sure every link is in the file and lands on a page. Mandala coloring pages, for example, have **Detail** (simple, medium, detailed or intricate: 3, 5, 7 or 10 rings), **Symmetry** (how many times the design repeats around its centre; Auto lets each page choose) and **Motif set** (classic, botanical, geometric or celestial shapes).
    **Try it first** sits under these settings, marked SAMPLE. For mandalas, patterns and mazes it shows the first six designs and redraws when you change a setting. **Different designs** gives another set, and pressing Create keeps the set you see. **Show the first pages** draws the cover and first inside page on your paper (any kind except those drawn by an AI image provider). The words in that sample come from the built-in library, so an AI may word the real pages differently. For mandalas, **Compare with one of my pictures** lets you pick an imported picture and press **Read repeat count and detail**: the app counts how many times it repeats around its centre and guesses how detailed it is, and **Use these settings** fills those two in. The app can't copy a picture's shapes and never guesses the motif set. The detail is a rough guess, and the neighbouring level is possible.
@@ -362,6 +383,10 @@ Press **Create pack (N)**. The pack becomes its own product, with its own review
 
 Click any product title anywhere in the app to open its page.
 
+**Sprite studio** (sprite packs only, the first tab): every sprite with **✎ Edit pixels** (pencil, eraser, fill, colour picker, mirror, flip, nudge, undo; 8-bit offers only the pack's palette and warns past 3 colours), **↻ Redraw this one** (keeps the others), **✦ Add poses** (idle, walk, jump, hurt and attack, made from the sprite's own pixels; you see them play before adding) and **Remove**. **+ Draw a new sprite** adds one from a blank grid. Animations play in a loop; click a frame to edit it, **+ frame** to add one (draw side or back views yourself). Nothing changes until **Save as new version**, which is drawn, checked and goes to Batch approval.
+
+**Edit content** opens the visual editor: every line of words is a box, and every list can grow, shrink and be reordered. The first pages are redrawn from your edits a moment after each change. A box the product type doesn't allow turns red with the reason, and text that would be cut off is flagged before you save. **Save as new version** replaces this product's words; **Save as a variation** leaves it alone and makes a new product with your words. Raw JSON is still under **Advanced**. **Read it** beside the license opens the exact license a buyer gets.
+
 ![Product page](images/05e-product-detail.png)
 
 **The line under the title** shows the type, category, audience, theme and status. The product page also shows the **License** and the **Brief** answers, and, for a dated product, a **new edition** banner with the dates it covers. If the product came from an idea, a link to that idea sits underneath.
@@ -381,13 +406,13 @@ Click any product title anywhere in the app to open its page.
 - A red "QA failed" banner tells you to fix the problem with Edit content or Change design, or to regenerate from batch review.
 
 **Tabs**
-- **Overview.** Press **Show N page previews** to load the pages, and click one to open it full size. The **Files** card lists each file with **Download**, plus the design, paper and seed. **Production steps** shows each job and its attempts. **Tags** is explained below. **Listing images** load when you press their button.
+- **Overview.** Press **Show N page previews** to load the pages, and click one to open it full size in a preview tab inside the app. The **Files** card lists each file (click its name to preview it in a tab) with **Download**, plus the design, paper and seed. **Production steps** shows each job and its attempts. **Tags** is explained below. **Listing images** load when you press their button.
 - **QA.** Every check from each QA run, with failures and warnings marked.
 
   ![Product QA tab](images/05f-product-qa.png)
 
 - **Listings.** One card per marketplace with its title, price, tags, who wrote the copy and the "what you keep after the marketplace's fees" line. **Edit listing** opens the listing editor ([chapter 15](#15-marketplace-listings)).
-- **Marketing kit** card (on Overview, once the product is packaged). Three Pinterest pins (1000 × 1500) made from the product's real pages, plus three text files: pin copy, a launch email, and social captions with a 20-second video script. Each text includes a tracking ending to add to your listing link so your shop stats show which post brought the visit. It makes no claims about sales, reviews or discounts, none of it goes into the customer's download, and it uses no AI. **Show N Pinterest pins** previews the images.
+- **Marketing kit** card (on Overview, once the product is packaged). Three Pinterest pins (1000 × 1500) made from the product's real pages, plus three text files: pin copy, a launch email, and social captions with a 20-second video script. Each text includes a tracking ending to add to your listing link so your shop stats show which post brought the visit. It makes no claims about sales, reviews or discounts, none of it goes into the customer's download, and it uses no AI. **Show N Pinterest pins** previews the images. Once the product is published, the pins also appear in the **Pinterest pins** queue on [Publishing status](#16-publishing-status) with the full link built for you.
 
   ![Marketing kit](images/05g-marketing-kit.png)
 - **Provenance & cost.** Who or what wrote the content, every AI call with its tokens and estimated cost, and where each file came from. Cost is estimated from the price table in Settings, not from an invoice.
@@ -403,6 +428,10 @@ Click any product title anywhere in the app to open its page.
 ## 7. Imports
 
 **What it's for:** bringing in things you made with other tools. Images become coloring-page products. Text you like becomes style examples for the AI. Exact duplicates are skipped automatically.
+
+**3D models** (bottom of the page): import a .glb, .gltf, .obj or .fbx (up to 15 MB each), with an optional picture of it made in your own 3D tool. The app reads each file for what is inside (triangles, materials, animations, size; for FBX only its version) and refuses one it can't read, with the reason. Tick some and press **Make a pack**: you get a PDF contact sheet of facts read from the files, the models exactly as you imported them, and a Unity package. The app doesn't draw or convert 3D.
+
+Every item here carries **📎 Reference**: it is on its own shelf, not a product. A picture brought in with the AI prompt it was made with also carries **✦ AI-made**.
 
 ![Imports](images/06-imports.png)
 
@@ -439,11 +468,13 @@ When the AI writes, it sees up to 8 recent examples of the kind that fits the jo
 
 **What it's for:** turning approved products into packs automatically. Every product you approve goes onto a cart with other products that share its tags. When a cart is full it becomes a pack, which goes to review like any other product. Anything that doesn't fit a cart waits in the backlog until the next break.
 
+**In plain words:** a cart is a **pack in progress**, the backlog is **waiting to be packed**, and "on the conveyor" is **still being made**. **How the factory floor works** at the top explains it in four steps, with your own numbers: you approve a product; it joins a pack in progress with products that share its tags; a full pack becomes one bundle product in Batch approval; a product that fits no pack waits and is tried again when nothing is being made. The buttons are **↻ Pack from best sellers**, **☕ Sort the waiting ones now** and **New pack**.
+
 ![Factory floor](images/07-factory-floor.png)
 
 **The gate.** Only products you approved in batch review get onto the floor, and only once any QA warnings have been accepted. Nothing unapproved gets past.
 
-**Status strip:** how many products are on the conveyor (still being made), how many carts are in use out of how many slots, how many products are waiting in the backlog, and the pack size settings. **change** opens Settings → Packing.
+**Status strip:** how many products are on the conveyor (still being made), how many carts are in use out of how many slots, how many products are waiting in the backlog, and the pack size settings. **change** opens Settings → Making → Packing.
 
 **Top right**
 - **↻ Remix winners** opens a cart around a tag that your best sellers share but haven't been packed under yet.
@@ -461,13 +492,19 @@ When the AI writes, it sees up to 8 recent examples of the kind that fits the jo
 
 **Recently packed card.** Carts that became packs, with a link to each pack's page, plus carts that were emptied.
 
-**At a break,** carts that have sat too long are packed if they have enough products, or emptied if they don't. Then the backlog is re-sorted, best sellers first and then oldest first. The pack size, how long a cart can sit, whether full carts pack themselves and more are all in Settings → Packing.
+**At a break,** carts that have sat too long are packed if they have enough products, or emptied if they don't. Then the backlog is re-sorted, best sellers first and then oldest first. The pack size, how long a cart can sit, whether full carts pack themselves and more are all in Settings → Making → Packing.
 
 ---
 
 ## 9. Templates
 
 **What it's for:** the reusable parts that products are made from. The tabs are Product types, Design systems, Audiences, Themes and Categories.
+
+**Your product types** (top of the Product types tab): **+ New product type** opens the builder. Give it a name, a category and a cover line, then add sections in page order: each is a block (lined page, checklist, table, journal prompts, dot grid or square grid) with a heading, a number of pages and, for checklists, tables and prompts, the items. Sample pages are drawn as you change it, with a warning if text would be cut off. **Save product type** puts it in New product (**Make one** opens it there). Products of the type can repeat the set (**Copies**, for example 12 for a year). Changing a type only changes products made afterwards; **Archive** hides it from New product without breaking products already made.
+
+**Start here** (at the top until you hide it): the four building blocks, what each changes in a product, one thing to try for each, and a button to go there. **Show the guide** brings it back.
+
+**The design studio.** Editing or making a design system shows a **live sample page** beside the form, redrawn a moment after each change. **Studio tools**: **Colours from one colour** (pick a colour and a mood: calm, bright, playful, earthy, one colour), **Colours from a picture** (read on your computer, never uploaded), **Font pair** (pick, or **Surprise me**), **Mix two designs** (colours from one, fonts and layout from the other) and **Remix** (new colours, fonts and ornament; press again for another). Nothing is saved until **Create** or **Save**; **Cancel** throws it away. Generated colours always read on paper, and a warning shows if ink on paper gets too faint.
 
 ![Templates](images/08-templates.png)
 
@@ -519,6 +556,8 @@ Jobs that fail for a passing reason retry by themselves, waiting a little longer
 
 **What it's for:** the automatic checks on every version. A failed hard check blocks approval and publishing. Warnings are shown to you at review. What QA does and doesn't test for each kind of product, and what you still need to look at yourself, is in [What to check before you approve](CHECKING_PRODUCTS.md).
 
+**What each check means** lists every automatic check with a plain name, whether it **blocks** approval or only **warns**, what it checks and how to fix it. Hover a check anywhere in the app for the same words.
+
 ![QA results](images/10-qa.png)
 
 - **Checks that fail most often** lists the checks with failures, whether each is Hard or a Warning, and failed / run.
@@ -567,7 +606,7 @@ Each item is one slim line with its version, type, any decision so far, and stat
 
 **Draw a box on a page.** The Reject, Return for revision and Regenerate boxes all have a **Draw a box on a page** button. It shows the page previews (pick one with the **Page** buttons) and you drag across the part that is wrong. You can draw up to 6 boxes, on any pages, and **Remove** takes one off.
 - A box counts as saying *which part* is wrong, so your words only have to say *what* is wrong. "Too blurry" with a box around the blurry lines is fine. "Bad" with a box still isn't.
-- The picture-reading AI (Settings → Generation → Vision) looks at each box and writes down what it sees, for example "the mandala lines in the box are broken". That goes to the next version's notes when you return it for revision, and into the notes the AI learns from.
+- The picture-reading AI (Settings → AI → Generation → Vision) looks at each box and writes down what it sees, for example "the mandala lines in the box are broken". That goes to the next version's notes when you return it for revision, and into the notes the AI learns from.
 - If the picture-reading AI isn't set up or can't be reached, the box is still saved with its page and place, and the AI tries again every minute.
 - Afterwards, **Show the box you drew** under the decision shows the cut-out and what the AI saw. Click the cut-out to open the whole page with the box drawn in red.
 
@@ -594,7 +633,9 @@ Every note you write here is kept on [Notes for the AI](#14-notes-for-the-ai), a
 
 ## 13. Rework
 
-**What it's for:** everything that was rejected or failed, in one place to work through. An item stays here until you press **Mark fixed**. Nothing is deleted.
+**What it's for:** everything that was rejected or failed, in one place to work through. An item stays here until you press **Mark fixed**, or until a newer version of that product is approved (then it leaves by itself). Nothing is deleted.
+
+**Fix it** on an item opens the workbench: the pages (click one to see it big) and your notes and boxes on the left; on the right a box for what should change and one-click fixes: **Regenerate with these notes** (or **Regenerate (fresh try)** when the box is empty), **Edit the words**, **Change design or paper**, **Make a variation** and **Discard** (archived, not deleted). The new version goes to Batch approval. **When you approve it, the item leaves Rework by itself**; **Mark fixed** is still there for anything else.
 
 ![Rework](images/12-rework.png)
 
@@ -626,6 +667,8 @@ Each row shows the title, which version out of how many, why it's here, when, ty
   - **Delete** removes the lesson (it asks first). The AI may write it again if your notes keep saying it.
 - **Add your own rule.** Type a rule (for example "Keep checklist items under 8 words") and press **Add**. Your own rules go into prompts even without an AI key.
 
+**Your choices on suggestions** (only when you have some) lists what you accepted and dismissed on [Analytics](#17-analytics), worded exactly as the AI gets it: what you took up, with what came of it so far, and what you turned down with your reason. The newest 10 go into every AI prompt.
+
 **Every note.** Click a chip to filter: All notes, Rejected, Sent back, Regenerated, Approved, Warnings accepted or Rework notes. Each note shows the product (a link), version, type, when, and any warnings involved.
 
 ---
@@ -644,10 +687,10 @@ Each row shows the title, which version out of how many, why it's here, when, ty
 **The listing editor**
 - At the top: the marketplace, the status, and whether it's approved. If it's approved, it warns that saving changes withdraws the approval.
 - **Title,** with a counter against the marketplace's maximum (it turns red when you're over).
-- **Price.** Under it, a **What you keep after the marketplace's fees** line shows the money left per sale (Etsy: one figure; Gumroad: through your own link and through Gumroad Discover), and hovering a figure shows each fee. Advertising, tax, refunds and the cost of making the product are not included, and a price in a currency other than US dollars gets "not available" instead of a guess. The fee numbers are in Settings → Marketplaces → fees. If a price would leave nothing after fees, the listing's notes say so.
+- **Price.** Under it, a **What you keep after the marketplace's fees** line shows the money left per sale (Etsy: one figure; Gumroad: through your own link and through Gumroad Discover), and hovering a figure shows each fee. Advertising, tax, refunds and the cost of making the product are not included, and a price in a currency other than US dollars gets "not available" instead of a guess. The fee numbers are in Settings → Selling → Marketplaces → fees. If a price would leave nothing after fees, the listing's notes say so.
 - **Tags,** comma separated, with a counter. Any tag that's too long is named in red.
 - **Description,** with a character count.
-- Any rule problems are listed in red. Limits that couldn't be confirmed from the marketplace's own pages are mentioned, and you can change them in Settings → Marketplaces.
+- Any rule problems are listed in red. Limits that couldn't be confirmed from the marketplace's own pages are mentioned, and you can change them in Settings → Selling → Marketplaces.
 - Who wrote the copy, and when it was last edited.
 - **Save changes** saves (it's greyed out until you change something). **Close** closes without saving.
 
@@ -659,6 +702,8 @@ Listings are drafted automatically once a product is packaged.
 
 **What it's for:** export packages, publications you've recorded, and sorting out publish attempts with an unknown result. Every action here needs an approval for that exact version and listing.
 
+**What the buttons on each listing do** (open it at the top): **Export package** makes a ZIP for you to upload yourself, and **Download** saves it. **Publish directly** posts for you (Gumroad only today); it is greyed out when publishing is locked, the marketplace has no posting code, Gumroad posting is off, the listing isn't approved, or it's already published. **Record publication** marks something you posted by hand; it never contacts the marketplace.
+
 ![Publishing status](images/15-publishing.png)
 
 **Marketplace cards** at the top show each marketplace's mode:
@@ -668,11 +713,13 @@ Listings are drafted automatically once a product is packaged.
 - "Export package + manual publishing."
 
 **The list.** Each row shows the product, the marketplace and listing title (click it to open the editor), the status, the approval, the live link if one is recorded (marked "Verified by API" or "Recorded manually — not verified by the app") and the last action.
-- **Export package** builds the upload package for this approval and downloads it. If one already exists for this approval, it's reused.
-- **Download** downloads the package again.
+- **Export package** builds the upload package for this approval. If one already exists for this approval, it's reused. Then press **Download**.
+- **Download** saves the package to your Downloads folder and says so ("Saved to your Downloads folder as …"), or tells you what went wrong.
 - **Record publication** is for after you've put the listing up yourself. Paste the live listing's address and press **Record**. The app records it as "published manually" and doesn't check that it's live. The address has to be on that marketplace's site.
 - **Publish directly** posts the listing through the marketplace's API. It only works where direct posting is built and turned on, which today means Gumroad. Hover over it to see why it's greyed out.
 - **Reconcile** appears when a publish request was sent but the result couldn't be confirmed. Check the marketplace, then either paste the live address and press **It IS live**, or press **It was NOT published**. The app won't retry until you answer, so it can never create a duplicate listing.
+
+**Pinterest pins** (the card under the list). Once a listing has a live address, that product's three marketing-kit pins wait here. Each one has **Download image** and **Copy** buttons for its title, description and link. The link is the live address with a tracking ending already on it. The board comes from Settings → Selling → Pinterest boards. Post the pin on Pinterest yourself (Create → Pin), then press **Mark posted** here; **Undo** reverses the record. The app never contacts Pinterest, so the Publishing lock doesn't affect this card. Post each pin once: Pinterest treats the same picture with the same link as repetitive.
 
 ---
 
@@ -680,11 +727,22 @@ Listings are drafted automatically once a product is packaged.
 
 **What it's for:** evidence about production and sales. Sales from different sources are reported separately and never added together.
 
+**What are these, and what do Accept and Dismiss do?** (under Recommendations) explains what each button does, as below.
+
 ![Analytics](images/16-analytics.png)
 
 - **Refresh recommendations** (top right) looks for new suggestions in your QA history, review decisions, recorded publications and sales.
-- **Recommendations card.** Each one shows its kind, title, reasoning, evidence and confidence. **Accept** or **Dismiss** records your choice. They're suggestions only, and nothing changes until you act on them yourself.
-- **Production (last 30 days):** versions produced, average time until ready for review, estimated AI cost, failed jobs, the QA failure rate by product type, and review decisions by type.
+- **Recommendations card.** Each one shows its kind, title, reasoning, evidence and confidence.
+  - **Accept** starts the work. *Produce more* and *Try a small run* open the New product window already filled in (the category, or the first new type); nothing is made or spent until you press **Start**. *Improve the template* adds a pinned rule to Notes for the AI, written from the failures the app saw, then opens Rework showing only that type (**Show everything** clears it). A bundle suggestion opens **Build a pack** with those products already picked. A retire suggestion marks the listing retired in the Factory; take it down on Etsy or Gumroad yourself. An accepted suggestion then shows what came of it since: products made, approved and recorded orders.
+  - **Dismiss** opens an optional reason box. With a reason, the AI checks it like your other notes (and it waits in line if the AI can't be reached). A dismissed suggestion is hidden for good, even if its numbers change later.
+  - **One card per thing.** A refresh updates a card's numbers instead of adding a second card, takes a card away by itself once its reason no longer holds, and doesn't make a new card for something you already accepted (that card keeps counting what came of it).
+  - **Show dismissed** lists the dismissed ones with their reasons, each with **Undo**.
+  - Both choices go into [Notes for the AI](#14-notes-for-the-ai) under **Your choices on suggestions**, so new ideas and products lean toward what you took up and away from what you turned down.
+- **Last 12 weeks** (charts). Weeks run Monday to Sunday. Hover a week to see its numbers, or open **Show as a table** under a chart.
+  - **Products made and approved, per week:** bars for versions made, approved and rejected.
+  - **QA failure rate by product type:** one bar per type, with "3 of 11" beside it.
+  - **Orders per week, by source** and **Revenue per week, by source:** one line per source (CSV import, entered manually, marketplace API, estimate). Sources are never added together, and estimates are dashed so they can't be mistaken for real sales. A week with nothing recorded is drawn at 0.
+- **Production (last 30 days):** versions produced, average time until ready for review, estimated AI cost, failed jobs, and review decisions by type.
 - **Sales and engagement by source:** totals per source (marketplace API, CSV import, entered manually or estimate) and metric. Below that: published listings per marketplace, verified or recorded manually.
 - **By product** (once there are sales): orders, revenue and views per product and source.
 - **Import sales CSV.** Pick the marketplace, then choose the file. It needs a date column and a column that identifies the listing (listing ID, address or title). Quantity, revenue, views and favourites are read when they're there. Rows are matched to listings you've recorded as published. Problem rows are listed by row number.
@@ -698,21 +756,50 @@ Listings are drafted automatically once a product is packaged.
 
 ![Settings](images/17-settings.png)
 
-Each tab is explained below.
+There are eight tabs. Where a tab holds several parts, a line at the top lists them; click one to jump to it.
+
+| Tab | Holds |
+| --- | --- |
+| **General** | Appearance, Shop, New product defaults, Behavior, Master switches |
+| **AI** | AI providers (keys) and Generation |
+| **Integrations** | Keys for selling, search and email; Gumroad; Email (research digest) |
+| **Making** | Rendering, Packing, Scheduler |
+| **Quality & rules** | QA (checks on finished products), Scoring (rates product ideas), Compliance (blocked words) |
+| **Selling** | Marketplaces and fees, License text, New editions, Analytics suggestions |
+| **Backups** | The rolling backup |
+| **System** | System details, the Audit log and Application log buttons, public access |
+
+An old link to a part (for example `/settings?tab=qa`) opens the tab that now holds it and scrolls to it.
+
+Each part is explained below. Many fields have a one-line plain explanation under them (Rendering, QA, Packing and the fees).
+
+**Check the free AIs** (AI tab): **Check them now** makes one real call to each free picture AI (asking for a simple cat outline) and each picture-reading model (showing it a red square), and keeps what happened and when each last worked. A picture reader that passes has **Use this one**. Free services change without notice, so check again when pictures or review boxes stop working.
+
+**Gumroad** (Integrations): with **Publish immediately** off, a new product is made as a hidden draft for you to switch on in Gumroad. **Check listings on Gumroad** reads back whether each product the app put there is live, a draft or deleted; it changes nothing on Gumroad, and the Publishing lock stops it.
+
+**What would I keep?** (top of **Selling**): type a price to see what Etsy, Gumroad and your own web shop take from one sale and what is left. It is after the marketplace's published fees only: advertising, tax, refunds and what the product cost to make are not included. **License text** has **Read** buttons for the three licenses, filled in as a buyer sees them.
+
+### General
+
+- **Appearance.** A theme and a text size for the back office (Match my computer, Dark, Light, High contrast, Warm paper) and, separately, for the arcade (Classic neon, Clean, High contrast, Synthwave). Changes show straight away.
+- **Shop.** Shop name (printed on every footer and in the license), time zone (when plans run), currency, this computer's name. **Save**.
+- **New product defaults.** What the New product form starts with: paper, orientation, black and white, design system, audience, license and which marketplaces get listings. You can still change any of it on each product.
+- **Behavior.** How many rows a list shows before **Load more** (25, 50 or 100).
+- **Master switches.** The **Publishing lock** (locked = nothing is posted, exported or pulled from Gumroad), and **Pause AI**: while paused, no AI is used at all; products are made from the built-in content library and the app's own artwork, and anything only an AI can do says AI is paused.
 
 ### Tabs that are a plain form
 
-General, Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, Compliance and Analytics all work the same way. The form is built from the settings themselves, so each field is labelled with the setting's own name. Each one has:
+Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, Compliance and Analytics all work the same way, whichever tab they're on. The form is built from the settings themselves, so each field is labelled with the setting's own name. Each one has:
 - a one-line explanation at the top,
 - **Save** to keep your changes,
-- **Reset to defaults** to put that tab back the way it shipped (it asks first).
+- **Reset to defaults** to put that part back the way it shipped (it asks first).
 
 Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxes marked "(JSON)" take structured text, and they say "not valid JSON yet" until what you've typed is complete.
 
 | Tab | What's in it |
 | --- | --- |
 | **General** | Shop name (printed on every product footer and in the license), timezone (when plans run), currency and this computer's name. |
-| **Generation** | The first-choice text and image providers, the backup order for each, whether a paid backup is allowed, pacing limits per provider, what to do when no AI key works ("deterministic" uses the built-in content library, "fail" stops the job), and each provider's model and backup models. The AI price table is under **Advanced**. It's only used to estimate cost and enforce budget limits. |
+| **Generation** | The first-choice text and image providers, the backup order for each, whether a paid backup is allowed, pacing limits per provider, what to do when no AI key works ("deterministic" uses the built-in content library, "fail" stops the job), each provider's model and backup models, and **Quick checks** (below). The AI price table is under **Advanced**. It's only used to estimate cost and enforce budget limits. |
 | **Rendering** | Chrome's path, how many pages render at once, preview resolution and pages, and the page timeout. Changing these restarts the renderer. |
 | **QA** | Near-duplicate thresholds, spelling on or off, the spelling allowlist (one word per line), minimum image DPI, the line-art limit and the margin tolerance. |
 | **Scoring** | The weight of each score factor, plus the minimum score and confidence. |
@@ -720,7 +807,7 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
 | **Scheduler** | How often it checks plans, the catch-up window for missed runs, retries, how many jobs run at once, and the weekly clean-up of old test copies. |
 | **Packing** | Automatic feeding, how many carts can be open at once, target and minimum pack size, how closely tags must match (and the looser match used for the backlog), how many carts and packs one product can be in, the cooldown, how long a cart can sit before a break deals with it, whether full carts pack themselves, and the marketplaces packs get listings for. |
 
-![Settings, Packing tab](images/17d-settings-packing.png)
+![Settings, Making, Packing tab](images/17d-settings-packing.png)
 
 | Tab | What's in it |
 | --- | --- |
@@ -731,10 +818,11 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
 
 ### AI providers
 
-![Settings, AI providers](images/17b-settings-ai.png)
+![Settings, AI](images/17b-settings-ai.png)
 
 - **AI keys card.** One row per provider, saying whether it's free or paid, with a **Get a free key** or **Get a key (paid)** link and a Saved or Not set pill. Paste a key and press **Save**. **Remove** deletes a key from the Keychain (it asks first). Saved keys are never shown again. Typing a new key replaces the old one.
 - **Test the connection card.** It shows the current first choice and the backup order for text and images, and what happens if no key works. **Test text provider**, **Test image provider** and **Test picture-reading AI** each make one real API call and report whether it worked, which model answered and how long it took. If your first choice fails, it says which backup answered instead. The picture-reading test sends a small picture of a red square and passes only if the model says "red". To change the order, use the Generation tab.
+- **Quick checks** (Generation tab). These are the small AI calls you sit and wait on: the reason check on your review notes and **Help me with this** on QA warnings. Each AI gets one try at its main model, and the whole check stops at **Timeout seconds** (45 to begin with), so a slow free AI can't keep you waiting for minutes. If the time runs out, a review note waits in the queue and is checked again a minute later, just like when the AI is down. **Check provider** set to "Same as the main text AI" uses your normal first choice and backups. Pick another provider to try it first. A paid one such as Anthropic counts here even with paid backups turned off, and its **Check model** (for example `claude-haiku-5-5`) is used only for these checks. Anthropic needs its own key from platform.claude.com with prepaid credit. That's billed separately from a Claude chat plan.
 
 ### Integrations
 
@@ -750,29 +838,20 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
   Direct posting hasn't been confirmed against a live Gumroad account yet, so try it on one product first. Cover images can't be set through Gumroad's API.
 - **Email (research digest) card.** The sending Gmail address and the From name. **Save**, then **Send a test email**. The digest goes to the address set on the Research digest page.
 
-### Arcade
-
-- **HAPPY DAFFY test credits card.** While the arcade can't count how many AI calls your providers have left today, its credit meter shows this test number, marked **TEST**. The card says what the meter shows right now and whether the test number is in use.
-- Type a whole number from 0 to 99 and press **Save**.
-- **Set to 0 (lock)** locks PRESS START, which is how you try the zero-credit lock. **Reset to 3** puts it back to the number a fresh copy starts with.
-- The arcade's other settings aren't here: the stats ticker is picked with **EDIT TICKER** on the Hub.
-
 ### Backups
 
-- **Back up now** makes a consistent copy of the database plus every generated file. API keys aren't included, because they stay in the Keychain.
-- The list shows each backup's name, date, product count, file count and size.
-- **To restore,** quit the app and run `npm run restore -- <backup-name>` in Terminal. Your current data is moved aside, not deleted.
-
-### Logs & audit
-
-- **Application log.** Pick Debug, Info, Warnings or Errors. It refreshes by itself. Secrets are removed from every entry before it's written.
-- **Audit trail.** Every recorded action: who did it, what and when.
+- **Your backup.** There is one backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. **Back up now** updates it: the database is copied whole, and product files are copied only when they are new or changed (files the app no longer has are removed from the backup). The card says when it was last updated, where it is, what it holds and what the last run changed. API keys aren't included, because they stay in the Keychain.
+- **See what's inside** lists the products the backup's database holds and its files by folder.
+- **Backup folder.** Leave it empty to keep the backup on this computer. Paste the full path of a cloud-synced folder (for example iCloud Drive) to get a copy off this computer with no extra steps. The backup goes in a folder called "Asset Foundry backup" inside it.
+- **Old full copies.** Backups made before the rolling backup, each a complete copy. **See what's inside** first, then **Delete** to free the space.
+- **To restore,** quit the app and run `npm run restore -- rolling` in Terminal. Your current data is moved aside, not deleted.
 
 ### System
 
 ![Settings, System](images/17e-settings-system.png)
 
 - **System card:** Node version, platform, data folder, where secrets are kept, whether Chrome was found, the database schema and record counts.
+- **Logs card.** **Application log** and **Audit trail** each open a pop-up you can scroll. The application log can show everything, info and above, warnings and errors, or errors only, and it refreshes by itself. The audit trail is every recorded action: who did it, what and when. Secrets are removed from every entry before it's written.
 - **Use from another computer.** This lets you open the app from your other laptop's browser.
   1. Tick **Allow other computers (with the access token)**, then quit and restart the app.
   2. Press **Make an access token**. Copy it straight away, because it isn't shown again. **Make a new access token** replaces the old one, and other computers then have to sign in again.
@@ -844,7 +923,8 @@ HAPPY DAFFY is the arcade front of Asset Foundry. Same factory, same products, s
 - **CREDITS.** Your credits meter. When none of your providers has a daily limit set, it shows a **TEST** number, which you change in **Settings & integrations → Arcade**. When it shows `--` and **UNAVAILABLE**, the cabinet lost its link to the factory.
 - **P1.** Whoever's playing. **NO PLAYER** means nobody's picked yet.
 - **◀ HUB** zips you back to the hub from anywhere.
-- **MOTION: FULL / LOW** turns the CRT flicker, the scrolling and the wobble down or back up. The cabinet remembers your choice on this computer.
+- **MOTION: FULL / LOW** turns the blinking, the scrolling and the wobble down or back up. The cabinet remembers your choice on this computer. (The screen's glow, scanlines and flicker were taken out on 2026-12-05, because they blurred the letters.)
+- **OPTIONS** opens the arcade's options. Today that's the **TEST credits** number: while the arcade can't count how many AI calls your providers have left, its credit meter shows this number, marked TEST. **SET TO 0 (LOCK)** locks ENTER WORLD so you can try the zero-credit lock; **RESET TO 3** puts it back.
 - **BACK OFFICE** takes you to the back-office Dashboard.
 
 ## THE CONTROLS
@@ -916,7 +996,7 @@ Each world card shows its rank, a progress bar towards the next milestone, **TAS
 Want to learn the whole Foundry? Here's your quest log. There's one mission for every chapter of this guide, from the arcade menu link down to Presets and the Brief box, plus one for the arcade itself and five shelf missions that have you make one of every kind of product. The bar up top shows how many you've cleared.
 - **INSTRUCTIONS** pops up that chapter of this guide as plain text, right there in the cabinet, so you can read up on a screen without loading it. Arrow keys scroll it. **CLOSE**, Esc or B shuts it.
 - **GO** opens the screen the mission is about.
-- **MARK DONE** clears a mission and puts a **✓ DONE** beside it. **UNDO** takes it back.
+- **MARK DONE** clears a mission. A cleared mission leaves the list and goes to the **ARCHIVE** at the bottom, so the list gets shorter. **RESTORE** in the archive puts it back.
 - Some missions are cleared by a **REPORT** instead: you try the thing, pick the product you made and write a line or two on how it came out. The report is saved as a note for the AI on that product too. **UNDO** on one of these clears its reports; the notes for the AI stay.
 - **■ LOCKED** missions are either for things that aren't built yet, whose INSTRUCTIONS say what's coming and where it sits on the build list (`TASKS.md`), or ones that have to be earned: **NEEDS** lists the missions to clear first. Student product types, for one, needs Product library and Templates cleared. A locked mission can't be cleared until it unlocks.
 - Missions don't earn XP yet. That waits until the XP rules are decided.
@@ -1010,7 +1090,7 @@ The breadcrumb says **WORLD BUILDER / (WORLD)**. Each milestone shows its number
 
 While writing this guide I found four gaps and mismatches. Three were fixed on 2026-11-10, at your request:
 
-1. ~~The arcade's test credits can't be changed from the app.~~ Fixed: **Settings & integrations → Arcade**.
+1. ~~The arcade's test credits can't be changed from the app.~~ Fixed: the **OPTIONS** button on the arcade cabinet (it moved out of Settings on 2026-12-05).
 2. ~~The Dashboard's Integrations card always says "Anthropic" and "OpenAI."~~ Fixed: it names the provider that will answer and its own model. The sidebar's "AI: (model)" line had the same fault and is fixed too.
 3. ~~The Constitution's screen count is out of date.~~ Fixed: Article 3 now lists the 17 sidebar pages, with Product detail, Batch review and Missions beside them.
 

@@ -6,7 +6,7 @@ import type { ServerDeps } from '../app.ts';
 import { SETTINGS_KEYS, type SettingsKey } from '../../config/settings.ts';
 import { assertSecretName, SECRET_NAMES } from '../../config/secrets.ts';
 import { structuredCall } from '../../engine/generation/service.ts';
-import { createBackup, listBackups } from '../../ops/backup.ts';
+import { createBackup, listBackups, backupContents, deleteOldBackup } from '../../ops/backup.ts';
 import { validation } from '../../core/errors.ts';
 import { errorMessage } from '../../core/errors.ts';
 import { audit, type Level } from '../../logging/logger.ts';
@@ -15,6 +15,7 @@ import { int, parse, type Q, type P } from './util.ts';
 import { machineName } from '../../config/machine.ts';
 import { encodePng } from '../../storage/thumbnail.ts';
 import { resolveChromePath } from '../../config/chrome.ts';
+import { checkFreeAis, latestChecks } from '../../engine/generation/aiCheck.ts';
 
 export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps): void {
   s.get('/api/settings', async () => ({ settings: app.settings.all(), sections: SETTINGS_KEYS, machine: machineName(app) }));
@@ -78,7 +79,7 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
       }
       if (provider === 'text') {
         const selected = app.settings.get('generation').textProvider;
-        if (selected === 'deterministic') return { ok: false, provider: selected, ms: 0, error: 'Text generation is set to "deterministic" in Settings → Generation; there is no API to test. Pick a provider there first.' };
+        if (selected === 'deterministic') return { ok: false, provider: selected, ms: 0, error: 'Text generation is set to "deterministic" in Settings → AI → Generation; there is no API to test. Pick a provider there first.' };
         const r = await structuredCall(app, { purpose: 'provider-test', schema: z.object({ ok: z.boolean(), word: z.string() }), system: 'Reply with the requested JSON only.', prompt: 'Return ok=true and word="ready".', maxTokens: 2000, trace: {} });
         const servedBy = r.provenance.generator;
         audit(app.db, 'user', 'provider.tested', 'provider', servedBy, { ok: true, selected });
@@ -95,6 +96,19 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
     }
   });
 
+  // "Check the free AIs": one real call each, results kept so Settings shows when each last worked.
+  s.get('/api/ai/checks', async () => latestChecks(app));
+  s.post('/api/ai/checks', async (req) => {
+    const { only } = parse(z.object({ only: z.enum(['image', 'vision']).optional() }), req.body ?? {}, 'AI check');
+    try {
+      const rows = await checkFreeAis(app, only);
+      audit(app.db, 'user', 'ai.checked', 'provider', only ?? 'all', { ok: rows.filter((r) => r.ok).length, of: rows.length });
+    } catch (err) {
+      throw validation(errorMessage(err));
+    }
+    return latestChecks(app);
+  });
+
   s.get('/api/logs', async (req) => {
     const q = req.query as Q;
     const level = (['debug', 'info', 'warn', 'error'].includes(q.level ?? '') ? q.level : undefined) as Level | undefined;
@@ -109,9 +123,16 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
     return app.db.all(`SELECT * FROM audit_events ${q.entityId ? 'WHERE entity_id = ?' : ''} ORDER BY at DESC LIMIT ?`, ...(q.entityId ? [q.entityId] : []), int(q.limit, 200, 1, 1000));
   });
 
-  s.get('/api/backups', async () => listBackups(app.paths));
+  const backupFolder = () => app.settings.get('backups').folder;
+  s.get('/api/backups', async () => listBackups(app.paths, backupFolder()));
+  s.get('/api/backups/:name/contents', async (req) => backupContents(app.paths, (req.params as { name: string }).name, backupFolder()));
+  s.delete('/api/backups/:name', async (req) => {
+    const r = deleteOldBackup(app.paths, (req.params as { name: string }).name);
+    audit(app.db, 'user', 'backup.deleted', 'backup', r.deleted, { freedBytes: r.freedBytes });
+    return r;
+  });
   s.post('/api/backups', async () => {
-    const info = createBackup(app.db, app.paths);
+    const info = createBackup(app.db, app.paths, { folder: backupFolder() });
     audit(app.db, 'user', 'backup.created', 'backup', info.name, { bytes: info.bytes });
     return info;
   });

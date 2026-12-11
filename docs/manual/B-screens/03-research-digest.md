@@ -1,6 +1,6 @@
 # Research digest
 
-**Route:** `/digest` · **Sidebar:** Make · **Verification:** screen captured live (VERIFIED). A digest run needs real search and AI keys and was NOT run (NOT VERIFIED; the Constitution says the digest email has never had a live run).
+**Route:** `/digest` · **Menu:** Learn · **Verification:** screen captured live (VERIFIED). A digest run needs real search and AI keys and was NOT run (NOT VERIFIED; the Constitution says the digest email has never had a live run).
 
 ![Research digest](../images/digest.png)
 
@@ -15,7 +15,7 @@ Weekly, to read the result and press **Save to Research** on ideas you like. Use
 
 ## 4. Before you begin
 It needs three things, listed on the screen under **Before the first run**:
-1. **One AI key** (Settings → AI providers).
+1. **One AI key** (Settings → AI).
 2. **A Tavily or Exa search key** (Settings → Integrations). A *search key* lets the app run web searches through a search service.
 3. **A Gmail address and app password** (Settings → Integrations). An *app password* is a 16-letter password Google creates for one app, so you never give an app your real password. Use a separate business Gmail, turn on 2-Step Verification, create the app password, then press **Send a test email**.
 
@@ -55,7 +55,7 @@ Platforms: etsy, teachers pay teachers. Taste: "Simple, calm printables for stud
 | --- | --- |
 | "Gmail refused the login" | Use the 16-letter app password and check the sending address |
 | "monthly web-search budget is used up" | Wait for next month or raise the cap |
-| Digest status "failed" | Check Settings → Logs & audit |
+| Digest status "failed" | Check Settings → System → Application log |
 
 ## 11. What happens next
 Saved ideas become opportunities: [Research & opportunities](04-research-and-opportunities.md).

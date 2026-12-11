@@ -1,7 +1,7 @@
 import type { AppContext } from '../../app/context.ts';
-import { createProduct } from '../specification/service.ts';
+import { createProduct, contentSignature } from '../specification/service.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
-import { getProduct, getVersion, getSpec } from '../../db/repos.ts';
+import { getProduct, getVersion, getSpec, updateVersion } from '../../db/repos.ts';
 import { newId } from '../../core/ids.ts';
 import { validation, conflict } from '../../core/errors.ts';
 import { audit, type AuditActor } from '../../logging/logger.ts';
@@ -80,7 +80,7 @@ export interface VariationAxes {
   licenseTier?: LicenseTier;
 }
 
-export function createVariation(app: AppContext, productId: string, input: { axes: VariationAxes; title?: string; marketplaces?: string[]; fonts?: FontChoice; /** Marks this as the next edition of a dated product (yearly refresh). */ edition?: boolean }, actor: AuditActor = 'user') {
+export function createVariation(app: AppContext, productId: string, input: { axes: VariationAxes; title?: string; marketplaces?: string[]; fonts?: FontChoice; /** Marks this as the next edition of a dated product (yearly refresh). */ edition?: boolean; /** Edited words (the visual editor's Save as a variation). */ content?: unknown; /** A note to the AI for the new product's words and listing (owner, 2026-12-08). Already checked by the caller. */ note?: string }, actor: AuditActor = 'user') {
   const src = getProduct(app.db, productId);
   if (src.product_type === 'bundle') throw validation('Create a new bundle instead of a bundle variation');
   const v = getVersion(app.db, src.current_version_id!);
@@ -96,7 +96,25 @@ export function createVariation(app: AppContext, productId: string, input: { axe
   if (JSON.stringify(params) !== JSON.stringify(spec.params)) changed.push('parameters');
   if (ax.licenseTier && ax.licenseTier !== spec.license_tier) changed.push('license');
   if (ax.newSeed) changed.push('seed');
-  if (!changed.length) throw validation('A variation must change at least one of: design, audience, theme, paper, parameters, license or seed. A title change alone is not a variation.');
+  // Edited words from the visual editor's "Save as a variation" (owner, 2026-12-05): a new product with those words.
+  let words: unknown;
+  if (input.content !== undefined) {
+    const parsed = productType(src.product_type).contentSchema.safeParse(input.content);
+    if (!parsed.success) throw validation('Some of the edited text is not allowed', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+    words = parsed.data;
+    changed.push('words');
+  }
+  // A note to the AI makes the words different, so it counts as a change, but only on products whose words the AI
+  // writes. On the others (mandalas, mazes, patterns, imports...) the AI only writes the listing, so a note alone
+  // would make a copy with a new description.
+  const note = (input.note ?? '').trim().slice(0, 2000);
+  const def = productType(src.product_type);
+  if (note.length >= 3 && def.aiContent && words === undefined) changed.push('AI note');
+  if (!changed.length) {
+    throw validation(note.length >= 3 && !def.aiContent
+      ? 'On this kind of product the AI only writes the listing, not the pages, so a note alone is not a variation. Change the design, audience, theme, paper, settings or license as well.'
+      : 'A variation must change at least one of: design, audience, theme, paper, parameters, license, seed or the words. A title change alone is not a variation.');
+  }
   const { product, version } = createProduct(app, {
     productType: src.product_type, title: input.title, params, paper, designSystemId: ax.designSystemId ?? spec.design_system_id,
     audienceId: ax.audienceId !== undefined ? ax.audienceId : spec.audience_id, themeId: ax.themeId !== undefined ? ax.themeId : spec.theme_id, opportunityId: src.opportunity_id,
@@ -106,7 +124,14 @@ export function createVariation(app: AppContext, productId: string, input: { axe
   if (product.title === src.title) {
     app.db.update('products', product.id, { title: `${src.title} (${changed.join(', ')} variation)`.slice(0, 120) });
   }
-  app.db.insert('product_relationships', { id: newId('rel'), from_product_id: product.id, to_product_id: src.id, kind: 'variation_of', details: JSON.stringify({ axes: changed, sourceVersionId: v.id, ...(input.edition && { edition: true }) }), created_at: new Date().toISOString() });
+  if (words !== undefined) {
+    const vSpec = getSpec(app.db, version.spec_id);
+    updateVersion(app.db, version.id, { content: JSON.stringify(words), content_provenance: JSON.stringify({ generator: 'user_edit', basedOnVersion: v.id, previous: v.content_provenance }), content_signature: contentSignature(src.product_type, vSpec, words), stage: 'content_generated' });
+  }
+  // The note reaches the AI the same way a "Return for revision" note does: the content prompt and the listing prompt
+  // both read revision_notes (revisionClause in producttypes/types.ts, and listing/service.ts).
+  if (note.length >= 3) updateVersion(app.db, version.id, { revision_notes: note, change_note: 'Variation with a note to the AI' });
+  app.db.insert('product_relationships', { id: newId('rel'), from_product_id: product.id, to_product_id: src.id, kind: 'variation_of', details: JSON.stringify({ axes: changed, sourceVersionId: v.id, ...(input.edition && { edition: true }), ...(note.length >= 3 && { note }) }), created_at: new Date().toISOString() });
   startPipeline(app, version.id, { marketplaces: input.marketplaces });
   audit(app.db, actor, 'product.variation_created', 'product', product.id, { from: src.id, axes: changed });
   return { productId: product.id, versionId: version.id, axes: changed };
@@ -153,7 +178,7 @@ export async function suggestBundleCopy(app: AppContext, input: { productIds: st
   const ids = [...new Set(input.productIds)];
   if (ids.length < 2) throw validation('Pick at least two products first');
   const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
-  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'Title and description suggestions need an AI provider key (Settings → AI providers).');
+  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'Title and description suggestions need an AI provider key (Settings → AI).');
   const items = ids.map((id) => {
     const p = getProduct(app.db, id);
     const spec = p.current_version_id ? getSpec(app.db, getVersion(app.db, p.current_version_id).spec_id) : null;

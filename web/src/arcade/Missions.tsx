@@ -35,6 +35,9 @@ export function MissionsScreen({ character, onBack, onGo }: { character: string 
   useFocusMainWhenReady(!!data);
   const missions = data?.missions ?? [];
   const doneCount = missions.filter((m) => m.done).length;
+  // Finished missions leave the list and wait in the ARCHIVE, with no GO or INSTRUCTIONS buttons (owner, 2026-12-05).
+  const active = missions.filter((m) => !m.done);
+  const archived = missions.filter((m) => m.done);
 
   const toggle = async (m: Mission) => {
     setBusy(m.id);
@@ -63,9 +66,10 @@ export function MissionsScreen({ character, onBack, onGo }: { character: string 
       {data && !data.guideFound ? <p className="lock-line center-text" role="status">THE WALKTHROUGH GUIDE ISN'T IN THIS COPY, SO INSTRUCTIONS ARE UNAVAILABLE</p> : null}
       {err ? <p className="crt-error" role="alert">{err}</p> : null}
 
-      {missions.length ? (
+      {missions.length && !active.length ? <p className="crt-text">EVERY MISSION IS DONE. THEY'RE ALL IN THE ARCHIVE BELOW.</p> : null}
+      {active.length ? (
         <ol className="mission-list">
-          {missions.map((m, i) => (
+          {active.map((m, i) => (
             <li key={m.id} className={`mission${m.done ? ' done' : ''}${m.locked ? ' locked' : ''}`}>
               <span className="mission-num" aria-hidden="true">{String(m.number).padStart(2, '0')}</span>
               <span className="mission-title">{m.title}{m.done ? <span className="mission-check"> ✓ DONE</span> : null}{m.locked ? <span className="mission-lock"> ■ LOCKED</span> : null}{m.needs.length ? <span className="mission-needs">NEEDS: {m.needs.join(', ')}</span> : null}</span>
@@ -112,6 +116,23 @@ export function MissionsScreen({ character, onBack, onGo }: { character: string 
             </li>
           ))}
         </ol>
+      ) : null}
+
+      {archived.length ? (
+        <details className="mission-archive">
+          <summary className="zone-title small">ARCHIVE ({archived.length} FINISHED)</summary>
+          <ul className="mission-list">
+            {archived.map((m) => (
+              <li key={m.id} className="mission done">
+                <span className="mission-num" aria-hidden="true">{String(m.number).padStart(2, '0')}</span>
+                <span className="mission-title">{m.title}<span className="mission-check"> ✓ DONE</span></span>
+                <span className="mission-actions">
+                  <button type="button" className="arc-btn small" data-nav disabled={busy === m.id} onClick={() => { if (window.confirm(`Put "${m.title}" back on the list?`)) void toggle(m); }}>RESTORE</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : null}
 
       <div className="row-actions">

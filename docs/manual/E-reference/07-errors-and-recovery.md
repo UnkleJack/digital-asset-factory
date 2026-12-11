@@ -2,16 +2,16 @@
 
 **Verification:** messages read from the code. The ones marked ✓ were also seen in the running app.
 
-How to read an error: the app returns a short **code** and a **message**. The message is what you see. Details go to the log (Settings → Logs & audit, or `data/logs/*.jsonl`, with secrets removed).
+How to read an error: the app returns a short **code** and a **message**. The message is what you see. Details go to the log (Settings → System → Application log, or `data/logs/*.jsonl`, with secrets removed).
 
 ## Messages by situation
 
 **No AI key**
 | Message | Meaning and fix |
 | --- | --- |
-| "No AI text provider has an API key (Settings → AI providers)." | Add a key |
-| "No AI image provider is configured (Settings → AI providers)." | Add an image key |
-| "Illustrated coloring pages need an image provider. Configure one in Settings → AI providers." | Same, for that type |
+| "No AI text provider has an API key (Settings → AI)." | Add a key |
+| "No AI image provider is configured (Settings → AI)." | Add an image key |
+| "Illustrated coloring pages need an image provider. Configure one in Settings → AI." | Same, for that type |
 | "Reading your notes needs an AI provider key" | Add a key to use *Read my notes now* |
 | Dashboard: "AI text generation is not active ... used the built-in content library" ✓ | Not an error; products still work |
 
@@ -20,7 +20,7 @@ How to read an error: the app returns a short **code** and a **message**. The me
 | --- | --- |
 | "Key rejected: ..." | The key is wrong or expired; re-enter it |
 | "The request timed out." / "Could not reach the API" | Network or provider problem; usually retries |
-| "skipped: reached today's limit of N calls set in Settings → Generation → pacing" | Provider's daily cap; the next provider answers |
+| "skipped: reached today's limit of N calls set in Settings → AI → Generation → pacing" | Provider's daily cap; the next provider answers |
 | "skipped: cooling down after a rate limit until HH:MM UTC" | Resting after "too many requests" |
 | "AI: None of the N providers could answer. ..." | Every provider failed; read each reason |
 | "The model did not return valid JSON." | Retried up to 2 times automatically |
@@ -41,7 +41,7 @@ How to read an error: the app returns a short **code** and a **message**. The me
 **Rendering and files**
 | Message | Fix |
 | --- | --- |
-| "Google Chrome or Microsoft Edge was not found at ..." | Install Chrome or set Settings → Rendering → Chrome path |
+| "Google Chrome or Microsoft Edge was not found at ..." | Install Chrome or set Settings → Making → Rendering → Chrome path |
 | "Rendering failed: ..." | Transient; retried. If it persists, read Production jobs |
 | "No deliverable PDF was produced" / "PDF could not be opened" | A render step failed; Retry it |
 | "N file(s) missing or changed on disk" | Files were moved or edited outside the app; restore from a backup |
@@ -59,7 +59,7 @@ How to read an error: the app returns a short **code** and a **message**. The me
 | Message | Fix |
 | --- | --- |
 | "Etsy direct publishing is not available ... Use the export package and then record the publication." ✓ | Expected; use export |
-| "Gumroad direct publishing is off. Turn it on in Settings → Marketplaces → Gumroad ..." ✓ | Enable it, or export |
+| "Gumroad direct publishing is off. Turn it on in Settings → Selling → Marketplaces → Gumroad ..." ✓ | Enable it, or export |
 | "That URL is not an address on Etsy" ✓ | Paste the real marketplace address |
 | "A previous attempt has an unknown outcome. Reconcile it before trying again." | Use **Reconcile** |
 | "the access token was rejected" (Gumroad) | New token in Gumroad, save in Integrations |

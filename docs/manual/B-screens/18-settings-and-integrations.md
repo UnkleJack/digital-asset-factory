@@ -1,8 +1,8 @@
 # Settings & integrations
 
-**Route:** `/settings` (18 tabs; `?tab=` links) · **Sidebar:** System · **Verification:** tab list read from the live page; several tabs captured (VERIFIED). Saving settings, keys and live provider tests were NOT run. Provider detail is in [Providers and keys](../E-reference/04-providers-and-keys.md).
+**Route:** `/settings` (18 tabs; `?tab=` links) · **Menu:** Settings · **Verification:** tab list read from the live page; several tabs captured (VERIFIED). Saving settings, keys and live provider tests were NOT run. Provider detail is in [Providers and keys](../E-reference/04-providers-and-keys.md).
 
-![Settings, AI providers](../images/settings-ai.png)
+![Settings, AI](../images/settings-ai.png)
 
 ## 1. What this screen is
 Keys, connections and every option. Everything is stored on this computer. **API keys go into the macOS Keychain** and are never shown again once saved.
@@ -18,30 +18,35 @@ Know which keys you have. A key is a password for one service. Never paste one i
 
 ## 5. Understand the interface
 
-**The 18 tabs:** General, AI providers, Integrations, Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, New editions, Compliance, Analytics, Arcade, Backups, Logs & audit, System.
+**New on 2026-12-06 (stage 5):** **Check the free AIs** (AI tab): one real call to each free picture AI and picture-reading model; the table shows what happened and when each last worked, and **Use this one** picks a picture reader that passed. **Check listings on Gumroad** (Integrations) reads back whether each product the app put on Gumroad is live, a draft or deleted; it changes nothing there. With Publish immediately off, new Gumroad products are hidden drafts.
 
-**Plain form tabs** (General, Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, New editions, Compliance, Analytics) are built from the settings themselves: a one-line explanation, **Save**, and **Reset to defaults** (asks first). Boxes marked "one per line" take a list; boxes marked "(JSON)" say "not valid JSON yet" until complete.
+**New on 2026-12-06:** **What would I keep?** (Selling): what each marketplace takes from one sale at a price you type, and what is left (published fees only). Rendering, QA, Packing and fee fields each have a plain one-line hint. **License text** has Read buttons for the three licenses.
 
-| Tab | What is in it |
+**The 8 tabs** (since 2026-12-06; there were 16): **General**; **AI** (AI providers, Generation); **Integrations**; **Making** (Rendering, Packing, Scheduler); **Quality & rules** (QA, Scoring, Compliance); **Selling** (Marketplaces and fees, Pinterest boards, License text, New editions, Analytics); **Backups**; **System**. A tab with several parts lists them at the top; click one to jump to it. An old link such as `/settings?tab=qa` opens the tab that holds that part and scrolls to it. (The Arcade tab moved into the arcade as its **OPTIONS** button, and Logs & audit became two buttons on System, on 2026-12-05.)
+
+The table below lists each part, in the order of the tabs.
+
+**Plain form parts** (Generation, Rendering, QA, Scoring, Marketplaces, Scheduler, Packing, License text, New editions, Compliance, Analytics) are built from the settings themselves: a one-line explanation, **Save**, and **Reset to defaults** (asks first). Boxes marked "one per line" take a list; boxes marked "(JSON)" say "not valid JSON yet" until complete.
+
+| Part (tab) | What is in it |
 | --- | --- |
-| **General** | Shop name (printed on every footer and in the license), timezone (when plans run), currency, this computer's name |
-| **AI providers** | A write-only key box per provider (free or paid marked, with a "get a key" link, Saved or Not set). **Test text provider**, **Test image provider**, **Test picture-reading AI**: each makes **one real API call** and reports whether it worked, which model answered and how long it took. If your first choice fails and a backup answers, it says so |
+| **General** | **Appearance** (a theme and text size for the back office and, separately, the arcade), **Shop** (name printed on every footer and in the license, time zone, currency, this computer's name), **New product defaults**, **Behavior** (rows per list) and **Master switches** (the Publishing lock, and **Pause AI**) |
+| **AI providers** (AI) | A write-only key box per provider (free or paid marked, with a "get a key" link, Saved or Not set). **Test text provider**, **Test image provider**, **Test picture-reading AI**: each makes **one real API call** and reports whether it worked, which model answered and how long it took. If your first choice fails and a backup answers, it says so |
 | **Integrations** | Keys for Gumroad, Tavily, Exa, Brave Search, the Gmail app password, and two Etsy keys (not used yet). A **Gumroad** card (allow posting, post automatically on approval, publish immediately or as drafts, **Test token**, **Pull sales now**). An **Email** card (sending Gmail address, From name, **Send a test email**) |
-| **Generation** | First-choice text and image provider, fallback order for each, **allowPaidFallback**, pacing limits, what to do with no key (*deterministic*: use the built-in library; *fail*: stop the job), each provider's model and backup models, the picture-reading AI (Vision), and an Advanced AI price table used only to estimate cost |
-| **Rendering** | Chrome's path, how many pages render at once, preview resolution and pages, page timeout |
-| **QA** | Near-duplicate thresholds, spelling on or off and the allowlist (one word per line), minimum image DPI, line-art limit, margin tolerance |
-| **Scoring** | Weights per score factor, minimum score (60) and confidence (0.35) |
-| **Marketplaces** | Each marketplace on or off, its listing rules, Gumroad posting options, **default price per product type (cents)**, and **fees** (the numbers behind "what you keep") |
-| **Scheduler** | How often plans are checked, catch-up window, retries, jobs at once, weekly clean-up of old test copies |
-| **Packing** | Automatic feeding, carts, pack sizes, how closely tags must match, cooldowns |
-| **License text** | The license in a download, one each for personal, classroom and commercial use. `{{shopName}}` and `{{year}}` are filled in. **Classroom and commercial texts are unreviewed drafts**, and QA warns until you edit them. What "commercial" allows is **your** decision |
-| **New editions** | Days before a dated product's last date that it appears under "Due for a new edition" (90) |
-| **Compliance** | Blocked terms, one per line (trademarks, licensed characters, brands) |
-| **Analytics** | Evidence needed before a recommendation |
-| **Arcade** | The arcade's **test credits** (0 to 99), **Set to 0 (lock)** and **Reset to 3**. The XP, bonus and failsafe values are blank on purpose and have **no screen yet** |
-| **Backups** | **Back up now** and a list (name, date, products, files, size). See [Backups](../E-reference/08-backups-and-data-safety.md) |
-| **Logs & audit** | Application log (Debug, Info, Warnings, Errors; secrets removed) and the audit trail of every recorded action |
-| **System** | Node version, platform, data folder, where secrets are kept, Chrome found, schema, record counts; **Use from another computer** (access token, public web address) |
+| **Generation** (AI) | First-choice text and image provider, fallback order for each, **allowPaidFallback**, pacing limits, what to do with no key (*deterministic*: use the built-in library; *fail*: stop the job), each provider's model and backup models, the picture-reading AI (Vision), and an Advanced AI price table used only to estimate cost |
+| **Rendering** (Making) | Chrome's path, how many pages render at once, preview resolution and pages, page timeout |
+| **QA** (Quality & rules) | Near-duplicate thresholds, spelling on or off and the allowlist (one word per line), minimum image DPI, line-art limit, margin tolerance |
+| **Scoring** (Quality & rules) | Weights per score factor, minimum score (60) and confidence (0.35) |
+| **Marketplaces** (Selling) | The **Publishing lock** banner (locked by default: nothing is posted or exported until you unlock it), each marketplace on or off, its listing rules, Gumroad posting options, **default price per product type (cents)**, and **fees** (the numbers behind "what you keep") |
+| **Scheduler** (Making) | How often plans are checked, catch-up window, retries, jobs at once, weekly clean-up of old test copies |
+| **Packing** (Making) | Automatic feeding, carts, pack sizes, how closely tags must match, cooldowns |
+| **Pinterest boards** (Selling) | The Pinterest board for each product category, typed exactly as named on Pinterest, plus a **fallback board** for blank categories and new categories. Used by the Pin queue on Publishing status. Nothing here contacts Pinterest |
+| **License text** (Selling) | A list of products that **need repackaging with correct license** (with **Repackage all**), then the license in a download, one each for personal, classroom and commercial use. `{{shopName}}` and `{{year}}` are filled in. **Classroom and commercial texts are unreviewed drafts**, and QA warns until you edit them. What "commercial" allows is **your** decision |
+| **New editions** (Selling) | Days before a dated product's last date that it appears under "Due for a new edition" (90) |
+| **Compliance** (Quality & rules) | Blocked terms, one per line (trademarks, licensed characters, brands) |
+| **Analytics** (Selling) | Evidence needed before a recommendation |
+| **Backups** | One rolling backup: **Back up now** updates it in place, **See what's inside**, the **Backup folder** (a cloud-synced folder gives an off-computer copy), and the old full copies with **Delete**. See [Backups](../E-reference/08-backups-and-data-safety.md) |
+| **System** | Node version, platform, data folder, where secrets are kept, Chrome found, schema, record counts; **Application log** and **Audit trail** buttons (each opens a pop-up); **Use from another computer** (access token, public web address) |
 
 **Tab pictures (sample copy, no keys saved):**
 
@@ -76,7 +81,7 @@ NVIDIA first, Gemini and OpenRouter as extra backups so a daily limit at one nev
 | --- | --- |
 | Test fails but a backup answered | First provider's key or model is wrong; read the message |
 | Can't save a key | Keys must be 8 to 4096 characters of letters, digits and `. _ ~ + / = : -` |
-| "Chrome not found" | Settings → Rendering → Chrome path |
+| "Chrome not found" | Settings → Making → Rendering → Chrome path |
 
 ## 11. What happens next
 Back to the Dashboard to confirm AI is active.

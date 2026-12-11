@@ -1,6 +1,6 @@
 # Imports
 
-**Route:** `/imports` · **Sidebar:** Make · **Verification:** screen captured live (VERIFIED). Importing three pictures, a duplicate, and making a product from them was exercised through the app's API (VERIFIED). Dragging files in with the mouse was NOT exercised.
+**Route:** `/imports` · **Menu:** Make · **Verification:** screen captured live (VERIFIED). Importing three pictures, a duplicate, and making a product from them was exercised through the app's API (VERIFIED). Dragging files in with the mouse was NOT exercised.
 
 ![Imports](../images/imports.png)
 
@@ -17,6 +17,10 @@ When you have outside artwork. For art Foundry draws itself, use New product.
 Check each tool's terms before selling what it made. Foundry never trains a model on your imports: examples ride along in the prompt, as your review notes do.
 
 ## 5. Understand the interface
+
+**New on 2026-12-06 (stage 6):** **3D models** (bottom of the page): import a .glb, .gltf, .obj or .fbx, with an optional picture of it from your own 3D tool; the app reads what is inside and refuses unreadable files with the reason. Tick some and press **Make a pack**. Files are sold as they came.
+
+**New on 2026-12-06:** Every item carries **📎 Reference** (its own shelf, not a product); a picture with a recorded AI prompt also carries **✦ AI-made**.
 
 **Add images**
 - **Made with:** Not sure, Grok Imagine, ChatGPT images, Gemini (Nano Banana), arena.ai, Flux, Venice AI, Midjourney, Canva, Something else.

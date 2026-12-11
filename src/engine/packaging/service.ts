@@ -12,6 +12,7 @@ import { sha256 } from '../../core/hash.ts';
 import { permanent } from '../../core/errors.ts';
 import { PAPER_SIZES_MM, type DesignTokens } from '../templates/library.ts';
 import type { TypeContext, ListingHints, LicenseTier } from '../producttypes/types.ts';
+import { appendLicensePage } from './licensePage.ts';
 import { pinImages, pinterestCopy, launchEmail, socialAndVideo, type MarketingInput } from './marketing.ts';
 
 const ZIP_MTIME = new Date('2000-01-01T00:00:00Z');
@@ -19,12 +20,12 @@ const PACKAGE_KINDS = new Set(['license', 'instructions', 'package_zip']);
 const PAPER_LABEL: Record<keyof typeof PAPER_SIZES_MM, string> = { letter: 'US Letter', a4: 'A4', a5: 'A5', 'half-letter': 'Half Letter', legal: 'US Legal' };
 
 /** The license wording for a tier, from Settings, with the shop name and year filled in. */
-export function licenseTextFor(app: AppContext, tier: LicenseTier): { text: string; settingsKey: string } {
+export function licenseTextFor(app: AppContext, tier: LicenseTier, year: number = app.clock.now().getUTCFullYear()): { text: string; settingsKey: string } {
   const l = app.settings.get('licensing');
   const g = app.settings.get('general');
   const raw = tier === 'classroom' ? l.classroomLicenseText : tier === 'commercial' ? l.commercialLicenseText : l.licenseText;
   const settingsKey = tier === 'classroom' ? 'licensing.classroomLicenseText' : tier === 'commercial' ? 'licensing.commercialLicenseText' : 'licensing.licenseText';
-  return { text: raw.replaceAll('{{shopName}}', g.shopName).replaceAll('{{year}}', String(app.clock.now().getUTCFullYear())), settingsKey };
+  return { text: raw.replaceAll('{{shopName}}', g.shopName).replaceAll('{{year}}', String(year)), settingsKey };
 }
 
 export function deliverableHash(assets: AssetRecord[]): string {
@@ -58,7 +59,13 @@ body{width:2000px;height:2000px;overflow:hidden;background:${t.palette.soft};fon
 .li i{display:block;width:22px;height:22px;border-radius:50%;background:${t.palette.accent};flex:none}`;
 }
 
-async function listingImages(app: AppContext, ctx: TypeContext<unknown>, title: string, hints: ListingHints, previews: AssetRecord[], pageCount: number): Promise<Buffer[]> {
+/**
+ * The shop images for a product, all drawn from its own preview pages and listing text (no AI, no credits).
+ * In order: hero, what's included, a close-up, then each preview page on its own, a how-it-works card, a printing
+ * card, a second close-up and a printed-page look. The first `count` are made (owner's choice 2026-12-09: 8, Settings → Marketplaces →
+ * listingImageCount). A product with few preview pages can come out with fewer, never with repeats.
+ */
+export async function listingImages(app: AppContext, ctx: TypeContext<unknown>, title: string, hints: ListingHints, previews: AssetRecord[], pageCount: number, count = 3): Promise<Buffer[]> {
   const t = ctx.tokens;
   const css = listingImageCss(t, app.paths.fontsDir);
   const imgs = previews.map((p) => pngDataUri(app.assets.read(p)));
@@ -90,11 +97,64 @@ async function listingImages(app: AppContext, ctx: TypeContext<unknown>, title: 
       <div style="text-align:center;font-size:44px;color:${t.palette.muted}">${hints.included.join(' · ')}</div></div>`;
   const detail = html`<div style="position:absolute;inset:0;overflow:hidden;background:#fff"><img src="${imgs[0]}" style="position:absolute;left:-${n(1000 * 0.05, 0)}px;top:-80px;width:3000px"></div>
     <div style="position:absolute;left:0;right:0;bottom:0;padding:60px 110px;background:${t.palette.primary};color:${t.palette.paper};display:flex;justify-content:space-between;align-items:center"><span class="h" style="color:${t.palette.paper};font-size:72px">Print-ready detail</span><span style="font-size:44px">${ctx.shopName}</span></div>`;
+  // One preview page on its own, big enough to read, so buyers can see exactly what they get.
+  const pageW = Math.min(1500, Math.floor(1560 / ratio));
+  const pageView = (src: string, i: number) => html`<div style="position:absolute;left:0;right:0;top:90px;text-align:center"><span class="badge">PAGE ${i + 1}${pageCount ? ` OF ${pageCount}` : ''}</span></div>
+    <div class="sheet" style="left:${n((2000 - pageW) / 2, 0)}px;top:250px;width:${pageW}px;height:${n(pageW * ratio, 0)}px"><img src="${src}" style="object-fit:contain"></div>`;
+  const cardList = (items: string[]) => html`<div style="display:flex;flex-direction:column;gap:30px">${items.map((f) => html`<div class="li"><i></i><span>${f}</span></div>`)}</div>`;
+  const howItWorks = html`<div style="position:absolute;inset:150px 170px;display:flex;flex-direction:column;justify-content:center;gap:70px">
+      <div class="h" style="font-size:110px">How it works</div>
+      <div style="font-size:52px;line-height:1.4">${hints.usage}</div>
+      ${cardList(hints.features.slice(0, 5))}</div>`;
+  const printing = html`<div style="position:absolute;inset:150px 170px;display:flex;flex-direction:column;justify-content:center;gap:70px">
+      <div class="h" style="font-size:110px">Print at home</div>
+      ${cardList([
+        `${pageCount} printable page${pageCount === 1 ? '' : 's'}`,
+        `${PAPER_LABEL[ctx.paper.size]} paper, ${ctx.paper.orientation}`,
+        'Print at "Actual size" (100%) for exact margins',
+        ...hints.included.slice(0, 3),
+      ])}
+      <div><span class="badge">INSTANT DOWNLOAD · NO PHYSICAL ITEM SHIPS</span></div></div>`;
+  const second = imgs[1] ?? imgs[0];
+  const detail2 = html`<div style="position:absolute;inset:0;overflow:hidden;background:#fff"><img src="${second}" style="position:absolute;left:-40px;top:-${n(Math.max(0, (2400 * ratio - 2000) / 2), 0)}px;width:2400px"></div>
+    <div style="position:absolute;left:0;right:0;top:0;padding:60px 110px;background:${t.palette.primary};color:${t.palette.paper};display:flex;justify-content:space-between;align-items:center"><span class="h" style="color:${t.palette.paper};font-size:72px">Up close</span><span style="font-size:44px">${ctx.shopName}</span></div>`;
+  // A printed-page look: the first page tilted on a coloured desk, for products with only one or two pages.
+  const deskW = Math.min(1100, Math.floor(1300 / ratio));
+  const desk = html`<div style="position:absolute;inset:0;background:linear-gradient(135deg, ${t.palette.accent} 0%, ${t.palette.soft} 100%)"></div>
+    <div class="sheet" style="left:${n((2000 - deskW) / 2 - 60, 0)}px;top:${n((2000 - deskW * ratio) / 2 + 60, 0)}px;width:${deskW}px;height:${n(deskW * ratio, 0)}px;transform:rotate(-4deg)"><img src="${imgs[imgs.length - 1] ?? ''}"></div>
+    <div style="position:absolute;left:110px;top:110px"><span class="badge">READY TO PRINT</span></div>`;
+  const bodies = imgs.length ? [hero, included, detail, ...imgs.map(pageView), howItWorks, printing, detail2, desk] : [];
   const out: Buffer[] = [];
-  for (const body of imgs.length ? [hero, included, detail] : []) {
+  for (const body of bodies.slice(0, Math.max(1, count))) {
     out.push(await app.renderer.screenshotHtml(documentHtml(css, [body.value], title), 2000, 2000));
   }
   return out;
+}
+
+/** How many shop images packing makes: the owner's setting, never more than the smallest limit of a marketplace in use. */
+export function listingImageTarget(app: AppContext): number {
+  const m = app.settings.get('marketplaces');
+  const caps = (['etsy', 'gumroad', 'generic'] as const).filter((k) => m[k].enabled).map((k) => m[k].rules.imagesMax);
+  return Math.max(1, Math.min(m.listingImageCount, ...caps));
+}
+
+/** Draws a version's shop images again from its preview pages and saves them in place of the old ones. Returns how many were made. */
+export async function rebuildListingImages(app: AppContext, versionId: string): Promise<number> {
+  const { version, product, ctx } = versionContext(app, versionId);
+  const def = productType(product.product_type);
+  if (!version.content) return 0;
+  const previews = app.assets.forVersion(versionId, 'preview');
+  if (!previews.length) return 0;
+  const pdf = app.assets.forVersion(versionId, 'deliverable').find((a) => a.kind === 'pdf');
+  const hints = def.listingHints(ctx, version.content);
+  const images = await listingImages(app, ctx, product.title, hints, previews, pdf?.page_count ?? previews.length, listingImageTarget(app));
+  app.assets.removeVersionRole(versionId, ['listing_image']);
+  writeListingImages(app, app.assets.versionDir(version.id), product.id, versionId, images);
+  return images.length;
+}
+
+function writeListingImages(app: AppContext, dir: string, productId: string, versionId: string, images: Buffer[]): void {
+  images.forEach((png, i) => app.assets.write(`${dir}/listing/image-${i + 1}.png`, png, { productId, versionId, kind: 'listing_png', role: 'listing_image', mime: 'image/png', widthPx: 2000, heightPx: 2000, pageIndex: i, provenance: { generator: 'listing-image@2', chrome: true, source: 'page previews' } }));
 }
 
 export async function packageVersion(app: AppContext, versionId: string): Promise<{ deliverableHash: string; files: number }> {
@@ -103,13 +163,17 @@ export async function packageVersion(app: AppContext, versionId: string): Promis
   if (!version.content) throw permanent('not_rendered', 'Cannot package a version without content');
   const dir = app.assets.versionDir(version.id);
   app.assets.removeVersionRole(versionId, ['listing_image', 'internal']);
-  const existing = app.assets.forVersion(versionId, 'deliverable').filter((a) => !PACKAGE_KINDS.has(a.kind));
-  const pdf = existing.find((a) => a.kind === 'pdf');
-  if (!pdf) throw permanent('not_rendered', 'Cannot package a version without a rendered PDF');
+  const rendered = app.assets.forVersion(versionId, 'deliverable').find((a) => a.kind === 'pdf');
+  if (!rendered) throw permanent('not_rendered', 'Cannot package a version without a rendered PDF');
   const hints = def.listingHints(ctx, version.content);
   const tier = spec.license_tier;
-  const { text: licenseText, settingsKey } = licenseTextFor(app, tier);
-  const license = app.assets.write(`${dir}/LICENSE.txt`, licenseText, { productId: product.id, versionId, kind: 'license', role: 'deliverable', mime: 'text/plain', provenance: { generator: 'license-template', settingsKey, tier } });
+  const year = app.clock.now().getUTCFullYear();
+  const { text: licenseText, settingsKey } = licenseTextFor(app, tier, year);
+  const license = app.assets.write(`${dir}/LICENSE.txt`, licenseText, { productId: product.id, versionId, kind: 'license', role: 'deliverable', mime: 'text/plain', provenance: { generator: 'license-template', settingsKey, tier, year, textSha: sha256(licenseText) } });
+  // Every PDF ends with the license and how-to-use page, so a buyer who keeps only the PDF still has the terms.
+  await appendLicensePage(app, ctx, rendered, product.title, licenseText, hints.usage);
+  const existing = app.assets.forVersion(versionId, 'deliverable').filter((a) => !PACKAGE_KINDS.has(a.kind));
+  const pdf = existing.find((a) => a.kind === 'pdf')!;
 
   const fileList: { name: string; detail: string; data: Uint8Array; zipPath: string }[] = existing.map((a) => ({
     name: basename(a.rel_path),
@@ -137,8 +201,8 @@ export async function packageVersion(app: AppContext, versionId: string): Promis
   app.assets.write(`${dir}/${product.slug}.zip`, zip, { productId: product.id, versionId, kind: 'package_zip', role: 'deliverable', mime: 'application/zip', provenance: { generator: 'fflate', entries: Object.keys(entries) } });
 
   const previews = app.assets.forVersion(versionId, 'preview');
-  const images = await listingImages(app, ctx, product.title, hints, previews, pdf.page_count ?? 0);
-  images.forEach((png, i) => app.assets.write(`${dir}/listing/image-${i + 1}.png`, png, { productId: product.id, versionId, kind: 'listing_png', role: 'listing_image', mime: 'image/png', widthPx: 2000, heightPx: 2000, pageIndex: i, provenance: { generator: 'listing-image@1', chrome: true, source: 'page previews' } }));
+  const images = await listingImages(app, ctx, product.title, hints, previews, pdf.page_count ?? 0, listingImageTarget(app));
+  writeListingImages(app, dir, product.id, versionId, images);
 
   // The marketing kit: pins and text for promoting the product. Kept as internal files, so it is never part of the download.
   const paperLabel = PAPER_LABEL[ctx.paper.size];

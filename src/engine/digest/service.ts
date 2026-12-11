@@ -268,7 +268,7 @@ function contextFor(platforms: Awaited<ReturnType<typeof researchPlatform>>[], s
 export async function runDigest(app: AppContext, opts: DigestOptions = {}): Promise<{ runId: string; status: 'sent' }> {
   const cfg = app.settings.get('research');
   const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
-  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'The research digest needs at least one AI provider key (Settings → AI providers).');
+  if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'The research digest needs at least one AI provider key (Settings → AI).');
   const runId = newId('dig');
   const started = new Date().toISOString();
   app.db.insert('digest_runs', { id: runId, status: 'running', trigger: opts.trigger ?? 'manual', created_at: started });

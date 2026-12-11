@@ -21,7 +21,7 @@ Nothing. A fresh copy has no worlds, so a character shows **NO OPEN WORLDS** unt
 ## 5. Understand the interface
 
 **Top of the cabinet**
-- **CREDITS 03 TEST, EARNED 0.** Credits show a **TEST** number you set in Settings → Arcade until real provider limits are tracked. **Insert Coin never changes credits**: it only clinks (a locked rule). **EARNED** is separate and never adds to the main number. At 0 credits no new AI work starts and **ENTER WORLD** locks ("ENTER LOCKED: NO AVAILABLE CREDITS"); picking a character, the World Builder and STATS keep working.
+- **CREDITS 03 TEST, EARNED 0.** Credits show a **TEST** number you set with the cabinet's OPTIONS button until real provider limits are tracked. **Insert Coin never changes credits**: it only clinks (a locked rule). **EARNED** is separate and never adds to the main number. At 0 credits no new AI work starts and **ENTER WORLD** locks ("ENTER LOCKED: NO AVAILABLE CREDITS"); picking a character, the World Builder and STATS keep working.
 - **P1** the player (NO PLAYER until you pick). **◀ HUB** returns here. **MOTION: FULL/LOW** turns down flicker and wobble. **BACK OFFICE** goes to the Dashboard.
 
 **Controls:** arrows or WASD move; Enter or Space selects; Esc goes back; Start enters a world; controllers work. When typing in a box, keys type; press Esc to step out.
@@ -79,7 +79,7 @@ Sample data: a world "Sample Launch Week" with two tasks for SPARKS. The card sh
 | --- | --- |
 | CREDITS `--` and UNAVAILABLE | The cabinet lost its link to the factory; restart the app |
 | NO OPEN WORLDS | Build one in the World Builder and give the character a task |
-| ENTER LOCKED | Credits are 0; raise the test number in Settings → Arcade |
+| ENTER LOCKED | Credits are 0; raise the test number with the cabinet's OPTIONS button |
 
 ## 11. What happens next
 [World detail and Task Workspace](02-world-detail-and-task-workspace.md), or the [World Builder](04-world-builder.md).

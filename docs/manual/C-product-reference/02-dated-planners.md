@@ -25,7 +25,7 @@ Three types whose **dates are always computed by the app**, never by AI. The AI 
 | Notes panel | Notes area on each page | on |
 | Month tabs | Clickable tabs | off |
 
-**3. AI or algorithm.** Dates and the US-federal holiday table are always computed. The AI writes the cover subtitle and one intention per month. Offline there are **12** built-in lines, so months 13 to 24 repeat them.
+**3. AI or algorithm.** Dates and holidays are always computed: since 2026-12-06 you can mix 19 holiday regions (countries, US observances, faiths), each calculated or taken from a published table for the years it covers; weekly and daily planners have the holidays setting too. Islamic holidays are not printed (they follow the moon sighting). The AI writes the cover subtitle and one intention per month. Offline there are **12** built-in lines, so months 13 to 24 repeat them.
 
 **4. Files.** PDF only (cover plus months).
 

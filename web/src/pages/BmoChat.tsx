@@ -131,7 +131,7 @@ export function BmoChat() {
         </ol>
       )}
 
-      {problem && <div className="banner bad" role="alert" style={{ marginTop: 10 }}>{problem}{/AI provider|AI text/i.test(problem) && <> <Link to="/settings?tab=ai">Open AI providers</Link></>}</div>}
+      {problem && <div className="banner bad" role="alert" style={{ marginTop: 10 }}>{problem}{/AI provider|AI text/i.test(problem) && <> <Link to="/settings?tab=ai">Open Settings → AI</Link></>}</div>}
 
       {turns.length === 0 && (
         <div className="row" style={{ marginBottom: 10 }}>

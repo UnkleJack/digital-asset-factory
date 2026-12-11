@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { html, type SafeHtml } from '../rendering/html.ts';
 import { page, header, lines, box, checklist, habitGrid, table, chunk, space, ornament } from '../rendering/components.ts';
 import { MONTH_NAMES, daysInMonth } from '../../core/time.ts';
-import { HABITS, habitKey, CHECKLISTS, CLEANING, INVENTORY_ROOMS, INVENTORY_COLUMNS, JOURNAL_PROMPTS, GOAL_SECTIONS } from './library.ts';
+import { HABITS, habitKey, CHECKLISTS, CLEANING, INVENTORY_ROOMS, INVENTORY_COLUMNS, JOURNAL_PROMPTS, GOAL_SECTIONS, DEFAULT_CLEANING_ROOMS } from './library.ts';
 import { AI_SYSTEM_BASE, audienceLine, themeLine, revisionClause, shuffle, type ProductTypeDefinition, type QaFinding, type TypeContext } from './types.ts';
 import { coverPage, stdFooter, baseHints, PRINT_USAGE, audienceSuffix } from './common.ts';
 import { toCsv, newWorkbook, styleHeader, argb, workbookBuffer, sheetName } from './sheets.ts';
@@ -195,13 +195,13 @@ export const cleaningSchedule: ProductTypeDefinition<CleanP, CleanC> = {
     system: AI_SYSTEM_BASE,
     user: `Write a home cleaning schedule titled "${ctx.title}".
 Audience: ${audienceLine(ctx)}.
-Rooms: ${(ctx.params.rooms ?? CLEANING.map((r) => r.room)).join(', ')}.
+Rooms: ${(ctx.params.rooms ?? CLEANING.slice(0, DEFAULT_CLEANING_ROOMS).map((r) => r.room)).join(', ')}.
 Return intro (one encouraging sentence) and rooms: for each room 4 to 6 tasks (under 42 characters), each with freq one of Daily, Weekly, Monthly, Seasonal. Keep the total Daily tasks at 8 or fewer so the routine is realistic. Do not recommend mixing cleaning chemicals.${revisionClause(ctx)}`,
   }),
   deterministicContent: (ctx) => {
     const wanted = ctx.params.rooms?.map((r) => r.toLowerCase());
-    const rooms = CLEANING.filter((r) => !wanted || wanted.includes(r.room.toLowerCase()));
-    return { intro: 'A little every day keeps the whole home under control.', rooms: (rooms.length >= 3 ? rooms : CLEANING).map((r) => ({ room: r.room, tasks: r.tasks })) };
+    const rooms = wanted ? CLEANING.filter((r) => wanted.includes(r.room.toLowerCase())) : CLEANING.slice(0, DEFAULT_CLEANING_ROOMS);
+    return { intro: 'A little every day keeps the whole home under control.', rooms: (rooms.length >= 3 ? rooms : CLEANING.slice(0, DEFAULT_CLEANING_ROOMS)).slice(0, 10).map((r) => ({ room: r.room, tasks: r.tasks })) };
   },
   render(ctx, content) {
     const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];

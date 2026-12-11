@@ -31,9 +31,13 @@ export function decodePng(buf: Buffer): Image | null {
   }
   const bpp = CHANNELS[type];
   if (!bpp || depth !== 8 || interlace !== 0 || !width || !height || width * height > 40_000_000) return null;
-  const raw = inflateSync(Buffer.concat(idat));
   const stride = width * bpp;
-  if (raw.length < height * (stride + 1)) return null;
+  // The picture's own size says exactly how many bytes it unpacks to. Stop there, so a small crafted file
+  // that claims to be tiny but unpacks to gigabytes is refused (a "compression bomb") instead of filling memory.
+  const expected = height * (stride + 1);
+  let raw: Buffer;
+  try { raw = inflateSync(Buffer.concat(idat), { maxOutputLength: expected }); } catch { return null; }
+  if (raw.length < expected) return null;
   const px = new Uint8Array(stride * height);
   for (let y = 0; y < height; y++) {
     const filter = raw[y * (stride + 1)];

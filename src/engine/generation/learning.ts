@@ -1,4 +1,5 @@
 import type { AppContext } from '../../app/context.ts';
+import { suggestionChoices } from '../analytics/service.ts';
 
 /**
  * The learning loop: notes the operator wrote when approving, rejecting or returning products
@@ -53,7 +54,21 @@ export function lessonsBrief(app: AppContext): string {
 }
 
 export function learningBrief(app: AppContext): string {
-  return lessonsBrief(app) + recentNotesBrief(app);
+  return lessonsBrief(app) + recentNotesBrief(app) + suggestionsBrief(app);
+}
+
+const MAX_SUGGESTION_CHARS = 1200;
+
+/**
+ * The owner's Accept and Dismiss choices on the Analytics suggestions (owner, 2026-12-09: everything feeds each
+ * other). What they took up, with what came of it so far, and what they turned down and why, so ideas, research
+ * digests and new products lean toward the first and stay away from the second.
+ */
+export function suggestionsBrief(app: AppContext): string {
+  const lines = suggestionChoices(app).map((c) => `- ${c.line}`);
+  if (!lines.length) return '';
+  const brief = `\n## The owner's choices on the app's own suggestions\nLean toward what the owner took up. Don't propose again what they turned down, for the reason they gave.\n${lines.join('\n')}`;
+  return brief.length <= MAX_SUGGESTION_CHARS ? brief : `${brief.slice(0, MAX_SUGGESTION_CHARS - 1)}…`;
 }
 
 function recentNotesBrief(app: AppContext): string {

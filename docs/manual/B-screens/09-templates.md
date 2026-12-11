@@ -1,6 +1,6 @@
 # Templates
 
-**Route:** `/templates` (five tabs) · **Sidebar:** Make · **Verification:** screen and tabs captured live (VERIFIED). Creating a design system and editing defaults were NOT exercised (code and Walkthrough only). The page's own title reads "Template library".
+**Route:** `/templates` (five tabs) · **Menu:** Make · **Verification:** screen and tabs captured live (VERIFIED). Creating a design system and editing defaults were NOT exercised (code and Walkthrough only). The page's own title reads "Template library".
 
 ![Templates, product types](../images/templates.png)
 
@@ -17,6 +17,10 @@ To set a type's default design or settings, make your own design system, or add 
 Nothing. Built-in items are seeded: 21 product types, 7 design systems, 8 audiences, 12 themes, 10 categories.
 
 ## 5. Understand the interface
+
+**New on 2026-12-06 (stage 5):** **Your product types** (Product types tab): **+ New product type** builds a printable from page blocks (lined, checklist, table, journal prompts, dot grid, square grid), each with a heading and a number of pages, with sample pages drawn as you go. Saved types appear in New product; **Make one** opens it there. Changing a type only changes products made afterwards; **Archive** hides it without breaking its products.
+
+**New on 2026-12-06:** **Start here** guide (hide or show; remembered). The **design studio**: a live sample page while editing; colours from one colour (five moods) or from a picture (never uploaded); font pairs; mix two designs; remix. Nothing is saved until Create or Save.
 
 **Product types tab.** One card per type: description, category, *AI content (local fallback)* (text is AI-written when a key works, else from the built-in library), how pictures are made, **variation axes** (what you may vary), default design and template revision. **Edit defaults** sets the default design system and default settings for new products of that type.
 

@@ -1,6 +1,6 @@
 // Covers the alternative free-tier text providers (OpenRouter, Groq, NVIDIA NIM, Cerebras,
 // Together AI) that all speak the same OpenAI-compatible /chat/completions shape, and the
-// router that lets Settings → Generation → Text provider switch between all of them plus
+// router that lets Settings → AI → Generation → Text provider switch between all of them plus
 // Anthropic without anything else in the app knowing which one is active.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -109,7 +109,7 @@ test('RoutedTextProvider dispatches by the active provider id and falls back to 
   assert.equal(router.id, 'anthropic', 'falls back to anthropic rather than throwing');
 });
 
-test('switching Settings → Generation → Text provider changes which API structuredCall and generateContent use, with honest provenance', async () => {
+test('switching Settings → AI → Generation → Text provider changes which API structuredCall and generateContent use, with honest provenance', async () => {
   const srv = await mockServer(() => ({ json: chatCompletion(JSON.stringify({ coverSubtitle: 'Free-tier content', habits: ['Walk', 'Read daily', 'Drink water', 'Stretch', 'Journal'], reflectionPrompt: 'What helped most?' })) }));
   servers.push(srv);
   const secrets = new MemorySecretStore();
@@ -304,11 +304,18 @@ test('when every provider fails, the error names each one and why, not just the 
   );
   await assert.rejects(router.generateStructured({ schema: Schema, system: 's', prompt: 'p' }), (e: unknown) => {
     assert.ok(e instanceof ProviderError);
-    assert.equal(e.kind, 'bad_request', 'keeps the last error kind so job handling is unchanged');
+    // NVIDIA's 429 is temporary, so the whole failure is: the job tries again instead of failing for good
+    // because the LAST backup (Hugging Face) wanted credits.
+    assert.equal(e.kind, 'rate_limit');
+    assert.equal(e.errorClass, 'transient');
     assert.match(e.message, /AI: None of the 3 providers could answer/);
     assert.match(e.message, /NVIDIA NIM: Too many requests/);
     assert.match(e.message, /Groq: The model `llama-3.3-70b-versatile` does not exist/);
     assert.match(e.message, /Hugging Face: Purchase pre-paid credits/);
+    assert.match(e.message, /What to do: NVIDIA NIM is resting after too many calls\. Nothing to do/);
+    assert.match(e.message, /Groq: the model saved in Settings → Generation → Groq doesn't exist there any more/);
+    assert.match(e.message, /Hugging Face is out of credits\. Add some at huggingface\.co\/settings\/billing/);
+    assert.match(e.message, /It tries again by itself, but fixing the others gives it backups\./);
     return true;
   });
 });
@@ -330,11 +337,11 @@ test('which failures try the next model at the same provider', () => {
   for (const k of ['auth', 'rate_limit', 'connection', 'invalid_output', 'unconfigured', 'budget_exceeded'] as const) assert.equal(next(k), false, k);
 });
 
-test('owner defaults: NVIDIA Nemotron 3 Ultra first with MiniMax behind it, Groq never the first backup', () => {
+test('owner defaults: NVIDIA Nemotron 3.5 Super first, then Ultra, then MiniMax; Groq never the first backup', () => {
   const g = SettingsSchema.parse({}).generation;
   assert.equal(g.textProvider, 'nvidia');
-  assert.equal(g.nvidia.model, 'nvidia/nemotron-3-ultra-550b-a55b');
-  assert.deepEqual(g.nvidia.backupModels, ['minimaxai/minimax-m3.1-flash']);
+  assert.equal(g.nvidia.model, 'nvidia/nemotron-3.5-super-vl-120b-a12b');
+  assert.deepEqual(g.nvidia.backupModels, ['nvidia/nemotron-3-ultra-550b-a55b', 'minimaxai/minimax-m3.1-flash']);
   const backups = g.fallbackOrder.filter((id) => id !== g.textProvider);
   assert.notEqual(backups[0], 'groq');
   assert.ok(backups.indexOf('groq') > backups.indexOf('gemini'));

@@ -50,7 +50,7 @@ Severity: **High** can mislead you into a failed or wrong product. **Medium** wa
 | # | Where | What is wrong | Sev | Recommendation |
 | --- | --- | --- | --- | --- |
 | D1 | `data/backups` | The newest full backup holds 21 products; the database held 35. Backups are manual only. There is no off-Mac copy. | **High** | `npm run backup` now and weekly; copy `data/backups` off the Mac. A scheduled backup is your call. |
-| D2 | `daf-test-agent.ts` | A developer provider tester reading keys from `.env` under generic names. The app itself uses the Keychain. | Low | Not part of normal use; not described in the manual. |
+| D2 | `daf-test-agent.ts` | A developer provider tester. Removed from the repo on 2026-12-09: nothing ran it. | Resolved | None. |
 
 ## E. The twelve practice briefs
 

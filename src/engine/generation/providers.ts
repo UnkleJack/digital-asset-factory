@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { ProviderError } from '../../core/errors.ts';
 import type { Settings } from '../../config/settings.ts';
 import type { SecretName } from '../../config/secrets.ts';
-import type { Pacer } from './pacing.ts';
+import { clockTime, type Pacer } from './pacing.ts';
 
 export interface Usage {
   inputTokens: number | null;
@@ -17,7 +17,38 @@ export interface StructuredRequest<T> {
   system: string;
   prompt: string;
   maxTokens?: number;
+  /** Set for quick checks (Settings → Generation → Quick checks). Unset for every other call. */
+  quick?: QuickLane;
 }
+
+/**
+ * The fast lane for small AI calls the owner waits on (owner, 2026-12-08): the reason check on review notes and
+ * "Help me with this" on QA warnings. Free providers could each wait 3 minutes per try, with retries, before the
+ * backups got a turn, so a check could hang for many minutes. In the quick lane every provider gets one try at
+ * its main model, the whole call stops at `deadline`, and the caller treats a miss like any other outage.
+ */
+export interface QuickLane {
+  /** Epoch ms. No provider is started after it, and each call's time limit is cut to fit before it. */
+  deadline: number;
+  /** Tried before the main chain, even a paid provider: the owner picked it for checks on purpose. */
+  first?: AiTextProviderId;
+  /** The model for `first`. Empty: that provider's own model setting. Never sent to the backups. */
+  model?: string;
+}
+
+/** Milliseconds left before a quick call's deadline. Throws a timeout when none are left. */
+export function quickTimeLeft(provider: string, quick: QuickLane, now = Date.now()): number {
+  const left = quick.deadline - now;
+  if (left < 1000) throw new ProviderError(provider, 'timeout', 'The quick-check time limit ran out (Settings → Generation → Quick checks).');
+  return left;
+}
+
+/**
+ * Claude 5.5 models think before they answer, and the thinking counts toward max_tokens. A short answer such
+ * as the reason check (300 tokens) could be cut off mid-thought, which the app treats as a failed answer. Only
+ * the tokens actually written are billed, so a higher ceiling costs nothing extra when the model doesn't use it.
+ */
+export const ANTHROPIC_MIN_MAX_TOKENS = 4096;
 
 export interface StructuredResult<T> {
   data: T;
@@ -34,6 +65,8 @@ export interface TextProvider {
   model(): string;
   /** Every model a call might be served by (a routed provider's backups included). Defaults to model(). */
   candidateModels?(): Promise<string[]>;
+  /** A routed provider: does this one provider have a key, whether or not it is in the chain? */
+  isProviderConfigured?(id: AiTextProviderId): Promise<boolean>;
   generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>>;
 }
 
@@ -76,17 +109,22 @@ export class AnthropicTextProvider implements TextProvider {
 
   async generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('anthropic', 'unconfigured', 'No Anthropic API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('anthropic', 'unconfigured', 'No Anthropic API key is configured (Settings → AI).');
     const cfg = this.cfg();
-    const client = new Anthropic({ apiKey: key, authToken: null, baseURL: cfg.baseUrl, timeout: cfg.timeoutMs, maxRetries: cfg.maxRetries });
-    const useFallbacks = cfg.serverFallbacks && FALLBACK_MODELS.has(cfg.model) && new URL(cfg.baseUrl).hostname === 'api.anthropic.com';
+    const q = req.quick;
+    // Quick checks: one try, cut to the time left, the checks model when this provider was picked for checks,
+    // and low effort (a yes/no judgement doesn't need deep thinking, and low is the fastest and cheapest level).
+    const model = (q?.first === 'anthropic' && q.model) || cfg.model;
+    const timeout = q ? Math.min(cfg.timeoutMs, quickTimeLeft('anthropic', q)) : cfg.timeoutMs;
+    const client = new Anthropic({ apiKey: key, authToken: null, baseURL: cfg.baseUrl, timeout, maxRetries: q ? 0 : cfg.maxRetries });
+    const useFallbacks = cfg.serverFallbacks && FALLBACK_MODELS.has(model) && new URL(cfg.baseUrl).hostname === 'api.anthropic.com';
     try {
       const res = await client.beta.messages.parse({
-        model: cfg.model,
-        max_tokens: req.maxTokens ?? cfg.maxTokens,
+        model,
+        max_tokens: Math.max(req.maxTokens ?? cfg.maxTokens, ANTHROPIC_MIN_MAX_TOKENS),
         system: req.system,
         messages: [{ role: 'user', content: req.prompt }],
-        output_config: { effort: cfg.effort, format: betaZodOutputFormat(req.schema) },
+        output_config: { effort: q ? 'low' : cfg.effort, format: betaZodOutputFormat(req.schema) },
         ...(useFallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       });
       if (res.stop_reason === 'refusal') {
@@ -107,7 +145,7 @@ export class AnthropicTextProvider implements TextProvider {
 
 export function mapAnthropicError(err: unknown): ProviderError {
   if (err instanceof ProviderError) return err;
-  if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) return new ProviderError('anthropic', 'auth', 'The API key was rejected. Check it in Settings → AI providers.', err);
+  if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) return new ProviderError('anthropic', 'auth', 'The API key was rejected. Check it in Settings → AI.', err);
   if (err instanceof Anthropic.RateLimitError) return new ProviderError('anthropic', 'rate_limit', 'Rate limited by the API; the job will retry later.', err);
   if (err instanceof Anthropic.APIConnectionTimeoutError) return new ProviderError('anthropic', 'timeout', 'The request timed out.', err);
   if (err instanceof Anthropic.APIConnectionError) return new ProviderError('anthropic', 'connection', 'Could not reach the API (offline or blocked network).', err);
@@ -127,7 +165,7 @@ export function mapAnthropicError(err: unknown): ProviderError {
  * shape, each with a free tier as of when this was wired up. All of them are optional
  * alternatives to Anthropic for text generation; "free" model availability and exact names
  * can change on the provider's side, so the model is just a setting, editable in
- * Settings → Generation.
+ * Settings → AI → Generation.
  */
 export const TEXT_PROVIDER_IDS = ['anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface'] as const;
 export type AiTextProviderId = (typeof TEXT_PROVIDER_IDS)[number];
@@ -144,7 +182,7 @@ export const TEXT_PROVIDER_META: Record<Exclude<AiTextProviderId, 'anthropic'>, 
   huggingface: { label: 'Hugging Face', secretName: 'huggingface_token', keysUrl: 'https://huggingface.co/settings/tokens' },
 };
 
-/** Where to create each API key, shown next to the key field in Settings → AI providers. `free` marks providers with a free tier. */
+/** Where to create each API key, shown next to the key field in Settings → AI. `free` marks providers with a free tier. */
 export const SECRET_KEY_LINKS: Partial<Record<SecretName, { url: string; free: boolean }>> = {
   anthropic_api_key: { url: 'https://console.anthropic.com', free: false },
   ...Object.fromEntries(Object.values(TEXT_PROVIDER_META).map((m) => [m.secretName, { url: m.keysUrl, free: true }])),
@@ -214,16 +252,27 @@ export class OpenAICompatibleTextProvider implements TextProvider {
 
   async generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError(this.id, 'unconfigured', `No ${this.label} API key is configured (Settings → AI providers).`);
-    const cfg = this.cfg();
-    const models = this.models();
+    if (!key) throw new ProviderError(this.id, 'unconfigured', `No ${this.label} API key is configured (Settings → AI).`);
+    const q = req.quick;
+    // Quick checks: one try at one model (the checks model when this provider was picked for checks), cut to
+    // the time left. Moving on to the next provider is the retry.
+    const cfg = q ? { ...this.cfg(), maxRetries: 0, timeoutMs: Math.min(this.cfg().timeoutMs, quickTimeLeft(this.id, q)) } : this.cfg();
+    const models = q ? [(q.first === this.id && q.model) || cfg.model] : this.models();
     let lastErr: ProviderError | null = null;
-    for (const [i, model] of models.entries()) {
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i]!;
       try {
         const res = await this.withRetries(key, { ...cfg, model }, req, i < models.length - 1);
         return i > 0 ? { ...res, servedByFallback: true } : res;
       } catch (err) {
         lastErr = err instanceof ProviderError ? err : new ProviderError(this.id, 'server', String(err), err);
+        // The provider says this model is gone. Before giving up on the provider, try the model the app
+        // currently ships as this provider's default, once: a saved setting can be older than the code.
+        const current = this.defaultModel?.();
+        if (isModelGone(lastErr) && current && !models.includes(current)) {
+          models.push(current);
+          this.onRetiredModel(model, current, lastErr);
+        }
         if (i === models.length - 1 || !shouldTryNextModel(lastErr)) break;
         this.onModelFallback(model, lastErr);
       }
@@ -231,8 +280,14 @@ export class OpenAICompatibleTextProvider implements TextProvider {
     throw lastErr!;
   }
 
+  /** The app's current default model for this provider, tried once when a saved model turns out to be retired. */
+  defaultModel: (() => string) | null = null;
+
   /** Called when one model fails and the next model at this provider is tried. */
   onModelFallback: (model: string, err: ProviderError) => void = () => {};
+
+  /** Called when the provider says a saved model no longer exists and the current default is tried instead. */
+  onRetiredModel: (model: string, replacement: string, err: ProviderError) => void = () => {};
 
   /** `hasNextModel`: a backup model is waiting, so a timeout moves on to it instead of waiting on this model again. */
   private async withRetries<T>(key: string, cfg: OpenAICompatibleConfig, req: StructuredRequest<T>, hasNextModel = false): Promise<StructuredResult<T>> {
@@ -345,6 +400,15 @@ export function shouldTryNextModel(err: ProviderError): boolean {
   }
 }
 
+/**
+ * The provider says the model itself is gone or unknown (retired, renamed, never existed), as opposed to the
+ * request being wrong. Wording differs per provider: Groq "does not exist or you do not have access to it",
+ * OpenAI-style "model_not_found", NVIDIA a bare HTTP 404/410.
+ */
+export function isModelGone(err: ProviderError): boolean {
+  return err.kind === 'bad_request' && /does not exist|model_not_found|model not found|no such model|unknown model|not a valid model|decommissioned|no longer (available|supported|served)|has been (retired|removed|deprecated)|HTTP 404|HTTP 410/i.test(err.message);
+}
+
 /** Some OpenAI-compatible models wrap JSON mode output in ```json fences despite instructions; strip it. */
 function stripCodeFence(s: string): string {
   const m = s.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -362,12 +426,53 @@ function stripCodeFence(s: string): string {
 /** Providers billed per call with no free tier. They are never an automatic backup unless allowed. */
 export const PAID_TEXT_PROVIDERS: readonly AiTextProviderId[] = ['anthropic'];
 
+/** Where to buy more credits, for the providers whose billing page is known. */
+const BILLING_URLS: Record<string, string> = {
+  huggingface: 'huggingface.co/settings/billing',
+  openrouter: 'openrouter.ai/settings/credits',
+  anthropic: 'platform.claude.com',
+};
+
+const TEMPORARY_KINDS: ReadonlySet<string> = new Set(['rate_limit', 'timeout', 'server', 'connection']);
+
+/**
+ * What the owner has to do about one provider's failure, in plain words, and whether it fixes itself
+ * (a rest after a rate limit, an outage) or needs them (a bad key, no credits, a model that's gone).
+ */
+export function whatToDo(id: string, err: unknown, opts: { freeAt?: string | null; timeZone?: string } = {}): { temporary: boolean; todo: string } {
+  const label = id === 'anthropic' ? 'Anthropic' : (TEXT_PROVIDER_META as Record<string, { label: string; keysUrl: string }>)[id]?.label ?? id;
+  const keysUrl = (TEXT_PROVIDER_META as Record<string, { keysUrl: string }>)[id]?.keysUrl?.replace(/^https:\/\//, '');
+  const e = err instanceof ProviderError ? err : null;
+  const msg = err instanceof Error ? err.message : String(err);
+  const when = opts.freeAt ? `after ${clockTime(opts.freeAt, opts.timeZone)}` : null;
+  if (e?.kind === 'rate_limit') {
+    if (/today's limit/.test(msg)) return { temporary: true, todo: `${label} used up the daily cap set in Settings → Generation → pacing. Nothing to do: it's used again ${when ?? 'tomorrow'}.` };
+    return { temporary: true, todo: `${label} is resting after too many calls. Nothing to do: it's tried again ${when ?? 'in a few minutes'}.` };
+  }
+  if (e && TEMPORARY_KINDS.has(e.kind)) return { temporary: true, todo: `${label} was down or too slow to answer. Nothing to do: it's tried again later.` };
+  if (e?.kind === 'auth') {
+    if (id === 'openrouter' && /sk-or-/i.test(msg)) return { temporary: false, todo: `OpenRouter: the saved key isn't an OpenRouter key. Paste one that starts with "sk-or-" (make it at openrouter.ai/keys) in Settings → AI providers and keys.` };
+    return { temporary: false, todo: `${label}: the saved key was refused. Paste a new one${keysUrl ? ` (make it at ${keysUrl})` : ''} in Settings → AI providers and keys.` };
+  }
+  if (/credits?\b|quota|billing|payment|insufficient (balance|funds)|HTTP 402/i.test(msg)) {
+    return { temporary: false, todo: `${label} is out of credits. Add some${BILLING_URLS[id] ? ` at ${BILLING_URLS[id]}` : ' on its website'}, or take ${label} out of the backup order in Settings → Generation.` };
+  }
+  if (e && isModelGone(e)) return { temporary: false, todo: `${label}: the model saved in Settings → Generation → ${label} doesn't exist there any more. Pick a current one from ${label}'s model list.` };
+  if (e?.kind === 'budget_exceeded') return { temporary: false, todo: `${label}: the spending limit set in Settings was reached. Raise it, or wait for the next period.` };
+  return { temporary: false, todo: `${label}: check its settings in Settings → Generation → ${label}.` };
+}
+
 /**
  * Every provider in the chain failed. Thrown in place of the last provider's error alone, which
  * named only the final backup (say, Hugging Face out of credits) and hid why the main provider and
- * the other backups failed. The kind is the last error's, so retry and job handling are unchanged.
+ * the other backups failed.
+ *
+ * It ends with what the owner has to do about each one. And it is temporary whenever ANY provider failed for a
+ * temporary reason (resting after a rate limit, down, too slow): the last error alone used to decide that, so
+ * Hugging Face's "buy credits" made a job fail for good while NVIDIA was only resting for ten minutes. When
+ * every temporary failure says when it's free again, retryAt is the earliest of those times.
  */
-export function allProvidersFailed(failures: { id: string; err: unknown }[], lastErr: unknown): ProviderError {
+export function allProvidersFailed(failures: { id: string; err: unknown }[], lastErr: unknown, opts: { freeAt?: (id: string) => string | null; timeZone?: string } = {}): ProviderError {
   const label = (id: string) => (id === 'anthropic' ? 'Anthropic' : (TEXT_PROVIDER_META as Record<string, { label: string }>)[id]?.label ?? id);
   const reason = (id: string, err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
@@ -375,8 +480,21 @@ export function allProvidersFailed(failures: { id: string; err: unknown }[], las
     return own.length > 160 ? `${own.slice(0, 157)}...` : own;
   };
   const lines = failures.map((f) => `${label(f.id)}: ${reason(f.id, f.err)}`);
+  const advice = failures.map((f) => ({ ...f, freeAt: opts.freeAt?.(f.id) ?? null })).map((f) => ({ ...f, ...whatToDo(f.id, f.err, { freeAt: f.freeAt, timeZone: opts.timeZone }) }));
+  const temporary = advice.filter((a) => a.temporary);
   const last = lastErr instanceof ProviderError ? lastErr : null;
-  return new ProviderError('AI', last?.kind ?? 'server', `None of the ${failures.length} providers could answer. ${lines.join(' | ')}`, lastErr);
+  const tempKind = temporary.find((a) => a.err instanceof ProviderError && a.err.kind === 'rate_limit') ? 'rate_limit' : (temporary[0]?.err as ProviderError | undefined)?.kind;
+  const kind = tempKind ?? last?.kind ?? 'server';
+  const times = temporary.map((a) => a.freeAt);
+  const retryAt = temporary.length && times.every((t): t is string => !!t) ? times.sort()[0]! : undefined;
+  const fixes = advice.filter((a) => !a.temporary);
+  const ending = temporary.length
+    ? ` It tries again by itself${retryAt ? ` after ${clockTime(retryAt, opts.timeZone)}` : ''}${fixes.length ? ', but fixing the others gives it backups' : ''}.`
+    : ' Nothing that needs AI works until at least one of these is fixed.';
+  const todo = ` What to do: ${advice.map((a) => a.todo).join(' ')}${ending}`;
+  const out = new ProviderError('AI', kind, `None of the ${failures.length} providers could answer. ${lines.join(' | ')}.${todo}`, lastErr);
+  if (retryAt) out.retryAt = retryAt;
+  return out;
 }
 
 export class RoutedTextProvider implements TextProvider {
@@ -427,12 +545,19 @@ export class RoutedTextProvider implements TextProvider {
     let lastErr: unknown = null;
     let tried = 0;
     const failures: { id: string; err: unknown }[] = [];
-    for (const p of this.chain()) {
+    const q = req.quick;
+    for (const p of this.chain(q?.first)) {
       if (!(await p.isConfigured())) continue;
       tried++;
+      if (q && q.deadline - Date.now() < 1000) {
+        // Out of time: stop here rather than start another provider the owner would have to wait on.
+        lastErr = new ProviderError(p.id, 'timeout', 'skipped: the quick-check time limit ran out.');
+        failures.push({ id: p.id, err: lastErr });
+        break;
+      }
       const held = this.pacer?.blocked(p.id);
       if (held) {
-        lastErr = new ProviderError(p.id, 'rate_limit', `skipped: ${held}`);
+        lastErr = this.skipped(p.id, held);
         failures.push({ id: p.id, err: lastErr });
         this.onFallback(p.id, lastErr);
         continue;
@@ -440,18 +565,30 @@ export class RoutedTextProvider implements TextProvider {
       try {
         await this.pacer?.wait(p.id);
         const res = await p.generateStructured(req);
-        return { ...res, provider: res.provider ?? p.id, servedByFallback: res.servedByFallback || p !== this.active() };
+        const intended = (q?.first && this.providers[q.first]) || this.active();
+        return { ...res, provider: res.provider ?? p.id, servedByFallback: res.servedByFallback || p !== intended };
       } catch (err) {
         if (err instanceof ProviderError && err.kind === 'invalid_output') throw err;
-        if (err instanceof ProviderError && err.kind === 'rate_limit') this.pacer?.rateLimited(p.id);
+        if (err instanceof ProviderError && err.kind === 'rate_limit') {
+          this.pacer?.rateLimited(p.id);
+          err.retryAt ??= this.pacer?.freeAt(p.id) ?? undefined;
+        }
         lastErr = err;
         failures.push({ id: p.id, err });
         this.onFallback(p.id, err);
       }
     }
-    if (failures.length > 1) throw allProvidersFailed(failures, lastErr);
+    if (failures.length > 1) throw allProvidersFailed(failures, lastErr, { freeAt: (id) => this.pacer?.freeAt(id) ?? null, timeZone: this.pacer?.timeZone() });
     if (lastErr) throw lastErr;
-    throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No text provider answered.' : 'No AI text provider has an API key (Settings → AI providers).');
+    throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No text provider answered.' : 'No AI text provider has an API key (Settings → AI).');
+  }
+
+  /** A provider skipped because the pacer is holding it back; says when it's free again. */
+  private skipped(id: string, why: string): ProviderError {
+    const err = new ProviderError(id, 'rate_limit', `skipped: ${why}`);
+    const at = this.pacer?.freeAt(id);
+    if (at) err.retryAt = at;
+    return err;
   }
 
   /** Per configured provider in the chain: today's usage against its daily ceiling. Null when pacing is off. */
@@ -462,11 +599,19 @@ export class RoutedTextProvider implements TextProvider {
     return out;
   }
 
-  /** The selected provider, then the backups, each once. */
-  chain(): TextProvider[] {
+  /** Does this one provider have a key? (Quick checks can pick a provider that isn't in the chain.) */
+  async isProviderConfigured(id: AiTextProviderId): Promise<boolean> {
+    return (await this.providers[id]?.isConfigured()) ?? false;
+  }
+
+  /**
+   * The selected provider, then the backups, each once. `first` (quick checks) goes ahead of them all, paid or
+   * not, because the owner picked it for checks; the backups after it still follow the paid-fallback switch.
+   */
+  chain(first?: AiTextProviderId): TextProvider[] {
     const active = this.activeId();
     const paidOk = this.allowPaidFallback();
-    const ids = [active, ...this.fallbackOrder().filter((id) => paidOk || !PAID_TEXT_PROVIDERS.includes(id))];
+    const ids = [...(first ? [first] : []), active, ...this.fallbackOrder().filter((id) => paidOk || !PAID_TEXT_PROVIDERS.includes(id))];
     const out: TextProvider[] = [];
     for (const id of ids) {
       const p = this.providers[id];
@@ -544,7 +689,7 @@ export class OpenAIImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('openai', 'unconfigured', 'No OpenAI API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('openai', 'unconfigured', 'No OpenAI API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -632,7 +777,7 @@ export class ReplicateImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('replicate', 'unconfigured', 'No Replicate API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('replicate', 'unconfigured', 'No Replicate API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -737,7 +882,7 @@ export class FalImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('fal', 'unconfigured', 'No Fal.ai API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('fal', 'unconfigured', 'No Fal.ai API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -829,7 +974,7 @@ export class GeminiImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('gemini', 'unconfigured', 'No Google AI Studio API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('gemini', 'unconfigured', 'No Google AI Studio API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -914,7 +1059,7 @@ export class GrokImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('grok', 'unconfigured', 'No xAI API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('grok', 'unconfigured', 'No xAI API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -992,7 +1137,7 @@ export class TogetherImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('together', 'unconfigured', 'No Together AI API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('together', 'unconfigured', 'No Together AI API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -1081,7 +1226,7 @@ export class HuggingFaceImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('huggingface', 'unconfigured', 'No Hugging Face token is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('huggingface', 'unconfigured', 'No Hugging Face token is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -1097,7 +1242,10 @@ export class HuggingFaceImageProvider implements ImageProvider {
   }
 
   private async once(key: string, cfg: Settings['generation']['huggingfaceImage'], req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
-    const modelUrl = `${cfg.baseUrl.replace(/\/$/, '')}/${cfg.model}`;
+    // The old address (api-inference.huggingface.co) no longer resolves (checked live 2026-12-06); the same
+    // service now answers at router.huggingface.co/hf-inference/models.
+    const base = cfg.baseUrl.replace(/\/$/, '').replace(/^https:\/\/api-inference\.huggingface\.co\/models$/, 'https://router.huggingface.co/hf-inference/models');
+    const modelUrl = `${base}/${cfg.model}`;
     let res: Response;
     try {
       res = await fetch(modelUrl, {
@@ -1117,6 +1265,8 @@ export class HuggingFaceImageProvider implements ImageProvider {
       try { const j = JSON.parse(text); msg = j.error ?? msg; } catch {}
       if (res.status === 401 || res.status === 403) throw new ProviderError('huggingface', 'auth', `Token rejected: ${msg}`);
       if (res.status === 429) throw new ProviderError('huggingface', 'rate_limit', msg);
+      if (res.status === 402) throw new ProviderError('huggingface', 'budget_exceeded', 'Hugging Face now needs prepaid credits or a PRO plan to make pictures. Pick another image AI, or add credits on huggingface.co.');
+      if (res.status === 410) throw new ProviderError('huggingface', 'bad_request', `Hugging Face no longer serves "${cfg.model}" for free. Pick another image AI.`);
       if (res.status >= 500) throw new ProviderError('huggingface', 'server', msg);
       throw new ProviderError('huggingface', 'bad_request', msg);
     }
@@ -1178,6 +1328,8 @@ export class PollinationsImageProvider implements ImageProvider {
     if (!res.ok) {
       const text = await res.text();
       if (res.status === 429) throw new ProviderError('pollinations', 'rate_limit', text.slice(0, 200));
+      // Seen live 2026-12-06: HTTP 402 FREE_LIMIT, "1 image every 45 seconds per IP" without a key.
+      if (res.status === 402) throw new ProviderError('pollinations', 'rate_limit', /FREE_LIMIT/.test(text) ? 'Pollinations allows one free picture every 45 seconds from this computer. Try again in a minute.' : text.slice(0, 200));
       if (res.status >= 500) throw new ProviderError('pollinations', 'server', text.slice(0, 200));
       throw new ProviderError('pollinations', 'bad_request', text.slice(0, 200));
     }
@@ -1213,7 +1365,7 @@ export class OpenRouterImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const key = await this.getKey();
-    if (!key) throw new ProviderError('openrouter', 'unconfigured', 'No OpenRouter API key is configured (Settings → AI providers).');
+    if (!key) throw new ProviderError('openrouter', 'unconfigured', 'No OpenRouter API key is configured (Settings → AI).');
     const cfg = this.cfg();
     let lastErr: ProviderError | null = null;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -1427,7 +1579,7 @@ export class RoutedImageProvider implements ImageProvider {
     }
     if (failures.length > 1) throw allProvidersFailed(failures, lastErr);
     if (lastErr) throw lastErr;
-    throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No image provider answered.' : 'No AI image provider is configured (Settings → AI providers).');
+    throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No image provider answered.' : 'No AI image provider is configured (Settings → AI).');
   }
 
   chain(): ImageProvider[] {

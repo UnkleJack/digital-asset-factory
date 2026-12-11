@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { LicenseButton } from '../license.tsx';
+import { ContentEditor } from '../contentEditor.tsx';
+import { SpriteStudio } from '../spriteStudio.tsx';
+import { assetPreview, DownloadButton, FileLink, usePreviews } from '../previews.tsx';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, assetUrl, errorText, useApi } from '../api.ts';
 import { ActionButton, AssetImg, Async, Card, CheckList, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { ago, bytes, fmtDate, generatorLabel, label, money, usd } from '../format.ts';
@@ -9,6 +13,8 @@ import { resumeDraftFor, usePackResume } from '../packDraft.tsx';
 import { ProductTags } from './Packing.tsx';
 import { CompactList, PreviewButton } from '../compact.tsx';
 import { ProfitLine } from '../profit.tsx';
+import { SavedBoxes } from '../reviewBoxes.tsx';
+import { REWORK_REASON, regenerateLabel, regenerateReworkItem } from '../regenerate.ts';
 
 export function ProductDetail() {
   const { id } = useParams();
@@ -17,16 +23,25 @@ export function ProductDetail() {
   const vid = versionId ?? prod.data?.product.current_version_id ?? null;
   const ver = useApi<any>(vid ? `/versions/${vid}` : null, { poll: 4000 });
   const [tab, setTab] = useState('overview');
-  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle'>(() => (resumeDraftFor(window.location.pathname) ? 'bundle' : null));
+  const [sp, setSp] = useSearchParams();
+  const asked = sp.get('open');
+  // A link from the Rework workbench (?open=…) opens that window; otherwise an unfinished pack resumes its window.
+  const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle' | 'regen'>(() => (asked === 'content' || asked === 'design' || asked === 'variation' ? asked : resumeDraftFor(window.location.pathname) ? 'bundle' : null));
   usePackResume(() => setModal('bundle'));
   const nav = useNavigate();
   useEffect(() => setVersionId(null), [id]);
+  // Opened from the Rework workbench with ?open=…: the window is open; drop the word from the address.
+  useEffect(() => { if (asked) { const n = new URLSearchParams(sp); n.delete('open'); setSp(n, { replace: true }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="page">
       <Async state={prod}>{(p) => (
         <>
           <PageHead title={p.product.title} sub={<>{label(p.product.product_type)} · {p.product.category ?? 'Uncategorized'}{p.product.audience ? ` · ${p.product.audience}` : ''}{p.product.theme ? ` · ${p.product.theme}` : ''} · <Pill value={p.product.status} /></>}
             actions={<>
+              {/* Only for products waiting on the Rework page (failed, failed QA, rejected, sent back). Same action as the Rework workbench. */}
+              {/* On the Rework list (failed, failed QA, rejected, sent back) it is Regenerate, same as the Rework workbench.
+                  Every other active product gets the same window as "Redo with a note" (owner, 2026-12-08). */}
+              {p.product.status === 'active' && <button className="primary" onClick={() => setModal('regen')} title="Make a new version of this product with a note to the AI. It goes through QA and then to Batch approval.">{p.rework?.length > 0 ? 'Regenerate' : 'Redo with a note'}</button>}
               <button onClick={() => setModal('content')} disabled={!ver.data?.version.content}>Edit content</button>
               <button onClick={() => setModal('design')}>Change design / paper</button>
               <button onClick={() => setModal('variation')}>Make variation</button>
@@ -36,6 +51,7 @@ export function ProductDetail() {
                 : <ActionButton onClick={async () => { await api(`/products/${p.product.id}/status`, { method: 'PATCH', body: { status: 'active' } }); prod.reload(); }}>Restore</ActionButton>}
             </>} />
           <Lifecycle p={p} reload={prod.reload} />
+          {p.product.current_version_id && <LicenseBanner versionId={p.product.current_version_id} reload={prod.reload} />}
           {p.product.opportunity && <p className="small muted" style={{ marginTop: -8 }}>From opportunity <Link to={`/research?open=${p.product.opportunity.id}`}>{p.product.opportunity.title}</Link></p>}
           <div className="row" style={{ marginBottom: 12 }}>
             <span className="small muted">Version:</span>
@@ -50,23 +66,86 @@ export function ProductDetail() {
               {['failed', 'qa_failed'].includes(v.version.status) && (
                 <div className="banner bad"><b>{v.version.status === 'qa_failed' ? 'QA failed' : 'Production failed'}:</b> {v.version.error ?? 'see QA results'}
                   {v.version.status === 'failed' && <> · <ActionButton className="small" onClick={async () => { await api(`/versions/${v.version.id}/retry`, { body: {} }); ver.reload(); prod.reload(); }} successText="Retrying">Retry failed step</ActionButton></>}
-                  {v.version.status === 'qa_failed' && <> · Fix it with <b>Edit content</b> or <b>Change design</b>, or regenerate from batch review.</>}
+                  {v.version.status === 'qa_failed' && <> · Fix it with <b>Edit content</b> or <b>Change design</b>, or press <b>Regenerate</b> at the top.</>}
                 </div>
               )}
-              <Tabs value={tab} onChange={setTab} tabs={[{ id: 'overview', label: 'Overview' }, { id: 'qa', label: `QA (${label(v.version.qa_status)})` }, { id: 'listings', label: `Listings (${v.listings.length})` }, { id: 'provenance', label: 'Provenance & cost' }, { id: 'history', label: 'History & related' }]} />
+              <Tabs value={tab} onChange={setTab} tabs={[...(p.product.product_type === 'pixel-sprites' ? [{ id: 'sprites', label: 'Sprite studio' }] : []), { id: 'overview', label: 'Overview' }, { id: 'qa', label: `QA (${label(v.version.qa_status)})` }, { id: 'listings', label: `Listings (${v.listings.length})` }, { id: 'provenance', label: 'Provenance & cost' }, { id: 'history', label: 'History & related' }]} />
+              {tab === 'sprites' && p.product.product_type === 'pixel-sprites' && <SpriteStudio versionId={v.version.id} isCurrent={v.version.id === p.product.current_version_id} onSaved={(nid) => { setVersionId(nid); prod.reload(); }} />}
               {tab === 'overview' && <Overview v={v} />}
               {tab === 'qa' && <QaTab v={v} />}
               {tab === 'listings' && <ListingsTab v={v} />}
               {tab === 'provenance' && <ProvenanceTab v={v} />}
               {tab === 'history' && <HistoryTab p={p} />}
-              {modal === 'content' && <ContentEditor version={v.version} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
-              {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
-              {modal === 'variation' && <VariationEditor product={p.product} spec={v.spec} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
+              {modal === 'content' && <ContentEditor version={v.version} product={p.product} aiWritesWords={p.ai?.writesWords} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} onVariation={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
+              {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} ai={p.ai} typeName={label(p.product.product_type)} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
+              {modal === 'variation' && <VariationEditor product={p.product} ai={p.ai} spec={v.spec} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); if (pid) nav(`/products/${pid}`); }} />}
+              {modal === 'regen' && <RegenerateWindow items={p.rework} ai={p.ai} typeName={label(p.product.product_type)} current={p.versions.find((x: any) => x.id === p.product.current_version_id)} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); if (nid) setVersionId(nid); prod.reload(); }} />}
               {modal === 'bundle' && <PackBuilder initial={[p.product.id]} onClose={() => setModal(null)} onDone={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
             </>
           )}</Async>
         </>
       )}</Async>
+    </div>
+  );
+}
+
+/** What the AI can and can't change on this kind of product. Shown in every note-to-the-AI box (owner, 2026-12-08). */
+type AiScope = { writesWords: boolean; artwork: string };
+
+function AiScopeNote({ ai, typeName, inVariation }: { ai?: AiScope; typeName: string; inVariation?: boolean }) {
+  if (!ai) return null;
+  const text = !ai.writesWords
+    ? `On a ${typeName.toLowerCase()} the AI only writes the listing (title, description, tags). The pages come from the Factory's own maker, so a note can't steer them. ${inVariation ? 'To change the pages, change the settings below.' : 'A redo with a note still draws new pages (a fresh random pattern); to choose how they change, use Change design / paper, or Make variation with different settings.'}`
+    : ai.artwork === 'ai-image'
+      ? 'The AI rewrites the words (including the picture descriptions the images are drawn from) and the listing. It can\'t change the page layout: page count, boxes and headers come from the product\'s settings.'
+      : 'The AI rewrites the words and the listing. It can\'t change the page layout: page count, dates, boxes, headers and footers come from the product\'s settings.';
+  return <p className="small muted" style={{ margin: '4px 0 12px' }}><b>What the AI can change here:</b> {text}</p>;
+}
+
+/**
+ * Regenerate from the product page (owner, 2026-12-07). It is the Rework workbench's Regenerate: the same route, the
+ * same notes and boxes, and the new version goes to Batch approval. When it is approved the Rework item clears itself.
+ * A product that isn't on the Rework list gets the same window as "Redo with a note" (owner, 2026-12-08: "there is no
+ * free typing box that I can write something to the AI"). Notes are checked by the AI first, as everywhere else.
+ */
+function RegenerateWindow({ items, ai, typeName, current, onClose, onDone }: { items: any[]; ai?: AiScope; typeName: string; current: any; onClose: () => void; onDone: (newVersionId: string | null) => void }) {
+  const toast = useToast();
+  const [notes, setNotes] = useState(() => [...new Set(items.flatMap((i) => [i.notes, ...i.myNotes.map((n: any) => n.notes)]).filter(Boolean))].join('\n'));
+  const busy = current?.status === 'in_progress';
+  const onRework = items.length > 0;
+  const versionId = items[0]?.versionId ?? current?.id;
+  return (
+    <Modal title={onRework ? 'Regenerate' : 'Redo with a note to the AI'} onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" disabled={busy || !versionId} onClick={async () => { const r = await regenerateReworkItem(versionId, notes); toast(r.message); onDone(r.newVersionId); }}>{regenerateLabel(notes)}</ActionButton></>}>
+      {onRework && <>
+        <p className="small muted" style={{ marginTop: 0 }}>Why it needs fixing:</p>
+        <ul className="small" style={{ marginTop: 0 }}>
+          {items.map((i) => <li key={i.versionId}><b>{REWORK_REASON[i.reason] ?? label(i.reason)}</b> · v{i.versionNo}{i.current ? '' : ' (older version)'} · {ago(i.at)}{i.error ? <span style={{ color: 'var(--bad)' }}> · {i.error}</span> : null}<SavedBoxes boxes={i.boxes} /></li>)}
+        </ul>
+      </>}
+      {!onRework && <p className="small muted" style={{ marginTop: 0 }}>Makes a new version of v{current?.version_no} using your note. The current version stays as it is until you approve the new one.</p>}
+      {busy && <div className="banner info">A newer version is being made right now. Check it in Batch approval when it is ready.</div>}
+      <label className="f">Note to the AI: what should change <span className="field-help">{onRework ? 'These notes (and the boxes) guide the new version.' : 'This note guides the new version.'} The AI checks the note first: say which part and what to change. Leave empty for a fresh try.</span>
+        <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} placeholder="e.g. make the prompts on every page about fitness and healthy eating" />
+      </label>
+      <AiScopeNote ai={ai} typeName={typeName} />
+      <p className="small muted" style={{ marginBottom: 0 }}>The new version is checked by QA and goes to Batch approval.{onRework ? ' When you approve it, this product leaves the Rework list by itself.' : ''}</p>
+    </Modal>
+  );
+}
+
+/** Shown when the packaged license no longer matches Settings → Selling → License text (owner, 2026-12-05). */
+function LicenseBanner({ versionId, reload }: { versionId: string; reload: () => void }) {
+  const st = useApi<{ ok: boolean; problems: string[]; label: string }>(`/versions/${versionId}/license`);
+  const toast = useToast();
+  const d = st.data;
+  // A version not packaged yet has no license to check; that is normal while it is being made.
+  if (!d || d.ok || d.problems.includes('There is no LICENSE.txt')) return null;
+  return (
+    <div className="banner bad" style={{ marginBottom: 12 }}>
+      <div className="spread" style={{ gap: 8 }}>
+        <span><b>This product {d.label}.</b> {d.problems.join('. ')}. Repackaging puts the current license in the PDF and the ZIP; the new files need approving again before they can be sold.</span>
+        <ActionButton className="small primary" onClick={async () => { await api(`/versions/${versionId}/repackage`, { body: {} }); toast('Repackaging with the current license'); st.reload(); reload(); }}>Repackage</ActionButton>
+      </div>
     </div>
   );
 }
@@ -92,6 +171,7 @@ function Lifecycle({ p, reload }: { p: any; reload: () => void }) {
 }
 
 function Overview({ v }: { v: any }) {
+  const { openPreview } = usePreviews();
   const [showPages, setShowPages] = useState(false);
   const [showListing, setShowListing] = useState(false);
   const previews = v.assets.filter((a: any) => a.role === 'preview');
@@ -101,13 +181,13 @@ function Overview({ v }: { v: any }) {
     <>
       <Card title="Page previews" actions={previews.length ? <PreviewButton open={showPages} onClick={() => setShowPages(!showPages)} label={`Show ${previews.length} page preview${previews.length === 1 ? '' : 's'}`} /> : undefined}>
         {!previews.length ? <Empty title="No previews yet">They appear once the product is rendered.</Empty>
-          : showPages ? <div className="thumbs">{previews.map((a: any) => <a key={a.id} href={assetUrl(a.id)} target="_blank" rel="noreferrer" className="thumb"><AssetImg id={a.id} thumb={240} alt={`Page ${a.pageIndex + 1}`} /></a>)}</div>
+          : showPages ? <div className="thumbs">{previews.map((a: any) => <button type="button" key={a.id} className="thumb thumb-btn" title="Open in a preview tab" onClick={() => openPreview(assetPreview({ id: a.id, name: `page-${a.pageIndex + 1}.png`, mime: 'image/png' }, `Page ${a.pageIndex + 1}`))}><AssetImg id={a.id} thumb={240} alt={`Page ${a.pageIndex + 1}`} /></button>)}</div>
           : <p className="small muted" style={{ margin: 0 }}>Previews load only when you press the button, to keep the page light.</p>}
       </Card>
       <div className="grid g2" style={{ marginTop: 14 }}>
         <Card title="Files">
-          {files.length ? <table className="t"><tbody>{files.map((a: any) => <tr key={a.id}><td><a href={assetUrl(a.id)} target="_blank" rel="noreferrer">{a.name}</a><div className="small muted">{label(a.kind)}{a.pages ? ` · ${a.pages} pages` : ''}</div></td><td className="right small">{bytes(a.bytes)}</td><td className="right"><a className="btn small" href={assetUrl(a.id, true)}>Download</a></td></tr>)}</tbody></table> : <p className="muted">No files yet.</p>}
-          <div className="kv" style={{ marginTop: 12 }}><span>Design</span><span>{v.spec.designSystem}</span><span>Paper</span><span>{label(v.spec.paper.size)} · {v.spec.paper.orientation}{v.spec.paper.grayscale ? ' · grayscale' : ''}</span><span>Seed</span><span className="mono">{v.spec.seed}</span><span>License</span><span>{label(v.spec.license_tier ?? 'personal')} use</span>{(v.spec.brief_fields?.customer || v.spec.brief_fields?.problem || v.spec.brief_fields?.differentiation) && <><span>Brief</span><span className="small">{[['Who it is for', v.spec.brief_fields.customer], ['Problem it solves', v.spec.brief_fields.problem], ['What makes it different', v.spec.brief_fields.differentiation]].filter(([, x]) => x).map(([k, x]) => <div key={k as string}><b>{k}:</b> {x}</div>)}</span></>}</div>
+          {files.length ? <table className="t"><tbody>{files.map((a: any) => <tr key={a.id}><td><FileLink item={assetPreview({ id: a.id, name: a.name, mime: a.mime })}>{a.name}</FileLink><div className="small muted">{label(a.kind)}{a.pages ? ` · ${a.pages} pages` : ''}</div></td><td className="right small">{bytes(a.bytes)}</td><td className="right"><DownloadButton url={assetUrl(a.id, true)} fileName={a.name} /></td></tr>)}</tbody></table> : <p className="muted">No files yet.</p>}
+          <div className="kv" style={{ marginTop: 12 }}><span>Design</span><span>{v.spec.designSystem}</span><span>Paper</span><span>{label(v.spec.paper.size)} · {v.spec.paper.orientation}{v.spec.paper.grayscale ? ' · grayscale' : ''}</span><span>Seed</span><span className="mono">{v.spec.seed}</span><span>License</span><span>{label(v.spec.license_tier ?? 'personal')} use <LicenseButton tier={v.spec.license_tier ?? 'personal'}>Read it</LicenseButton></span>{(v.spec.brief_fields?.customer || v.spec.brief_fields?.problem || v.spec.brief_fields?.differentiation) && <><span>Brief</span><span className="small">{[['Who it is for', v.spec.brief_fields.customer], ['Problem it solves', v.spec.brief_fields.problem], ['What makes it different', v.spec.brief_fields.differentiation]].filter(([, x]) => x).map(([k, x]) => <div key={k as string}><b>{k}:</b> {x}</div>)}</span></>}</div>
         </Card>
         <Card title="Production steps">
           <table className="t"><tbody>{v.jobs.map((j: any) => <tr key={j.id}><td>{label(j.type)}</td><td><Pill value={j.status} /></td><td className="small muted">attempt {j.attempts}/{j.max_attempts}{j.last_error ? <div style={{ color: 'var(--bad)' }}>{j.last_error}</div> : null}</td></tr>)}</tbody></table>
@@ -115,7 +195,7 @@ function Overview({ v }: { v: any }) {
         </Card>
       </div>
       {v.product?.id && <div style={{ marginTop: 14 }}><ProductTags productId={v.product.id} /></div>}
-      {listingImgs.length > 0 && <Card title="Listing images" className="" actions={<PreviewButton open={showListing} onClick={() => setShowListing(!showListing)} label={`Show ${listingImgs.length} listing image${listingImgs.length === 1 ? '' : 's'}`} />}>{showListing ? <div className="thumbs">{listingImgs.map((a: any) => <a key={a.id} href={assetUrl(a.id)} target="_blank" rel="noreferrer" className="thumb sq"><AssetImg id={a.id} alt="Listing image" /></a>)}</div> : <p className="small muted" style={{ margin: 0 }}>Hidden until you ask for them.</p>}</Card>}
+      {listingImgs.length > 0 && <Card title="Listing images" className="" actions={<PreviewButton open={showListing} onClick={() => setShowListing(!showListing)} label={`Show ${listingImgs.length} listing image${listingImgs.length === 1 ? '' : 's'}`} />}>{showListing ? <div className="thumbs">{listingImgs.map((a: any, i: number) => <button type="button" key={a.id} className="thumb sq thumb-btn" title="Open in a preview tab" onClick={() => openPreview(assetPreview({ id: a.id, name: `listing-image-${i + 1}.png`, mime: 'image/png' }, `Listing image ${i + 1}`))}><AssetImg id={a.id} alt="Listing image" /></button>)}</div> : <p className="small muted" style={{ margin: 0 }}>Hidden until you ask for them.</p>}</Card>}
       <MarketingKit assets={v.assets} />
     </>
   );
@@ -123,6 +203,7 @@ function Overview({ v }: { v: any }) {
 
 /** Pins and promotion text made with the product. Never part of the customer's download. */
 function MarketingKit({ assets }: { assets: any[] }) {
+  const { openPreview } = usePreviews();
   const [show, setShow] = useState(false);
   const pins = assets.filter((a) => a.kind === 'marketing_pin');
   const texts = assets.filter((a) => a.kind === 'marketing_text');
@@ -130,8 +211,8 @@ function MarketingKit({ assets }: { assets: any[] }) {
   return (
     <Card title="Marketing kit" actions={pins.length ? <PreviewButton open={show} onClick={() => setShow(!show)} label={`Show ${pins.length} Pinterest pin${pins.length === 1 ? '' : 's'}`} /> : undefined}>
       <p className="small muted" style={{ marginTop: 0 }}>For promoting this product. None of it goes into the customer's download. Built from the product's real contents; it makes no claims about sales or reviews.</p>
-      {show && <div className="thumbs" style={{ marginBottom: 10 }}>{pins.map((a) => <a key={a.id} href={assetUrl(a.id)} target="_blank" rel="noreferrer" className="thumb"><AssetImg id={a.id} thumb={240} alt="Pinterest pin" /></a>)}</div>}
-      <div className="row" style={{ flexWrap: 'wrap' }}>{[...pins, ...texts].map((a) => <a key={a.id} className="btn small" href={assetUrl(a.id, true)}>{a.name}</a>)}</div>
+      {show && <div className="thumbs" style={{ marginBottom: 10 }}>{pins.map((a, i) => <button type="button" key={a.id} className="thumb thumb-btn" title="Open in a preview tab" onClick={() => openPreview(assetPreview({ id: a.id, name: `pin-${i + 1}.png`, mime: 'image/png' }, `Pinterest pin ${i + 1}`))}><AssetImg id={a.id} thumb={240} alt="Pinterest pin" /></button>)}</div>}
+      <div className="row" style={{ flexWrap: 'wrap' }}>{[...pins, ...texts].map((a) => <button type="button" key={a.id} className="small" onClick={() => openPreview(assetPreview({ id: a.id, name: a.name, mime: a.mime }))}>{a.name}</button>)}</div>
     </Card>
   );
 }
@@ -184,35 +265,37 @@ function HistoryTab({ p }: { p: any }) {
   );
 }
 
-function ContentEditor({ version, onClose, onDone }: { version: any; onClose: () => void; onDone: (id: string) => void }) {
-  const [text, setText] = useState(JSON.stringify(version.content, null, 2));
-  const [note, setNote] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <Modal title="Edit content" wide onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><button className="primary" disabled={busy} onClick={async () => {
-      setErr(null);
-      let content: unknown;
-      try { content = JSON.parse(text); } catch { setErr('This is not valid JSON.'); return; }
-      setBusy(true);
-      try { const r = await api(`/versions/${version.id}/edit`, { body: { content, note: note || 'Content edited' } }); onDone(r.newVersionId); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
-    }}>Save as new version</button></>}>
-      <p className="small muted" style={{ marginTop: 0 }}>Saving creates a new version, re-renders it and runs QA again. Any approval of the current version is withdrawn.</p>
-      <textarea rows={20} value={text} onChange={(e) => setText(e.target.value)} className="mono" spellCheck={false} />
-      <label className="f" style={{ marginTop: 8 }}>Change note<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
-    </Modal>
-  );
-}
-
-function DesignEditor({ version, spec, onClose, onDone }: { version: any; spec: any; onClose: () => void; onDone: (id: string) => void }) {
+function DesignEditor({ version, spec, onClose, onDone }: { version: any; spec: any; ai?: AiScope; typeName?: string; onClose: () => void; onDone: (id: string) => void }) {
   const designs = useApi<any[]>('/design-systems');
   const [ds, setDs] = useState(spec.design_system_id);
   const [paper, setPaper] = useState(spec.paper);
   const toast = useToast();
+  // "Describe the look" (owner, 2026-12-09, option B): the AI picks a design and paper; you accept or change them.
+  const [look, setLook] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
+  const [lookErr, setLookErr] = useState<string | null>(null);
+  const suggest = async () => {
+    setLookErr(null);
+    setAsking(true);
+    try {
+      const r = await api<{ designSystemId: string; designSystemName: string; paper: any; why: string }>(`/versions/${version.id}/suggest-look`, { body: { note: look } });
+      setDs(r.designSystemId);
+      setPaper(r.paper);
+      setWhy(`${r.designSystemName}, ${label(r.paper.size)} ${r.paper.orientation}${r.paper.grayscale ? ', ink-saver' : ''}. ${r.why}`);
+    } catch (e) { setLookErr(errorText(e)); } finally { setAsking(false); }
+  };
   return (
     <Modal title="Change design or paper" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" onClick={async () => { const r = await api(`/versions/${version.id}/edit`, { body: { designSystemId: ds !== spec.design_system_id ? ds : undefined, paper, note: 'Design/paper changed' } }); toast('New version in production'); onDone(r.newVersionId); }}>Re-render as new version</ActionButton></>}>
       <p className="small muted" style={{ marginTop: 0 }}>The content is kept; only the look or paper changes.</p>
+      <label className="f">Describe the look (optional) <span className="field-help">The AI picks a design and paper to match. It only fills in the boxes below; change them if you like, then press Re-render.</span>
+        <textarea rows={2} value={look} onChange={(e) => setLook(e.target.value)} maxLength={1500} placeholder="e.g. soft and cozy for a winter gift, and save ink" />
+      </label>
+      <div className="row" style={{ gap: 8, margin: '6px 0 12px' }}>
+        <button type="button" className="small" disabled={asking || look.trim().length < 3} onClick={suggest}>{asking ? <><span className="spinner" /> Picking…</> : 'Suggest a look'}</button>
+        {why && !asking && <span className="small"><b>The AI picked:</b> {why}</span>}
+      </div>
+      {lookErr && <div className="err" style={{ marginBottom: 8 }}>{lookErr}</div>}
       <div className="form">
         <label className="f">Design system<select value={ds} onChange={(e) => setDs(e.target.value)}>{designs.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         <label className="f">Paper<select value={paper.size} onChange={(e) => setPaper({ ...paper, size: e.target.value })}>{['letter', 'a4', 'a5', 'half-letter', 'legal'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></label>
@@ -224,7 +307,9 @@ function DesignEditor({ version, spec, onClose, onDone }: { version: any; spec: 
   );
 }
 
-function VariationEditor({ product, spec, onClose, onDone }: { product: any; spec: any; onClose: () => void; onDone: (id: string) => void }) {
+function VariationEditor({ product, ai, spec, onClose, onDone }: { product: any; ai?: AiScope; spec: any; onClose: () => void; onDone: (id: string | null) => void }) {
+  const toast = useToast();
+  const [note, setNote] = useState('');
   const designs = useApi<any[]>('/design-systems');
   const audiences = useApi<any[]>('/audiences');
   const themes = useApi<any[]>('/themes');
@@ -233,10 +318,16 @@ function VariationEditor({ product, spec, onClose, onDone }: { product: any; spe
   const type = types.data?.find((t) => t.id === product.product_type);
   return (
     <Modal title="Make a variation" wide onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" onClick={async () => {
-      const r = await api(`/products/${product.id}/variations`, { body: { title: f.title || undefined, designSystemId: f.designSystemId, audienceId: f.audienceId || null, themeId: f.themeId || null, paper: f.paper, params: Object.keys(f.params).length ? f.params : undefined, licenseTier: f.licenseTier } });
-      onDone(r.productId);
+      const r = await api<{ productId?: string; queued?: boolean; message?: string }>(`/products/${product.id}/variations`, { body: { title: f.title || undefined, designSystemId: f.designSystemId, audienceId: f.audienceId || null, themeId: f.themeId || null, paper: f.paper, params: Object.keys(f.params).length ? f.params : undefined, licenseTier: f.licenseTier, note: note.trim().length >= 3 ? note.trim() : undefined } });
+      // With the AI down, a variation with a note waits until the note has been checked; nothing is made yet.
+      if (r.queued) { toast(r.message ?? 'Waiting for the AI to check your note. Nothing has been made yet.'); onDone(null); return; }
+      onDone(r.productId ?? null);
     }}>Create variation</ActionButton></>}>
-      <p className="small muted" style={{ marginTop: 0 }}>A variation is a separate product linked to this one. It must differ in design, audience, theme, paper, license or settings — a new title alone is not a variation.</p>
+      <p className="small muted" style={{ marginTop: 0 }}>A variation is a separate product linked to this one. It must differ in design, audience, theme, paper, license, settings or a note to the AI — a new title alone is not a variation.</p>
+      <label className="f">Note to the AI (optional)<span className="field-help">Tells the AI how the new product's words and listing should differ. The AI checks it first: say which part and what to change.</span>
+        <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="e.g. write it for new parents: prompts about sleep, feeding and small wins" />
+      </label>
+      <AiScopeNote ai={ai} typeName={label(product.product_type)} inVariation />
       <div className="form">
         <label className="f">Title (optional)<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label className="f">Design system<select value={f.designSystemId} onChange={(e) => setF({ ...f, designSystemId: e.target.value })}>{designs.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>

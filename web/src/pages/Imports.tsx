@@ -1,7 +1,9 @@
+import { ModelShelf } from '../modelShelf.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, useApi } from '../api.ts';
 import { IMAGES_IMPORTED, NO_PICTURE, fromFiles, importPictures, linksIn, picturesIn, type ImportResult, type Pending } from '../imageImport.ts';
+import { MadeByBadge } from '../madeBy.tsx';
 import { ActionButton, Async, Card, ClearViewControls, Empty, PageHead, Pill, useClearView, useToast } from '../ui.tsx';
 import { fmtDate } from '../format.ts';
 
@@ -117,7 +119,7 @@ export function Imports() {
   const known = useMemo(() => tagCounts([...(images.data ?? []), ...(texts.data ?? [])]).map((c) => c.tag), [images.data, texts.data]);
   return (
     <div className="page">
-      <PageHead title="Imports" sub="Bring in things you made with other tools. Tag them as they come in so like things stay together; one item can carry several tags. Images become coloring-page products; text you like becomes style examples for the AI. Exact duplicates are skipped automatically." />
+      <PageHead title="Imports" sub="Pictures, text and 3D models you made elsewhere. Tag pictures and text to keep like things together." />
       <datalist id="daf-known-tags">{known.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="grid g2">
         <ImageUpload known={known} />
@@ -125,6 +127,7 @@ export function Imports() {
       </div>
       <ImageLibrary state={images} known={known} />
       <TextLibrary state={texts} known={known} />
+      <ModelShelf />
     </div>
   );
 }
@@ -319,7 +322,7 @@ function ImageLibrary({ state, known }: { state: any; known: string[] }) {
                       <span className="ref-n">{n >= 0 ? n + 1 : ''}</span>
                     </label>
                     <div className="ref-name">
-                      <b>{name}</b>
+                      <b>{name}</b> <MadeByBadge value="reference" />{r.prompt ? <> <MadeByBadge value="ai" /></> : null}
                       <div className="small muted">{r.source_tool || 'tool not recorded'} · {r.width_px}×{r.height_px} · {fmtDate(r.made_at)}</div>
                       <TagList tags={r.tags} />
                       {r.usedBy.length > 0 && <div className="small">In {r.usedBy.map((u: any, i: number) => <span key={u.id}>{i ? ', ' : ''}<Link to={`/products/${u.id}`}>{u.title}</Link></span>)}</div>}

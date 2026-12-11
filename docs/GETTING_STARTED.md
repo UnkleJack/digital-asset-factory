@@ -38,7 +38,7 @@ Keys are like passwords that let the app use other services. In the app they go 
 
 Paste a key, press **Save**. Keys are stored in your Mac's Keychain and never shown again.
 
-### 3a. AI (writes the text) — Settings → AI providers
+### 3a. AI (writes the text) — Settings → AI
 
 Get **at least two**, so if one hits its daily limit the other takes over automatically.
 
@@ -59,9 +59,9 @@ The four added in this update (Gemini, Mistral, GitHub Models, Hugging Face) hav
 
 Then press **Test text provider**. "Working" means it's ready.
 
-*How the backup works:* every AI task tries your first choice (Settings → Generation → Text provider), then the providers in **Fallback order**. A provider that's rate-limited, down, or has no key is skipped. Free limits are set by the providers and change over time.
+*How the backup works:* every AI task tries your first choice (Settings → AI → Generation → Text provider), then the providers in **Fallback order**. A provider that's rate-limited, down, or has no key is skipped. Free limits are set by the providers and change over time.
 
-*Staying inside free limits (Settings → Generation → pacing):* calls to the same provider are spaced at least 2 seconds apart; each provider has a **daily call limit** (Groq 900, Gemini 200, GitHub 140, OpenRouter 45 to start — just under their free allowances); and a provider that says "slow down" is rested for 15 minutes. When one is resting or at its limit, the next one in the order is used. The app does **not** rotate several accounts or keys for the same provider to get around limits: that breaks most providers' terms and can get the accounts banned.
+*Staying inside free limits (Settings → AI → Generation → pacing):* calls to the same provider are spaced at least 2 seconds apart; each provider has a **daily call limit** (Groq 900, Gemini 200, GitHub 140, OpenRouter 45 to start — just under their free allowances); and a provider that says "slow down" is rested for 15 minutes. When one is resting or at its limit, the next one in the order is used. The app does **not** rotate several accounts or keys for the same provider to get around limits: that breaks most providers' terms and can get the accounts banned.
 
 ### 3b. Web search (for the research digest) — Settings → Integrations
 
@@ -124,7 +124,7 @@ Gumroad's API can't set cover images, so add one in Gumroad if you want it.
 - **Remix winners** opens a cart around a tag your best sellers share but have never been packed under, and fills it from the whole library.
 - A product goes into at most 4 packs, and waits 30 days before going into another pack with mostly the same tags.
 
-All of these numbers are in **Settings → Packing**. You can also open a cart yourself (**New cart**), **Fill from library**, move backlog items into a cart, **Pack it** early or **Empty** a cart.
+All of these numbers are in **Settings → Making → Packing**. You can also open a cart yourself (**New cart**), **Fill from library**, move backlog items into a cart, **Pack it** early or **Empty** a cart.
 
 **Build a pack by hand:** **Product library → Build a pack**. Click the products you want (only ones that passed QA show), give it a theme, press **Suggest titles & description with AI**, pick a title, edit the description, and **Create pack**.
 
@@ -213,12 +213,12 @@ Every platform already works today through the export package and **Record publi
 
 ## When something goes wrong
 
-- **"No AI provider has an API key"**: add one in Settings → AI providers.
+- **"No AI provider has an API key"**: add one in Settings → AI.
 - **AI test fails but a backup answered**: the first provider's key is wrong or it hit its limit; the backup carried on.
 - **"Gmail refused the login"**: use the 16-letter app password, not your normal Gmail password, and check the sending address.
 - **"monthly web-search budget is used up"**: wait for next month or raise the cap on the Digest page.
 - **Gumroad "token was rejected"**: generate a new token in Gumroad and save it again.
 - **"needs reconciliation"**: a publish request may or may not have gone through. Check the marketplace, then tell the app on the Publishing page. It never retries blindly, so you can't get duplicates.
-- **"skipped: reached today's limit"**: that provider hit its daily call limit; the next one in the order was used. Raise the limit in Settings → Generation → pacing only if the provider's own free allowance is higher.
+- **"skipped: reached today's limit"**: that provider hit its daily call limit; the next one in the order was used. Raise the limit in Settings → AI → Generation → pacing only if the provider's own free allowance is higher.
 - **The other computer shows "Remote access is turned off"**: on the hub, tick **Allow other computers**, make sure a token exists, and restart the app.
 - Logs: **Settings → Logs & audit**.

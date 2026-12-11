@@ -1,6 +1,6 @@
 # Product library (with New product and Build a pack)
 
-**Route:** `/library` · **Sidebar:** Make · **Verification:** screens and every form field below read from the live app (VERIFIED). Products were created through the same API the form uses (VERIFIED). Clicking through every form control by hand: PARTIALLY VERIFIED.
+**Route:** `/library` · **Menu:** Make · **Verification:** screens and every form field below read from the live app (VERIFIED). Products were created through the same API the form uses (VERIFIED). Clicking through every form control by hand: PARTIALLY VERIFIED.
 
 ![Product library, list view](../images/library-list.png)
 
@@ -17,6 +17,10 @@ To find a product, check its status, start something new, or build a pack. To *d
 For New product, nothing. For a pack you need at least **two approved** products. With fewer, Build a pack says "Not enough approved products yet".
 
 ## 5. Understand the interface
+
+**New on 2026-12-06 (stage 5):** **Draw a sprite pack** (top of the page) starts a pack of 8-bit or 16-bit sprites from blank grids, drawn by you (labelled ✋ Human-made). A sprite pack's page opens on the **Sprite studio** tab: Edit pixels, Redraw this one, Add poses (idle, walk, jump, hurt, attack), Draw a new sprite, and animation strips that play; **Save as new version** keeps the changes.
+
+**New on 2026-12-06:** **Sections:** a chip per product type with its count; types with nothing yet are behind **+ N more**. **Who made it:** each product shows **✦ AI-made**, **⚙ App-made** or **✋ Human-made** (worked out from what made its words and artwork; any AI wins; edits keep the original maker), and **Made by** filters the list. The visual editor (Edit content) and **Read it** (license) are on the product page.
 
 **Top right:** **Build a pack**, **New product**.
 
@@ -40,7 +44,7 @@ Each step appears once you answer the one before.
 1. **Quick start (optional).** 24 preset buttons fill the whole form: the kind, audience, design, paper, the kind's own settings and a Brief. Groups: Students, Teachers, Home and family, Work, Everyone. They only fill boxes. Change anything before pressing Create.
 2. **What are you making?** Categories: Calendars & Planners, Productivity, Home Organization, Finance & Business, Journals & Worksheets, Coloring Pages, Kids Activities, Geometric Patterns, School & Study.
 3. **Which kind?** Cards that say how the pictures are made: *Pattern artwork made by the app, no AI needed*, *AI-drawn pictures, needs an image key*, and whether *AI writes text if a key is set*.
-4. **Look and feel.** Title (optional; made for you if blank), **Design system** (colours, fonts, layout), **Fonts**, **Audience**, **Theme**, **Paper size**, **Orientation**, **Ink-saver grayscale**, **License** (Personal, Classroom or Commercial; the classroom and commercial texts are unreviewed drafts and QA warns until you edit them in Settings → License text).
+4. **Look and feel.** Title (optional; made for you if blank), **Design system** (colours, fonts, layout), **Fonts**, **Audience**, **Theme**, **Paper size**, **Orientation**, **Ink-saver grayscale**, **License** (Personal, Classroom or Commercial; the classroom and commercial texts are unreviewed drafts and QA warns until you edit them in Settings → Selling → License text).
 5. **Brief fields.** *Who it is for*, *The problem it solves*, *What makes it different* (200 characters each) and the free **Brief for the AI** (600). They steer the AI's wording only. With no AI key they have no effect. See the [prompt library](../../guide/PROMPT_LIBRARY.md).
 6. **Settings for (type).** Different for each type; see [Part C](../C-product-reference/00-overview.md).
 7. **Try it first (SAMPLE).** Mandalas, patterns and mazes show their first six designs and redraw as you change settings. **Show the first pages** draws the cover and first inside page for any offline kind. Nothing is stored. Illustrated coloring gets no free sample.

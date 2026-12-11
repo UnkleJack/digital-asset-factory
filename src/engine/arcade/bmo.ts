@@ -91,7 +91,7 @@ export async function chat(app: AppContext, messages: z.infer<typeof Turn>[]) {
     await requireAi(app);
   } catch (err) {
     const why = app.settings.get('generation').textProvider === 'deterministic' ? 'AI text is turned off in Settings.' : 'No AI provider key is set.';
-    throw new AppError('ai_not_configured', `${why} B.M.O. needs a connected AI provider to talk (add a key in Settings → AI providers). It never answers from canned text.`, { httpStatus: 409, cause: err });
+    throw new AppError('ai_not_configured', `${why} B.M.O. needs a connected AI provider to talk (add a key in Settings → AI). It never answers from canned text.`, { httpStatus: 409, cause: err });
   }
   const credits = await creditState(app);
   const types = productTypes().filter((t) => !t.importOnly).map((t) => t.id);

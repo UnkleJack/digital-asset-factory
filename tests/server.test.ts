@@ -13,6 +13,7 @@ import { resolvePaths } from '../src/config/paths.ts';
 import { Db } from '../src/db/sqlite.ts';
 import type { Worker } from '../src/jobs/worker.ts';
 import { tempDir, idle } from './helpers.ts';
+import { openWarnings } from '../src/engine/approval/warnings.ts';
 
 const PORT = 4399;
 const H = { host: `127.0.0.1:${PORT}`, 'x-daf-client': '1', 'content-type': 'application/json' };
@@ -24,6 +25,7 @@ let dataDir: string;
 before(async () => {
   dataDir = tempDir();
   app = bootstrap({ dataDir, secrets: new MemorySecretStore(), logConsole: false, pacing: false });
+  app.settings.update('marketplaces', { publishingEnabled: true }); // publishing is locked by default; these tests are about what happens once it is unlocked
   worker = createWorker(app, { run_production_plan: runProductionPlanJob });
   worker.start();
   server = await buildServer({ app, worker, scheduler: null, port: PORT, startedAt: new Date() });
@@ -52,6 +54,17 @@ test('host and CSRF guards; security headers', async () => {
   const cross = await call('POST', '/api/opportunities', {}, { ...H, origin: 'https://evil.example' });
   assert.equal(cross.statusCode, 403, 'cross-origin mutation rejected');
   assert.equal((await call('GET', '/api/nope')).statusCode, 404);
+});
+
+test('design studio: a live sample page is drawn from unsaved tokens; bad tokens are refused', async () => {
+  const designs = (await call('GET', '/api/design-systems')).json();
+  const tokens = { ...designs[0].tokens, palette: { ...designs[0].tokens.palette, primary: '#7d3c98' } };
+  const res = await call('POST', '/api/design-systems/preview', { tokens });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['content-type'], 'image/png');
+  assert.equal(res.rawPayload.subarray(1, 4).toString(), 'PNG');
+  assert.equal((await call('POST', '/api/design-systems/preview', { tokens: { ...tokens, baseSizePt: 99 } })).statusCode, 422);
+  assert.equal((await call('GET', '/api/design-systems')).json().length, designs.length, 'nothing was saved');
 });
 
 test('validation errors are 422 with field details; not-found is 404', async () => {
@@ -86,17 +99,32 @@ test('API-driven lifecycle: create → review → approve → export → record;
   assert.equal(batch.batch.status, 'ready_for_review', JSON.stringify({ v: batch.items[0]?.version?.status, err: batch.items[0]?.version?.error, jobs: app.db.all("SELECT type, status, last_error FROM jobs WHERE version_id = ?", created.versionId) }));
   const item = batch.items[0];
   assert.equal(item.version.status, 'ready');
+  // Library sections and the made-by label (owner, 2026-12-05): an offline word search is app-made.
+  const sections = (await call('GET', '/api/products/sections')).json();
+  assert.deepEqual(sections.find((x: { type: string }) => x.type === 'word-search'), { type: 'word-search', total: 1, ai: 0, app: 1, human: 0 });
+  const listed = (await call('GET', '/api/products?type=word-search')).json();
+  assert.equal(listed.items[0].made_by, 'app');
+  assert.equal((await call('GET', '/api/products?madeBy=ai')).json().total, 0);
+  assert.equal((await call('GET', '/api/products?madeBy=app&type=word-search')).json().total, 1);
   const pdf = item.files.find((f: { kind: string }) => f.kind === 'pdf');
   const file = await call('GET', `/api/assets/${pdf.id}/file`);
   assert.equal(file.statusCode, 200);
   assert.equal(file.headers['content-type'], 'application/pdf');
+  // The preview tab draws PDFs itself from the fetched bytes, so a PDF keeps the same locked-down policy as every
+  // other file: no frames, inline or as a download (2026-12-06).
   assert.match(String(file.headers['content-security-policy']), /sandbox/);
+  assert.equal(file.headers['x-frame-options'], 'DENY');
+  assert.match(String(file.headers['content-disposition']), /^inline/);
+  const dlPdf = await call('GET', `/api/assets/${pdf.id}/file?download=1`);
+  assert.match(String(dlPdf.headers['content-security-policy']), /sandbox/);
+  assert.equal(dlPdf.headers['x-frame-options'], 'DENY');
   assert.ok(file.rawPayload.subarray(0, 5).toString() === '%PDF-');
   const zip = item.files.find((f: { kind: string }) => f.kind === 'package_zip');
   assert.match(String((await call('GET', `/api/assets/${zip.id}/file`)).headers['content-disposition']), /^attachment/);
   const listing = item.listings[0];
   assert.equal((await call('POST', `/api/listings/${listing.id}/export`, {})).statusCode, 403, 'export before approval is refused');
-  assert.equal((await call('POST', `/api/batch-items/${item.item.id}/decision`, { decision: 'approved' })).statusCode, 200);
+  const decision = await call('POST', `/api/batch-items/${item.item.id}/decision`, { decision: 'approved' });
+  assert.equal(decision.statusCode, 200, `${decision.body} ${JSON.stringify(openWarnings(app, item.version.id))}`);
   const exp = await call('POST', `/api/listings/${listing.id}/export`, {});
   assert.equal(exp.statusCode, 200);
   const pub = await call('POST', `/api/listings/${listing.id}/publish`, {});

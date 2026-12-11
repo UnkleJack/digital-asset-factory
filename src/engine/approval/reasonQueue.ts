@@ -6,17 +6,44 @@ import type { AppContext } from '../../app/context.ts';
 import { json } from '../../db/sqlite.ts';
 import { newId } from '../../core/ids.ts';
 import { validation, conflict, notFound, errorMessage } from '../../core/errors.ts';
-import { textMode } from '../generation/service.ts';
+import { quickCheckMode } from '../generation/service.ts';
 import { addReviewNote, addLesson, updateLesson, maybeDigest } from '../generation/notes.ts';
 import { decide, type Decision } from './service.ts';
 import { checkReason, type ReasonKind, type BoxHint } from './reasonCheck.ts';
 import { discardBoxes, whereOnPage } from './reviewBoxes.ts';
+import { reworkRegenerate, variationForReview, type VariationRequest } from './workbench.ts';
+import { decideRecommendation, getRecommendation } from '../analytics/service.ts';
 
+/** How often the queue is looked at. A note itself waits longer each time it can't be checked (nextTryAt). */
 export const RETRY_SECONDS = 60;
+
+/**
+ * Tries before a waiting note stops trying by itself (owner's trace, 2026-12-08: two notes had been tried 64 and
+ * 23 times a minute apart, each try costing NVIDIA calls, which likely got NVIDIA rate-limited). The wait doubles
+ * after each try, from 1 minute up to 1 hour, so 24 tries cover about 18 hours. After that the note stays in the
+ * list, marked as stopped, until the owner presses Try again (one more try) or drops it.
+ */
+export const MAX_AUTO_TRIES = 24;
+const MAX_WAIT_SECONDS = 3600;
+/** next_try_at of a note that stopped trying by itself. Far enough away that it is never due. */
+export const STOPPED_AT = '9999-12-31T00:00:00.000Z';
+
+/** When a note that has now been tried `attempts` times is tried next: later each time, never before the AI is free again. */
+export function nextTryAt(attempts: number, retryAt?: string, now = Date.now()): string {
+  if (attempts >= MAX_AUTO_TRIES) return STOPPED_AT;
+  const wait = Math.min(MAX_WAIT_SECONDS, RETRY_SECONDS * 2 ** Math.max(0, attempts - 1)) * 1000;
+  return new Date(Math.max(now + wait, retryAt ? new Date(retryAt).getTime() + 15_000 : 0)).toISOString();
+}
 
 export type ReasonAction =
   | { action: 'decision'; itemId: string; decision: Exclude<Decision, 'approved'>; notes: string; boxIds?: string[] }
   | { action: 'note'; versionId: string; notes: string }
+  /** Regenerate with notes from the Rework workbench or the product page (owner, 2026-12-08: check these too). */
+  | { action: 'rework_regenerate'; versionId: string; notes: string }
+  /** Make variation with a note to the AI (owner, 2026-12-08). The note steers the new product's words and listing. */
+  | { action: 'variation'; productId: string; notes: string; input: VariationRequest }
+  /** Dismiss an Analytics suggestion with a reason (owner, 2026-12-09: optional reason box, checked like the rest). */
+  | { action: 'rec_dismiss'; recId: string; notes: string }
   | { action: 'lesson_add'; text: string }
   | { action: 'lesson_edit'; lessonId: string; text: string };
 
@@ -25,13 +52,13 @@ export type Submitted<T = unknown> = { queued: false; result: T } | { queued: tr
 const QUEUED_MESSAGE = "The AI can't be reached right now, so your note is waiting in line. Nothing has changed yet. It gets checked as soon as the AI is back.";
 
 function kindOf(a: ReasonAction): ReasonKind {
-  return a.action === 'decision' ? a.decision : a.action === 'note' ? 'note' : 'lesson';
+  return a.action === 'decision' ? a.decision : a.action === 'rec_dismiss' ? 'dismiss' : a.action === 'rework_regenerate' ? 'regenerate_requested' : a.action === 'variation' ? 'revision_requested' : a.action === 'note' ? 'note' : 'lesson';
 }
 function textOf(a: ReasonAction): string {
-  return a.action === 'decision' || a.action === 'note' ? a.notes : a.text;
+  return a.action === 'decision' || a.action === 'note' || a.action === 'rework_regenerate' || a.action === 'variation' || a.action === 'rec_dismiss' ? a.notes : a.text;
 }
 function targetOf(a: ReasonAction): string | null {
-  return a.action === 'decision' ? a.itemId : a.action === 'note' ? a.versionId : a.action === 'lesson_edit' ? a.lessonId : null;
+  return a.action === 'decision' ? a.itemId : a.action === 'rec_dismiss' ? a.recId : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : a.action === 'variation' ? a.productId : a.action === 'lesson_edit' ? a.lessonId : null;
 }
 
 /** Product title and type, and any boxes drawn with the note, so the check knows what the note is about. */
@@ -40,9 +67,11 @@ function contextOf(app: AppContext, a: ReasonAction): { title?: string; productT
     ? app.db.all<{ page: number; x: number; y: number; w: number; h: number }>('SELECT page, x, y, w, h FROM review_boxes WHERE id IN (SELECT value FROM json_each(?)) ORDER BY page', JSON.stringify(a.boxIds)).map((b) => ({ page: b.page, where: whereOnPage(b) }))
     : [];
   const withBoxes = <T extends object>(o: T) => (boxes.length ? { ...o, boxes } : o);
+  if (a.action === 'rec_dismiss') return { title: getRecommendation(app, a.recId).title };
   const versionId = a.action === 'decision'
     ? app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', a.itemId)
-    : a.action === 'note' ? a.versionId : undefined;
+    : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId
+    : a.action === 'variation' ? app.db.value<string>('SELECT current_version_id FROM products WHERE id = ?', a.productId) : undefined;
   if (!versionId) return withBoxes({});
   const r = app.db.get<{ title: string; product_type: string }>('SELECT p.title, p.product_type FROM product_versions v JOIN products p ON p.id = v.product_id WHERE v.id = ?', versionId);
   return withBoxes(r ? { title: r.title, productType: r.product_type } : {});
@@ -51,14 +80,19 @@ function contextOf(app: AppContext, a: ReasonAction): { title?: string; productT
 /** Checks that what the note is attached to exists, so a queued note can't point at nothing. */
 function mustExist(app: AppContext, a: ReasonAction): void {
   if (a.action === 'decision' && !app.db.value('SELECT 1 FROM approval_items WHERE id = ?', a.itemId)) throw notFound('Batch item', a.itemId);
-  if (a.action === 'note' && !app.db.value('SELECT 1 FROM product_versions WHERE id = ?', a.versionId)) throw notFound('Version', a.versionId);
+  if ((a.action === 'note' || a.action === 'rework_regenerate') && !app.db.value('SELECT 1 FROM product_versions WHERE id = ?', a.versionId)) throw notFound('Version', a.versionId);
   if (a.action === 'lesson_edit' && !app.db.value('SELECT 1 FROM note_lessons WHERE id = ?', a.lessonId)) throw notFound('Lesson', a.lessonId);
+  if (a.action === 'variation' && !app.db.value('SELECT 1 FROM products WHERE id = ?', a.productId)) throw notFound('Product', a.productId);
+  if (a.action === 'rec_dismiss' && getRecommendation(app, a.recId).status !== 'open') throw conflict('This recommendation was already decided.');
 }
 
 function apply(app: AppContext, a: ReasonAction): unknown {
   let result: unknown;
   if (a.action === 'decision') result = decide(app, a.itemId, { decision: a.decision, notes: a.notes, boxIds: a.boxIds });
   else if (a.action === 'note') result = addReviewNote(app, a.versionId, a.notes);
+  else if (a.action === 'rework_regenerate') result = reworkRegenerate(app, a.versionId, a.notes);
+  else if (a.action === 'variation') result = variationForReview(app, a.productId, a.input, a.notes);
+  else if (a.action === 'rec_dismiss') result = decideRecommendation(app, a.recId, 'dismissed', 'user', a.notes);
   else if (a.action === 'lesson_add') result = addLesson(app, a.text);
   else result = updateLesson(app, a.lessonId, { text: a.text });
   // A note was written: once 10 have piled up, the AI reads them all in the background.
@@ -72,6 +106,12 @@ export async function submitWithReason<T = unknown>(app: AppContext, a: ReasonAc
   if (a.action === 'decision' && app.db.value("SELECT 1 FROM reason_queue WHERE status = 'waiting' AND target = ? AND action LIKE '%\"decision\"%'", a.itemId)) {
     throw conflict('A decision on this item is already waiting for the AI to check its note.');
   }
+  if (a.action === 'rework_regenerate' && app.db.value("SELECT 1 FROM reason_queue WHERE status = 'waiting' AND target = ? AND action LIKE '%\"rework_regenerate\"%'", a.versionId)) {
+    throw conflict('A regenerate for this item is already waiting for the AI to check its notes.');
+  }
+  if (a.action === 'rec_dismiss' && app.db.value("SELECT 1 FROM reason_queue WHERE status = 'waiting' AND target = ? AND action LIKE '%\"rec_dismiss\"%'", a.recId)) {
+    throw conflict('A dismissal of this suggestion is already waiting for the AI to check its reason.');
+  }
   const ctx = contextOf(app, a);
   const v = await checkReason(app, textOf(a), kindOf(a), ctx);
   if (v.status === 'refused') throw validation(v.message, [{ field: 'notes', message: v.message }]);
@@ -79,8 +119,8 @@ export async function submitWithReason<T = unknown>(app: AppContext, a: ReasonAc
   const id = newId('rsq');
   const now = new Date();
   app.db.insert('reason_queue', {
-    id, kind: kindOf(a), action: JSON.stringify(a), text: textOf(a).trim().slice(0, 4000), target: targetOf(a), title: ctx.title ?? null,
-    status: 'waiting', attempts: 1, last_error: v.why, created_at: now.toISOString(), next_try_at: new Date(now.getTime() + RETRY_SECONDS * 1000).toISOString(),
+    id, kind: a.action === 'variation' ? 'variation' : kindOf(a), action: JSON.stringify(a), text: textOf(a).trim().slice(0, 4000), target: targetOf(a), title: ctx.title ?? null,
+    status: 'waiting', attempts: 1, last_error: v.why, created_at: now.toISOString(), next_try_at: nextTryAt(1, v.retryAt, now.getTime()),
   });
   return { queued: true, id, message: QUEUED_MESSAGE };
 }
@@ -89,28 +129,45 @@ type Row = { id: string; kind: string; action: string; text: string; target: str
 
 let running = false;
 
-/** Every 60 seconds: if the AI is reachable, check the waiting notes that are due. */
-export async function processReasonQueue(app: AppContext): Promise<{ applied: number; refused: number; failed: number; stillWaiting: number }> {
-  const out = { applied: 0, refused: 0, failed: 0, stillWaiting: 0 };
+/**
+ * Every 60 seconds: if the AI is reachable, check the waiting notes that are due. Each note waits longer after
+ * every try it fails (nextTryAt), never before the AI's rest after a rate limit ends, and stops trying by itself
+ * after MAX_AUTO_TRIES. When one note can't be checked, the others due this round aren't sent either: they'd
+ * fail the same way and only spend more of the free tier. They move to the same next time, without using a try.
+ */
+export async function processReasonQueue(app: AppContext): Promise<{ applied: number; refused: number; failed: number; stillWaiting: number; stopped: number }> {
+  const out = { applied: 0, refused: 0, failed: 0, stillWaiting: 0, stopped: 0 };
   if (running) return out;
   running = true;
   try {
     const now = () => new Date().toISOString();
     const due = app.db.all<Row>("SELECT * FROM reason_queue WHERE status = 'waiting' AND next_try_at <= ? ORDER BY created_at", now());
     if (!due.length) return out;
-    const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
+    const mode = await quickCheckMode(app).catch(() => ({ mode: 'deterministic' as const }));
     if (mode.mode !== 'ai') {
+      // No AI set up (or paused): nothing was tried, so no try is used up. Look again in a minute.
       app.db.run("UPDATE reason_queue SET next_try_at = ? WHERE status = 'waiting' AND next_try_at <= ?", new Date(Date.now() + RETRY_SECONDS * 1000).toISOString(), now());
       out.stillWaiting = due.length;
       return out;
     }
-    for (const r of due) {
+    for (const [i, r] of due.entries()) {
       const a = json<ReasonAction>(r.action, null as unknown as ReasonAction);
       const v = await checkReason(app, textOf(a), kindOf(a), contextOf(app, a));
       if (v.status === 'unavailable') {
-        app.db.run('UPDATE reason_queue SET attempts = attempts + 1, last_error = ?, next_try_at = ? WHERE id = ?', v.why, new Date(Date.now() + RETRY_SECONDS * 1000).toISOString(), r.id);
-        out.stillWaiting += 1;
-        continue;
+        const next = nextTryAt(r.attempts + 1, v.retryAt);
+        app.db.run('UPDATE reason_queue SET attempts = attempts + 1, last_error = ?, next_try_at = ? WHERE id = ?', v.why, next, r.id);
+        if (next === STOPPED_AT) {
+          out.stopped += 1;
+          app.log.warn('A waiting review note stopped trying by itself; press Try again on it, or drop it', { id: r.id, tries: r.attempts + 1, err: v.why });
+        } else out.stillWaiting += 1;
+        // The rest wait too, until the AI is back: the soonest of this note's next try and an hour from now.
+        const rest = due.slice(i + 1);
+        if (rest.length) {
+          const until = next === STOPPED_AT ? nextTryAt(1, v.retryAt) : next;
+          for (const o of rest) app.db.run("UPDATE reason_queue SET next_try_at = ? WHERE id = ? AND status = 'waiting'", until, o.id);
+          out.stillWaiting += rest.length;
+        }
+        break;
       }
       if (v.status === 'refused') {
         if (a.action === 'decision' && a.boxIds?.length) discardBoxes(app, a.boxIds);
@@ -135,12 +192,61 @@ export async function processReasonQueue(app: AppContext): Promise<{ applied: nu
   }
 }
 
-export type QueuedNote = { id: string; kind: string; text: string; target: string | null; title: string | null; status: string; attempts: number; message: string | null; createdAt: string; nextTryAt: string; finishedAt: string | null };
+/**
+ * A waiting note as the list shows it. `stopped`: it gave up trying by itself after MAX_AUTO_TRIES (nextTryAt is
+ * then null). `lastError`: why the AI couldn't check it last time, with what to do about it.
+ */
+export type QueuedNote = { id: string; kind: string; text: string; target: string | null; title: string | null; status: string; attempts: number; message: string | null; lastError: string | null; createdAt: string; nextTryAt: string | null; stopped: boolean; finishedAt: string | null };
 
 /** Notes still waiting, plus refused or failed ones you haven't dismissed. */
 export function listReasonQueue(app: AppContext): QueuedNote[] {
   return app.db.all<Row>("SELECT * FROM reason_queue WHERE status IN ('waiting','refused','failed') ORDER BY created_at DESC LIMIT 200")
-    .map((r) => ({ id: r.id, kind: r.kind, text: r.text, target: r.target, title: r.title, status: r.status, attempts: r.attempts, message: r.message, createdAt: r.created_at, nextTryAt: r.next_try_at, finishedAt: r.finished_at }));
+    .map((r) => {
+      const stopped = r.status === 'waiting' && r.next_try_at >= STOPPED_AT;
+      return { id: r.id, kind: r.kind, text: r.text, target: r.target, title: r.title, status: r.status, attempts: r.attempts, message: r.message, lastError: r.status === 'waiting' ? r.last_error : null, createdAt: r.created_at, nextTryAt: stopped ? null : r.next_try_at, stopped, finishedAt: r.finished_at };
+    });
+}
+
+/**
+ * Try a waiting note now: one try, straight away (the Try again button, mainly for a note that stopped trying by
+ * itself). Passing carries out its action, a refusal shows the reason, and an AI that still can't be reached puts
+ * it back in line, stopped again if it has used up its tries.
+ */
+export async function retryQueuedNote(app: AppContext, id: string): Promise<{ status: 'applied' | 'refused' | 'waiting' | 'failed'; message?: string }> {
+  const r = openRow(app, id, ['waiting']);
+  // The queue checks notes on its own beat; never check (and carry out) the same note twice at once.
+  if (running) throw conflict('Waiting notes are being checked right now. Try again in a moment.');
+  running = true;
+  try {
+    return await retryOne(app, r);
+  } finally {
+    running = false;
+  }
+}
+
+async function retryOne(app: AppContext, r: Row): Promise<{ status: 'applied' | 'refused' | 'waiting' | 'failed'; message?: string }> {
+  const id = r.id;
+  const a = json<ReasonAction>(r.action, null as unknown as ReasonAction);
+  const v = await checkReason(app, textOf(a), kindOf(a), contextOf(app, a));
+  const now = new Date().toISOString();
+  if (v.status === 'unavailable') {
+    const next = nextTryAt(r.attempts + 1, v.retryAt);
+    app.db.run('UPDATE reason_queue SET attempts = attempts + 1, last_error = ?, next_try_at = ? WHERE id = ?', v.why, next, id);
+    return { status: 'waiting', message: next === STOPPED_AT ? "The AI still can't be reached. Fix what the note says below, then press Try again." : QUEUED_MESSAGE };
+  }
+  if (v.status === 'refused') {
+    if (a.action === 'decision' && a.boxIds?.length) discardBoxes(app, a.boxIds);
+    app.db.run("UPDATE reason_queue SET status = 'refused', attempts = attempts + 1, message = ?, finished_at = ? WHERE id = ?", v.message, now, id);
+    return { status: 'refused', message: v.message };
+  }
+  try {
+    apply(app, a);
+  } catch (err) {
+    app.db.run("UPDATE reason_queue SET status = 'failed', attempts = attempts + 1, message = ?, finished_at = ? WHERE id = ?", errorMessage(err).slice(0, 500), now, id);
+    return { status: 'failed', message: errorMessage(err).slice(0, 500) };
+  }
+  app.db.run("UPDATE reason_queue SET status = 'applied', attempts = attempts + 1, finished_at = ? WHERE id = ?", now, id);
+  return { status: 'applied' };
 }
 
 /** A note that couldn't be used because what it was for changed meanwhile (not the note's fault): acknowledge it. */
@@ -167,7 +273,7 @@ export async function resendQueuedNote(app: AppContext, id: string, text: string
   const r = openRow(app, id, ['refused']);
   const old = json<ReasonAction>(r.action, null as unknown as ReasonAction);
   const t = text.trim().slice(0, 4000);
-  const a: ReasonAction = old.action === 'decision' || old.action === 'note' ? { ...old, notes: t } : { ...old, text: t };
+  const a: ReasonAction = old.action === 'decision' || old.action === 'note' || old.action === 'rework_regenerate' || old.action === 'variation' || old.action === 'rec_dismiss' ? { ...old, notes: t } : { ...old, text: t };
   const v = await checkReason(app, t, kindOf(a), contextOf(app, a));
   const now = new Date().toISOString();
   if (v.status === 'refused') {
@@ -175,7 +281,8 @@ export async function resendQueuedNote(app: AppContext, id: string, text: string
     throw validation(v.message, [{ field: 'notes', message: v.message }]);
   }
   if (v.status === 'unavailable') {
-    app.db.run("UPDATE reason_queue SET status = 'waiting', text = ?, action = ?, message = NULL, last_error = ?, attempts = attempts + 1, finished_at = NULL, next_try_at = ? WHERE id = ?", t, JSON.stringify(a), v.why, new Date(Date.now() + RETRY_SECONDS * 1000).toISOString(), id);
+    // Rewritten wording starts a fresh count of tries.
+    app.db.run("UPDATE reason_queue SET status = 'waiting', text = ?, action = ?, message = NULL, last_error = ?, attempts = 1, finished_at = NULL, next_try_at = ? WHERE id = ?", t, JSON.stringify(a), v.why, nextTryAt(1, v.retryAt), id);
     return { status: 'waiting', message: QUEUED_MESSAGE };
   }
   try {

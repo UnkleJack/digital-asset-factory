@@ -60,6 +60,8 @@ try {
   process.exit(1);
 }
 
+// Retired model names left in saved settings were swapped for their replacements when settings loaded.
+for (const s of app.settings.takeRetiredModelSwaps()) app.log.warn('Settings had a retired AI model; switched to its replacement', { ...s });
 worker.start();
 scheduler.start();
 const refreshHours = app.settings.get('analytics').refreshHours;
@@ -70,7 +72,7 @@ const checkDigest = () => {
 };
 const digestTimer = setInterval(checkDigest, 3_600_000);
 setTimeout(checkDigest, 60_000);
-// Weekly cleanup of old test folders in verification-output/ (Settings → Scheduler → cleanVerificationWeekly).
+// Weekly cleanup of old test folders in verification-output/ (Settings → Making → Scheduler → cleanVerificationWeekly).
 // The last run is noted in verification-output/.last-cleanup, so restarts and days off just mean it runs at the next check.
 const checkVerificationCleanup = () => {
   try {
@@ -96,7 +98,7 @@ const reasonTimer = setInterval(() => {
 }, RETRY_SECONDS * 1000);
 setTimeout(checkVerificationCleanup, 120_000);
 app.log.info(`${SUITE_NAME} is running at http://127.0.0.1:${port}`, { dataDir: paths.dataDir, chrome: app.renderer.available() });
-if (!app.renderer.available()) app.log.warn('Google Chrome or Microsoft Edge was not found; rendering jobs will fail until one is installed or Settings → Rendering → Chrome path is set.');
+if (!app.renderer.available()) app.log.warn('Google Chrome or Microsoft Edge was not found; rendering jobs will fail until one is installed or Settings → Making → Rendering → Chrome path is set.');
 
 let stopping = false;
 let shutdownTimer: ReturnType<typeof setTimeout> | null = null;

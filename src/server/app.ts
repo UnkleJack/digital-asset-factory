@@ -11,6 +11,7 @@ import { registerProductRoutes } from './routes/products.ts';
 import { registerResearchRoutes } from './routes/research.ts';
 import { registerOperationsRoutes } from './routes/operations.ts';
 import { registerPublishingRoutes } from './routes/publishing.ts';
+import { registerIdeaRoutes } from './routes/ideas.ts';
 import { registerSettingsRoutes } from './routes/settings.ts';
 import { registerAnalyticsRoutes } from './routes/analytics.ts';
 import { registerDigestRoutes } from './routes/digest.ts';
@@ -18,6 +19,9 @@ import { registerTournamentRoutes } from './routes/tournaments.ts';
 import { registerPackingRoutes } from './routes/packing.ts';
 import { registerReferenceRoutes } from './routes/references.ts';
 import { registerArcadeRoutes } from './routes/arcade.ts';
+import { registerSpriteRoutes } from './routes/sprites.ts';
+import { registerCustomTypeRoutes } from './routes/customTypes.ts';
+import { registerModelRoutes } from './routes/models.ts';
 import { RemoteGate, registerRemoteRoutes, requestHostName } from './remote.ts';
 import { SUITE_NAME } from '../core/brand.ts';
 
@@ -78,7 +82,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
 
   server.addHook('onSend', async (req, reply, payload) => {
     reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('X-Frame-Options', 'DENY');
+    // Nothing the app serves can be shown inside a frame.
+    if (!reply.hasHeader('X-Frame-Options')) reply.header('X-Frame-Options', 'DENY');
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('Cross-Origin-Opener-Policy', 'same-origin');
     if (!reply.hasHeader('Content-Security-Policy')) reply.header('Content-Security-Policy', req.url.startsWith('/api/') ? "default-src 'none'; frame-ancestors 'none'" : APP_CSP);
@@ -109,6 +114,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   registerResearchRoutes(server, deps);
   registerOperationsRoutes(server, deps);
   registerPublishingRoutes(server, deps);
+  registerIdeaRoutes(server, deps);
   registerSettingsRoutes(server, deps);
   registerAnalyticsRoutes(server, deps);
   registerDigestRoutes(server, deps);
@@ -116,6 +122,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   registerPackingRoutes(server, deps);
   registerReferenceRoutes(server, deps);
   registerArcadeRoutes(server, deps);
+  registerSpriteRoutes(server, deps);
+  registerCustomTypeRoutes(server, deps);
+  registerModelRoutes(server, deps);
 
   server.all('/api/*', async (_req, reply) => reply.code(404).send({ error: { code: 'not_found', message: 'Unknown API endpoint' } }));
 

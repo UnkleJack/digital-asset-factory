@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SCREEN_SUMMARIES } from './screenSummaries.ts';
 import { Link, useLocation } from 'react-router';
 import { api, useApi } from '../api.ts';
 import { GuideText } from '../arcade/Missions.tsx';
@@ -22,18 +23,21 @@ export function MissionsPage() {
     <div className="page">
       <PageHead
         title="Missions"
-        sub="Learn the whole Foundry, one screen at a time. There's one mission per chapter of the walkthrough guide, plus locked ones for things still being built. Progress is shared with the arcade's MISSIONS tab."
+        sub="Learn the Foundry one screen at a time. Progress is shared with the arcade."
         actions={<Link className="btn" to="/arcade">Open in the arcade</Link>}
       />
       <Async state={state}>{(d) => {
-        const done = d.missions.filter((m) => m.done).length;
-        return (
-          <Card title={`${done} of ${d.missions.length} done`}>
+        // Finished missions leave the list and wait in the Archive below, with no Go / Instructions buttons (owner, 2026-12-05).
+        const active = d.missions.filter((m) => !m.done);
+        const archived = d.missions.filter((m) => m.done);
+        return (<>
+          <Card title={`${archived.length} of ${d.missions.length} done`}>
+            {active.length === 0 && <p style={{ marginTop: 0 }}>Every mission is done. They're all in the archive below.</p>}
             {!d.guideFound && <p className="small" style={{ color: 'var(--bad)' }}>The walkthrough guide isn't in this copy, so instructions are unavailable.</p>}
             <table className="t">
               <thead><tr><th>#</th><th>Mission</th><th>Status</th><th /></tr></thead>
               <tbody>
-                {d.missions.map((m) => (
+                {active.map((m) => (
                   <tr key={m.id}>
                     <td className="muted">{String(m.number).padStart(2, '0')}</td>
                     <td>
@@ -70,7 +74,21 @@ export function MissionsPage() {
               </tbody>
             </table>
           </Card>
-        );
+          {archived.length > 0 && (
+            <details className="card" style={{ marginTop: 14, padding: 14 }}>
+              <summary><b>Archive</b> <span className="muted small">({archived.length} finished)</span></summary>
+              <table className="t" style={{ marginTop: 8 }}>
+                <tbody>{archived.map((m) => (
+                  <tr key={m.id}>
+                    <td className="muted">{String(m.number).padStart(2, '0')}</td>
+                    <td>{m.title}{m.completedAt && <span className="small muted"> · finished {new Date(m.completedAt).toLocaleDateString()}</span>}</td>
+                    <td className="right"><ActionButton className="small" confirm={`Put "${m.title}" back on the list? ${m.report ? 'This also clears the reports you wrote for it (the notes for the AI stay).' : ''}`} onClick={async () => { await api(`/arcade/missions/${m.id}/done`, { method: 'DELETE' }); state.reload(); }}>Restore</ActionButton></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </details>
+          )}
+        </>);
       }}</Async>
       {open && <InstructionsModal mission={open} onClose={() => setOpen(null)} />}
       {reporting?.mission.report && (
@@ -84,12 +102,22 @@ export function MissionsPage() {
 }
 
 function InstructionsModal({ mission, onClose }: { mission: Mission; onClose: () => void }) {
+  const summary = SCREEN_SUMMARIES[mission.id];
   const state = useApi<Instructions>(`/arcade/missions/${mission.id}/instructions`);
   return (
     <Modal title={`Mission ${String(mission.number).padStart(2, '0')}: ${mission.title}`} onClose={onClose} wide>
-      <div className="guide-text office" style={{ maxHeight: '65vh', overflowY: 'auto' }}>
-        <Async state={state}>{(d) => <GuideText text={d.text} />}</Async>
-      </div>
+      {summary && (
+        <div className="banner info" style={{ marginBottom: 10 }}>
+          <b>In short</b>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>{summary.map((line) => <li key={line}>{line}</li>)}</ul>
+        </div>
+      )}
+      <details open={!summary}>
+        <summary className="small" style={{ cursor: 'pointer', marginBottom: 6 }}>{summary ? 'Read the full guide for this screen' : 'The guide for this screen'}</summary>
+        <div className="guide-text office" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
+          <Async state={state}>{(d) => <GuideText text={d.text} />}</Async>
+        </div>
+      </details>
       {state.data && <p className="small muted">From {state.data.source}.</p>}
     </Modal>
   );

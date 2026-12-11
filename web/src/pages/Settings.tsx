@@ -1,17 +1,52 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { api, errorText, useApi } from '../api.ts';
+import { MARKETPLACES } from '../../../src/core/marketplaces.ts';
+import { ARCADE_THEMES, OFFICE_THEMES, TEXT_SIZES, currentAppearance, onAppearanceChange, saveAppearance, type Appearance } from '../appearance.ts';
+import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
+import { FIELD_HINTS } from '../explain.ts';
+import { LicenseButton } from '../license.tsx';
+import { Link, useSearchParams } from 'react-router';
+import { api, errorText, setDefaultPageSize, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
-import { ActionButton, Async, Card, Empty, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
+import { ActionButton, Async, Card, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { AI_PROVIDER_LABELS, bytes, fmtDate, label, providerLabel } from '../format.ts';
-import { ARCADE_GAME_NAME } from '../../../src/core/brand.ts';
 
+/**
+ * Eight tabs instead of sixteen (owner, 2026-12-05: "combine compliance, scoring and QA"; "too many pages, combine
+ * and tuck away"). Each tab shows its parts one under another, each with its own Save. Old links (?tab=qa) still
+ * work: they open the tab that now holds that part and scroll to it.
+ */
 const TABS = [
-  { id: 'general', label: 'General' }, { id: 'ai', label: 'AI providers' }, { id: 'integrations', label: 'Integrations' }, { id: 'generation', label: 'Generation' }, { id: 'rendering', label: 'Rendering' },
-  { id: 'qa', label: 'QA' }, { id: 'scoring', label: 'Scoring' }, { id: 'marketplaces', label: 'Marketplaces' }, { id: 'scheduler', label: 'Scheduler' }, { id: 'packing', label: 'Packing' },
-  { id: 'licensing', label: 'License text' }, { id: 'lifecycle', label: 'New editions' }, { id: 'compliance', label: 'Compliance' }, { id: 'analytics', label: 'Analytics' }, { id: 'arcade', label: 'Arcade' }, { id: 'backups', label: 'Backups' },
-  { id: 'logs', label: 'Logs & audit' }, { id: 'system', label: 'System' },
+  { id: 'general', label: 'General' }, { id: 'ai', label: 'AI' }, { id: 'integrations', label: 'Integrations' }, { id: 'making', label: 'Making' },
+  { id: 'quality', label: 'Quality & rules' }, { id: 'selling', label: 'Selling' }, { id: 'backups', label: 'Backups' }, { id: 'system', label: 'System' },
 ];
+
+/** The parts each tab holds, in order. A part is a settings section, or one of the special panels below. */
+const PARTS: Record<string, string[]> = {
+  general: ['general'],
+  ai: ['ai', 'generation'],
+  integrations: ['integrations'],
+  making: ['rendering', 'packing', 'scheduler'],
+  quality: ['qa', 'scoring', 'compliance'],
+  selling: ['marketplaces', 'pinterest', 'licensing', 'lifecycle', 'analytics'],
+  backups: ['backups'],
+  system: ['system'],
+};
+
+const PART_TITLES: Record<string, string> = {
+  ai: 'AI providers and keys', generation: 'Generation', rendering: 'Rendering (PDFs and previews)', packing: 'Packing (Factory floor)', scheduler: 'Scheduler',
+  qa: 'QA checks: finished products', scoring: 'Scoring: product ideas', compliance: 'Compliance: blocked words', marketplaces: 'Marketplaces and fees',
+  pinterest: 'Pinterest boards', licensing: 'License text', lifecycle: 'New editions', analytics: 'Analytics suggestions',
+};
+
+/** Parts drawn by their own panel (no card title of their own), so they get a heading when they share a tab. */
+const PANEL_PARTS = new Set(['ai', 'integrations', 'general', 'backups', 'system']);
+
+/** Which tab holds a part: also how an old ?tab=qa link finds its new home. Logs moved to System earlier. */
+function tabOf(part: string): string {
+  if (part === 'logs') return 'system';
+  if (PARTS[part]) return part;
+  return Object.keys(PARTS).find((t) => PARTS[t].includes(part)) ?? 'general';
+}
 
 const HELP: Record<string, string> = {
   packing: 'How the Factory floor sorts approved products into packs (only items you approved in batch review, with any warnings accepted, are packed): how many carts are open at once (default 6), pack size, how closely tags must match to join a cart (the backlog pass uses the relaxed value), how many carts and packs one product may be in, and the cooldown before a product goes into another pack with mostly the same tags.',
@@ -23,6 +58,7 @@ const HELP: Record<string, string> = {
   marketplaces: 'Fees: the numbers behind the "what you keep" line on listings. Etsy and Gumroad were read from their own pages on 2026-11-17; fees change, so check them again before relying on them, and advertising is not included. The AI disclosure setting controls when Etsy listings get an AI DISCLOSURE paragraph (Etsy requires one for items created with AI). Listing rules per marketplace and default prices per product type (in cents). Rules marked unverified could not be confirmed from official pages; check them against the marketplace.',
   scheduler: 'How often the scheduler checks plans, the catch-up window for runs missed while the app was off, retry policy and concurrency.',
   licensing: 'The license included in a download depends on the license chosen for the product: personal, classroom or commercial. {{shopName}} and {{year}} are filled in automatically. The classroom and commercial texts start as DRAFTS nobody has reviewed. QA warns on any product that ships a draft unchanged, so read them and write what you want buyers to be allowed to do.',
+  pinterest: 'The board each product\'s pins go to in the Pin queue (Publishing page), by product category. Type each name exactly as the board is called on Pinterest. A blank category uses the fallback board. The app never contacts Pinterest: you post the pins yourself and press Mark posted.',
   lifecycle: 'Dated products (monthly calendar, weekly planner, dated daily planner) are listed on the Production calendar for a new edition once the dates they cover end within this many days, or have already ended.',
   compliance: 'Terms that block a product or listing in QA (trademarks, licensed characters, brands). One per line.',
   analytics: 'Minimum evidence before a recommendation is made.',
@@ -30,20 +66,77 @@ const HELP: Record<string, string> = {
 
 export function Settings() {
   const [sp, setSp] = useSearchParams();
-  const tab = sp.get('tab') ?? 'general';
+  const asked = sp.get('tab') ?? 'general';
+  const tab = tabOf(asked);
   const st = useApi<any>('/settings');
+  const lock = usePublishingLock();
+  // An old link to a part that now shares a tab scrolls to that part.
+  useEffect(() => {
+    if (asked === tab) return;
+    const t = setTimeout(() => document.getElementById(`part-${asked}`)?.scrollIntoView({ block: 'start' }), 60);
+    return () => clearTimeout(t);
+  }, [asked, tab, st.data]);
+  const parts = PARTS[tab];
   return (
     <div className="page">
-      <PageHead title="Settings & integrations" sub="Everything is stored locally. API keys are kept in your computer’s secure storage (the macOS Keychain, or encrypted for your Windows account) and are never shown again after you save them." />
+      <PageHead title="Settings & integrations" sub="Stored on this computer. API keys stay in secure storage and are never shown again." />
       <Tabs tabs={TABS} value={tab} onChange={(t) => setSp({ tab: t })} />
-      {tab === 'ai' && <AiProviders onChanged={st.reload} />}
-      {tab === 'integrations' && <Integrations onChanged={st.reload} />}
-      {tab === 'arcade' && <ArcadeSettings />}
-      {tab === 'backups' && <Backups />}
-      {tab === 'logs' && <Logs />}
-      {tab === 'system' && <><System /><div style={{ marginTop: 14 }}><RemoteAccess /></div></>}
-      {!['ai', 'integrations', 'arcade', 'backups', 'logs', 'system'].includes(tab) && <Async state={st}>{(d) => <SectionEditor key={tab} section={tab} value={d.settings[tab]} onSaved={st.reload} />}</Async>}
+      {(tab === 'selling' || tab === 'integrations') && <PublishingLockBanner lock={lock} onChange={st.reload} />}
+      {parts.length > 1 && <p className="small muted part-index">On this tab: {parts.map((p, i) => <span key={p}>{i ? ' · ' : ''}<a href={`#part-${p}`} onClick={(e) => { e.preventDefault(); document.getElementById(`part-${p}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{PART_TITLES[p] ?? label(p)}</a></span>)}</p>}
+      {parts.map((part) => (
+        <section key={part} id={`part-${part}`} className="settings-part">
+          {parts.length > 1 && PANEL_PARTS.has(part) && <h2 className="section-title">{PART_TITLES[part] ?? label(part)}</h2>}
+          <Part part={part} st={st} />
+        </section>
+      ))}
     </div>
+  );
+}
+
+function Part({ part, st }: { part: string; st: any }) {
+  if (part === 'ai') return <AiProviders onChanged={st.reload} />;
+  if (part === 'integrations') return <Integrations onChanged={st.reload} />;
+  if (part === 'general') return <GeneralTab onSaved={st.reload} />;
+  if (part === 'backups') return <Backups />;
+  if (part === 'system') return <><System /><div style={{ marginTop: 14 }}><LogButtons /></div><div style={{ marginTop: 14 }}><RemoteAccess /></div></>;
+  const editor = <Async state={st}>{(d: any) => <SectionEditor key={part} section={part} value={d.settings[part]} onSaved={st.reload} />}</Async>;
+  if (part === 'licensing') return <><div className="row" style={{ marginBottom: 10 }}><span className="small muted">What a buyer gets, filled in:</span>{['personal', 'classroom', 'commercial'].map((t) => <LicenseButton key={t} tier={t} />)}</div><LicenseRepackaging /><div style={{ marginTop: 14 }}>{editor}</div></>;
+  if (part === 'marketplaces') return <><FeeCalculator /><div style={{ marginTop: 14 }}>{editor}</div></>;
+  return editor;
+}
+
+/**
+ * "What would I keep?" in plain words (owner, 2026-12-05: "fees and profit clarity"). Type a price; it shows what each
+ * marketplace takes and what is left, from the fee numbers below, the same calculation as the line on each listing.
+ */
+function FeeCalculator() {
+  const [price, setPrice] = useState('5.00');
+  const cents = Math.max(0, Math.round(Number(price || 0) * 100));
+  const st = useApi<any[]>(`/fees/estimate?price=${Number.isFinite(cents) ? cents : 0}`);
+  const dollars = (c: number) => `$${(c / 100).toFixed(2)}`;
+  return (
+    <Card title="What would I keep?">
+      <p className="small muted" style={{ marginTop: 0 }}>Type a price to see what each marketplace takes from one sale and what is left for you. This is <b>after the marketplace's published fees only</b>: advertising, sales tax, currency conversion, refunds and what the product cost you to make are not included, so it is not your profit. The fee numbers are the ones in the form below.</p>
+      <label className="f" style={{ maxWidth: 200 }}>Sale price (US dollars)<input type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+      <Async state={st}>{(list) => (
+        <div className="grid g3" style={{ marginTop: 12 }}>
+          {list.map((m: any) => (
+            <div key={m.marketplace} className="fee-box">
+              <b>{m.marketplace === 'generic' ? 'Your own web shop' : label(m.marketplace)}</b>
+              {!m.available ? <p className="small muted">{m.reason}</p> : m.scenarios.map((sc: any) => (
+                <div key={sc.label} className="small" style={{ marginTop: 6 }}>
+                  <div className="muted">{sc.label}</div>
+                  {sc.breakdown.map((b: any) => <div key={b.label} className="spread"><span>{b.label}</span><span>−{dollars(b.cents)}</span></div>)}
+                  <div className="spread fee-keep"><span>You keep</span><span>{dollars(sc.netCents)}{sc.netShare != null ? ` (${Math.round(sc.netShare * 100)}%)` : ''}</span></div>
+                </div>
+              ))}
+              {m.available && m.oneTimeCents > 0 && <div className="small muted" style={{ marginTop: 6 }}>Plus {dollars(m.oneTimeCents)} once per listing (not per sale).</div>}
+              {m.available && m.notes?.map((n: string) => <div key={n} className="small muted" style={{ marginTop: 4 }}>{n}</div>)}
+            </div>
+          ))}
+        </div>
+      )}</Async>
+    </Card>
   );
 }
 
@@ -53,12 +146,12 @@ function SectionEditor({ section, value, onSaved }: { section: string; value: an
   const toast = useToast();
   useEffect(() => setDraft(value), [value]);
   return (
-    <Card title={label(section)} actions={<>
+    <Card title={PART_TITLES[section] ?? label(section)} actions={<>
       <ActionButton className="small" confirm="Reset this section to its defaults?" onClick={async () => { await api(`/settings/${section}/reset`, { body: {} }); toast('Reset to defaults'); onSaved(); }}>Reset to defaults</ActionButton>
       <button className="primary small" onClick={async () => { setErr(null); try { await api(`/settings/${section}`, { method: 'PATCH', body: draft }); toast('Saved'); onSaved(); } catch (e) { setErr(errorText(e)); } }}>Save</button>
     </>}>
       {HELP[section] && <p className="small muted" style={{ marginTop: 0 }}>{HELP[section]}</p>}
-      <ObjectFields value={draft} onChange={setDraft} path={[]} />
+      <ObjectFields value={draft} onChange={setDraft} path={[section]} />
       {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
     </Card>
   );
@@ -78,7 +171,7 @@ function ObjectFields({ value, onChange, path }: { value: any; onChange: (v: any
   const set = (k: string, v: any) => onChange({ ...value, [k]: v });
   return (
     <div className="stack">
-      {prims.length > 0 && <div className="form">{prims.map(([k, v]) => <Field key={k} name={k} value={v} onChange={(nv) => set(k, nv)} long={/licenseText$/i.test(k)} />)}</div>}
+      {prims.length > 0 && <div className="form">{prims.map(([k, v]) => <Field key={k} name={k} value={v} onChange={(nv) => set(k, nv)} long={/licenseText$/i.test(k)} hint={FIELD_HINTS[[...path, k].join('.')]} />)}</div>}
       {jsons.map(([k, v]) => <JsonField key={k} name={k} value={v} onChange={(nv) => set(k, nv)} />)}
       {nested.map(([k, v]) => <fieldset key={k} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 12 }}><legend className="small muted" style={{ padding: '0 6px' }}>{label(k.replace(/([A-Z])/g, ' $1').toLowerCase())}</legend><ObjectFields value={v} onChange={(nv) => set(k, nv)} path={[...path, k]} /></fieldset>)}
       {advanced.length > 0 && <details className="advanced"><summary className="small">Advanced: AI price table</summary><p className="small muted">Only used to estimate what paid AI calls cost and to enforce the budget limit. Free models are listed at 0, so you can leave this alone.</p>{advanced.map(([k, v]) => <JsonField key={k} name={k} value={v} onChange={(nv) => set(k, nv)} />)}</details>}
@@ -95,9 +188,12 @@ const SELECT_OPTIONS: Record<string, string[]> = {
   aiDisclosure: ['art_only', 'art_and_text'],
   // Generation → Vision: the picture-reading AI for boxes on reject notes.
   provider: ['off', 'nvidia', 'gemini', 'anthropic', 'openrouter', 'github', 'mistral', 'together', 'groq', 'huggingface', 'cerebras'],
+  // Generation → Quick checks: the reason check and "Help me with this" (owner, 2026-12-08).
+  checkProvider: ['main', 'anthropic', 'nvidia', 'gemini', 'openrouter', 'cerebras', 'mistral', 'github', 'together', 'groq', 'huggingface'],
 };
 
 const OPTION_LABELS: Record<string, string> = {
+  main: 'Same as the main text AI (and its backups)',
   art_only: 'Etsy AI disclosure: only when AI made the artwork',
   art_and_text: 'Etsy AI disclosure: also when AI wrote the page text',
   ...AI_PROVIDER_LABELS,
@@ -113,7 +209,14 @@ const OPTION_LABELS: Record<string, string> = {
   off: 'Off (boxes are saved, nobody looks at them)',
 };
 
-function Field({ name, value, onChange, long }: { name: string; value: any; onChange: (v: any) => void; long?: boolean }) {
+function Field({ name, value, onChange, long, hint }: { name: string; value: any; onChange: (v: any) => void; long?: boolean; hint?: string }) {
+  const el = FieldInput({ name, value, onChange, long });
+  if (!hint) return el;
+  // A plain-English line under the field (owner, 2026-12-05: "QA and rendering clarity", "fees clarity").
+  return <div className={`field-with-hint${Array.isArray(value) || long ? ' wide' : ''}`}>{el}<span className="field-hint">{hint}</span></div>;
+}
+
+function FieldInput({ name, value, onChange, long }: { name: string; value: any; onChange: (v: any) => void; long?: boolean }) {
   const text = label(name.replace(/([A-Z])/g, ' $1').toLowerCase());
   if (typeof value === 'boolean') return <label className="check"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
   if (typeof value === 'number') return <label className="f">{text}<input type="number" step="any" value={value} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} /></label>;
@@ -189,6 +292,7 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
   const settings = useApi<any>('/settings');
   const [tests, setTests] = useState<Record<string, any>>({});
   return (
+    <>
     <div className="grid g2">
       <Card title="AI keys">
         <p className="small muted" style={{ marginTop: 0 }}>Add as many free providers as you like. Every AI task tries your chosen provider first, then the others in <b>Generation → Fallback order</b>, so one that is rate-limited or out of credit doesn't stop the work. Free limits change on the providers' side; check their pages when you sign up.</p>
@@ -204,6 +308,7 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
             <span>Backups, in order</span><span>{g.fallbackOrder.filter((x: string) => x !== g.textProvider).map(providerLabel).join(' → ') || 'none'}</span>
             <span>Images (first choice)</span><span>{g.imageProvider} · {g[g.imageProvider]?.model ?? g[g.imageProvider]?.imageModel ?? 'routed'}</span>
             <span>Image backups, in order</span><span>{(g.imageFallbackOrder ?? []).filter((x: string) => x !== g.imageProvider).join(' → ') || 'none'}</span>
+            <span>Quick checks</span><span>{!g.quickChecks || g.quickChecks.checkProvider === 'main' ? 'Same as the main text AI' : `${providerLabel(g.quickChecks.checkProvider)} first · ${g.quickChecks.checkModel || 'its own model'}`}{g.quickChecks ? `, ${g.quickChecks.timeoutSeconds} s limit` : ''} <span className="muted small">(reason check and "Help me with this")</span></span>
             <span>Picture-reading AI</span><span>{g.vision?.provider && g.vision.provider !== 'off' ? `${providerLabel(g.vision.provider)} · ${g.vision.model || 'no model typed yet'}` : 'Off'} <span className="muted small">(reads the boxes you draw on reject notes)</span></span>
             <span>If no AI key works</span><span>{g.unconfiguredPolicy === 'deterministic' ? 'use the built-in content library' : 'fail the job'}</span>
           </div>;
@@ -217,6 +322,40 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
         <p className="small muted">Change the first choice, backup order and models under the Generation tab. The picture-reading AI is under Generation → Vision: pick a provider and type a model that can read pictures.</p>
       </Card>
     </div>
+    <FreeAiCheck vision={settings.data?.settings?.generation?.vision} onChanged={() => { settings.reload(); onChanged(); }} />
+    </>
+  );
+}
+
+/** "Check the free AIs" (items 30, 31): one real call to each free image AI and picture-reading model, and when each last worked. */
+function FreeAiCheck({ vision, onChanged }: { vision?: { provider: string; model: string }; onChanged: () => void }) {
+  const checks = useApi<any[]>('/ai/checks');
+  const toast = useToast();
+  const rows = checks.data ?? [];
+  const section = (kind: 'image' | 'vision', title: string) => {
+    const list = rows.filter((r) => r.kind === kind);
+    if (!list.length) return null;
+    return <>
+      <h3 style={{ margin: '12px 0 6px' }}>{title}</h3>
+      <table className="t"><thead><tr><th>AI</th><th>Model</th><th>Last check</th><th>What happened</th><th>Last worked</th>{kind === 'vision' && <th></th>}</tr></thead>
+        <tbody>{list.map((r) => {
+          const chosen = kind === 'vision' && vision?.provider === r.provider && vision?.model === r.model;
+          return <tr key={`${r.provider}:${r.model}`}>
+            <td>{r.label}</td>
+            <td className="small mono">{r.model || '—'}</td>
+            <td><Pill value={r.outcome === 'ok' ? 'passed' : r.outcome === 'skipped' ? 'pending' : 'failed'} text={r.outcome === 'ok' ? 'Working' : r.outcome === 'skipped' ? 'No key' : 'Failed'} /></td>
+            <td className="small">{r.detail}</td>
+            <td className="small">{r.last_ok_at ? fmtDate(r.last_ok_at) : 'never'}</td>
+            {kind === 'vision' && <td>{chosen ? <span className="small muted">In use</span> : r.ok ? <ActionButton className="small" onClick={async () => { await api('/settings/generation', { method: 'PATCH', body: { vision: { provider: r.provider, model: r.model } } }); toast(`Picture-reading AI is now ${r.label} · ${r.model}`); onChanged(); }}>Use this one</ActionButton> : null}</td>}
+          </tr>;
+        })}</tbody></table>
+    </>;
+  };
+  return (
+    <Card title="Check the free AIs" actions={<ActionButton className="primary small" onClick={async () => { await api('/ai/checks', { body: {} }); checks.reload(); }}>Check them now</ActionButton>}>
+      <p className="small muted" style={{ marginTop: 0 }}>Makes <b>one real call</b> to each free picture-making AI (asking for a simple cat outline) and to each picture-reading model (showing it a red square), then keeps the result. Free services change without notice, so check again when pictures or review boxes stop working. An AI with no key saved is listed but not called. Takes up to two minutes.</p>
+      <Async state={checks}>{() => rows.length ? <>{section('image', 'Making pictures')}{section('vision', 'Reading pictures (review boxes)')}</> : <Empty title="Not checked yet">Press <b>Check them now</b>.</Empty>}</Async>
+    </Card>
   );
 }
 
@@ -237,12 +376,13 @@ function Integrations({ onChanged }: { onChanged: () => void }) {
           {gum && <div className="stack">
             <label className="check"><input type="checkbox" checked={gum.autoPublishEnabled} onChange={(e) => setGum({ ...gum, autoPublishEnabled: e.target.checked })} />Allow posting products to Gumroad from this app</label>
             <label className="check"><input type="checkbox" checked={gum.autoPublishOnApproval} disabled={!gum.autoPublishEnabled} onChange={(e) => setGum({ ...gum, autoPublishOnApproval: e.target.checked })} />Post automatically when I approve a batch item</label>
-            <label className="check"><input type="checkbox" checked={gum.publishLive} onChange={(e) => setGum({ ...gum, publishLive: e.target.checked })} />Publish immediately (off = create as a draft I switch on in Gumroad)</label>
+            <label className="check"><input type="checkbox" checked={gum.publishLive} onChange={(e) => setGum({ ...gum, publishLive: e.target.checked })} />Publish immediately (off = create as a hidden draft that I switch on in Gumroad)</label>
             <p className="small muted" style={{ margin: 0 }}>Direct posting is new and has not yet been confirmed against a live Gumroad account. Try it on one product first and check it in your Gumroad dashboard. Cover images can't be set through Gumroad's API; add one there if you want it.</p>
             <div className="row">
               <ActionButton className="primary small" onClick={async () => { await api('/settings/marketplaces', { method: 'PATCH', body: { gumroad: gum } }); toast('Saved'); settings.reload(); }}>Save</ActionButton>
               <ActionButton className="small" onClick={async () => setTests({ ...tests, gumroad: await api('/integrations/gumroad/test', { body: {} }) })}>Test token</ActionButton>
               <ActionButton className="small" onClick={async () => { const r = await api('/integrations/gumroad/sync-sales', { body: {} }); toast(`Sales checked: ${r.imported} new, ${r.seen} seen${r.unmatched ? `, ${r.unmatched} not from this app` : ''}`); }}>Pull sales now</ActionButton>
+              <ActionButton className="small" title="Reads back whether each product the app put on Gumroad is live, a draft, or deleted there. Changes nothing on Gumroad." onClick={async () => { const r = await api('/integrations/gumroad/refresh', { body: {} }); toast(r.locked ? 'Publishing is locked, so Gumroad was not contacted.' : `Checked ${r.checked} listing${r.checked === 1 ? '' : 's'} on Gumroad: ${r.changed} changed${r.removed ? `, ${r.removed} deleted there` : ''}`); }}>Check listings on Gumroad</ActionButton>
             </div>
             <TestResult r={tests.gumroad} />
           </div>}
@@ -268,67 +408,265 @@ function Integrations({ onChanged }: { onChanged: () => void }) {
 }
 
 /**
- * Only the test credit number lives here. The arcade's other settings are the ticker (picked with EDIT
- * on the hub) and the spec values, which stay out of a free-form editor on purpose.
+ * General (owner, 2026-12-05: "overall general preferences and standard options"): appearance, the shop,
+ * what a new product starts with, how lists behave, and the master switches.
  */
-function ArcadeSettings() {
-  const settings = useApi<any>('/settings');
-  const credits = useApi<any>('/arcade/credits');
+function GeneralTab({ onSaved }: { onSaved: () => void }) {
+  const st = useApi<any>('/settings');
+  const designs = useApi<any[]>('/design-systems');
+  const audiences = useApi<any[]>('/audiences');
+  const lock = usePublishingLock();
   const toast = useToast();
-  const [n, setN] = useState<string>('');
+  const [shop, setShop] = useState<any>(null);
+  const [defs, setDefs] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (settings.data) setN(String(settings.data.settings.arcade.testCredits)); }, [settings.data]);
-  const save = async (value: number) => {
+  useEffect(() => { if (st.data) { setShop(st.data.settings.general); setDefs(st.data.settings.productDefaults); } }, [st.data]);
+  const save = async (section: string, body: unknown, done = 'Saved') => {
     setErr(null);
-    try { await api('/settings/arcade', { method: 'PATCH', body: { testCredits: value } }); toast(`Test credits set to ${value}`); settings.reload(); credits.reload(); }
+    try { await api(`/settings/${section}`, { method: 'PATCH', body }); toast(done); st.reload(); onSaved(); }
     catch (e) { setErr(errorText(e)); }
   };
-  const parsed = Number(n);
-  const valid = n.trim() !== '' && Number.isInteger(parsed) && parsed >= 0 && parsed <= 99;
-  const c = credits.data;
+  const s = st.data?.settings;
   return (
-    <Card title={`${ARCADE_GAME_NAME} test credits`}>
-      <div className="stack">
-        <p className="small muted" style={{ margin: 0 }}>The arcade's credit meter shows this test number (marked TEST) until it can read how many AI calls your providers have left today. At 0, PRESS START is locked, so set it to 0 to try the zero-credit lock and back above 0 to play again. Allowed: 0 to 99.</p>
-        {c && <p className="small" style={{ margin: 0 }}>The meter now shows <b>{c.value}</b> {c.live ? <>from live provider headroom ({providerLabel(c.bottleneck)} is the lowest), so this test number is not in use right now.</> : <>(test number).</>}</p>}
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          <label className="f">Test credits<input type="number" min={0} max={99} step={1} value={n} onChange={(e) => setN(e.target.value)} style={{ width: 90 }} /></label>
-          <ActionButton className="primary small" disabled={!valid} onClick={() => save(parsed)}>Save</ActionButton>
-          <ActionButton className="small" onClick={() => save(0)}>Set to 0 (lock)</ActionButton>
-          <ActionButton className="small" onClick={() => save(3)}>Reset to 3</ActionButton>
+    <div className="stack">
+      <AppearanceCard />
+      {err && <div className="err">{err}</div>}
+      {s && shop && (
+        <Card title="Shop" actions={<button className="primary small" onClick={() => save('general', { shopName: shop.shopName, timezone: shop.timezone, currency: shop.currency, machineName: shop.machineName })}>Save</button>}>
+          <div className="grid g2">
+            <label className="f">Shop name <span className="small muted">(printed on every footer and in the license)</span><input value={shop.shopName} maxLength={80} onChange={(e) => setShop({ ...shop, shopName: e.target.value })} /></label>
+            <label className="f">Time zone <span className="small muted">(when production plans run)</span><input value={shop.timezone} onChange={(e) => setShop({ ...shop, timezone: e.target.value })} /></label>
+            <label className="f">Currency <span className="small muted">(3 letters, for example USD)</span><input value={shop.currency} maxLength={3} onChange={(e) => setShop({ ...shop, currency: e.target.value.toUpperCase() })} /></label>
+            <label className="f">This computer's name <span className="small muted">(empty = its own name)</span><input value={shop.machineName} maxLength={60} onChange={(e) => setShop({ ...shop, machineName: e.target.value })} /></label>
+          </div>
+        </Card>
+      )}
+      {s && defs && (
+        <Card title="New product defaults" actions={<button className="primary small" onClick={() => save('productDefaults', defs)}>Save</button>}>
+          <p className="small muted" style={{ marginTop: 0 }}>What the New product form starts with. You can still change any of it on each product.</p>
+          <div className="grid g2">
+            <label className="f">Paper size<select value={defs.paperSize} onChange={(e) => setDefs({ ...defs, paperSize: e.target.value })}>{[['letter', 'US Letter'], ['a4', 'A4'], ['a5', 'A5'], ['half-letter', 'Half Letter'], ['legal', 'US Legal']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label className="f">Orientation<select value={defs.orientation} onChange={(e) => setDefs({ ...defs, orientation: e.target.value })}><option value="portrait">Portrait (tall)</option><option value="landscape">Landscape (wide)</option></select></label>
+            <label className="f">Design system<select value={defs.designSystemId} onChange={(e) => setDefs({ ...defs, designSystemId: e.target.value })}><option value="">Each product type's own default</option>{(designs.data ?? []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+            <label className="f">Audience<select value={defs.audienceId} onChange={(e) => setDefs({ ...defs, audienceId: e.target.value })}><option value="">None (general)</option>{(audiences.data ?? []).map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+            <label className="f">License<select value={defs.licenseTier} onChange={(e) => setDefs({ ...defs, licenseTier: e.target.value })}><option value="personal">Personal use</option><option value="classroom">Classroom</option><option value="commercial">Commercial</option></select></label>
+            <div className="f">Prepare listings for<div className="row">{MARKETPLACES.map((m) => <label key={m} className="check"><input type="checkbox" checked={defs.marketplaces.includes(m)} onChange={(e) => setDefs({ ...defs, marketplaces: e.target.checked ? [...defs.marketplaces, m] : defs.marketplaces.filter((x: string) => x !== m) })} />{m === 'generic' ? 'Other shop' : label(m)}</label>)}</div></div>
+          </div>
+          <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={defs.grayscale} onChange={(e) => setDefs({ ...defs, grayscale: e.target.checked })} />Black and white (grayscale) by default</label>
+        </Card>
+      )}
+      {s && (
+        <Card title="Behavior">
+          <div className="row" style={{ alignItems: 'center' }}>
+            <span>Rows a list shows before "Load more":</span>
+            {[25, 50, 100].map((n) => <button key={n} type="button" className={s.behavior.pageSize === n ? 'primary small' : 'small'} aria-pressed={s.behavior.pageSize === n} onClick={async () => { await save('behavior', { pageSize: n }, `Lists now show ${n} rows at a time (reload a page to see it)`); setDefaultPageSize(n); }}>{n}</button>)}
+          </div>
+        </Card>
+      )}
+      {s && (
+        <Card title="Master switches">
+          <div className="stack">
+            <div>
+              <b>Publishing</b>
+              <PublishingLockBanner lock={lock} />
+            </div>
+            <div className={`banner ${s.general.aiPaused ? 'warn' : 'info'} row`} style={{ justifyContent: 'space-between', gap: 12 }}>
+              <span>{s.general.aiPaused ? <><b>AI is PAUSED.</b> No AI calls are made. Products are still made from the built-in content library and the app's own artwork; anything only an AI can do says AI is paused.</> : <><b>AI is ON.</b> Text and image AI are used where they are set up (Settings → AI).</>}</span>
+              <ActionButton className="small" onClick={() => save('general', { aiPaused: !s.general.aiPaused }, s.general.aiPaused ? 'AI turned back on' : 'AI paused')}>{s.general.aiPaused ? 'Turn AI back on' : 'Pause AI'}</ActionButton>
+            </div>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/** Appearance (owner, 2026-12-05): a theme and a text size for the back office, and separately for the arcade. */
+function AppearanceCard() {
+  const [look, setLook] = useState(currentAppearance);
+  const [err, setErr] = useState<string | null>(null);
+  const toast = useToast();
+  useEffect(() => onAppearanceChange(() => setLook(currentAppearance())), []);
+  const change = async (patch: Partial<Appearance>) => {
+    setErr(null);
+    try {
+      setLook(await saveAppearance(patch));
+      toast('Saved');
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  };
+  return (
+    <Card title="Appearance">
+      <p className="small muted" style={{ marginTop: 0 }}>The back office and the arcade each keep their own look, so they don't have to match. Changes show straight away.</p>
+      <div className="grid g2">
+        <div className="stack">
+          <b>Back office theme</b>
+          <div className="choice-grid">{OFFICE_THEMES.map((t) => (
+            <button key={t.id} type="button" className={`choice${look.officeTheme === t.id ? ' on' : ''}`} aria-pressed={look.officeTheme === t.id} onClick={() => void change({ officeTheme: t.id })}>
+              <span className={`swatch sw-${t.id}`} aria-hidden="true" /><span><b>{t.label}</b><span className="small muted">{t.hint}</span></span>
+            </button>
+          ))}</div>
+          <b>Back office text size</b>
+          <div className="row">{TEXT_SIZES.map((t) => <button key={t.id} type="button" className={look.officeText === t.id ? 'primary' : ''} aria-pressed={look.officeText === t.id} onClick={() => void change({ officeText: t.id })}>{t.label}</button>)}</div>
         </div>
-        {!valid && n !== '' && <div className="err">Use a whole number from 0 to 99.</div>}
-        {err && <div className="err">{err}</div>}
+        <div className="stack">
+          <b>Arcade theme</b>
+          <div className="choice-grid">{ARCADE_THEMES.map((t) => (
+            <button key={t.id} type="button" className={`choice${look.arcadeTheme === t.id ? ' on' : ''}`} aria-pressed={look.arcadeTheme === t.id} onClick={() => void change({ arcadeTheme: t.id })}>
+              <span className={`swatch sw-arc-${t.id}`} aria-hidden="true" /><span><b>{t.label}</b><span className="small muted">{t.hint}</span></span>
+            </button>
+          ))}</div>
+          <b>Arcade text size</b>
+          <div className="row">{TEXT_SIZES.map((t) => <button key={t.id} type="button" className={look.arcadeText === t.id ? 'primary' : ''} aria-pressed={look.arcadeText === t.id} onClick={() => void change({ arcadeText: t.id })}>{t.label}</button>)}</div>
+          <p className="small muted" style={{ margin: 0 }}>The arcade's own OPTIONS button changes these too.</p>
+        </div>
       </div>
+      {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
     </Card>
   );
 }
 
+/** Products whose packaged license no longer matches this tab's text (owner, 2026-12-05). */
+function LicenseRepackaging() {
+  const st = useApi<{ label: string; items: { productId: string; versionId: string; title: string; problems: string[] }[] }>('/license/needs-repackaging', { poll: 10000 });
+  const toast = useToast();
+  const d = st.data;
+  if (!d) return null;
+  if (!d.items.length) return <div className="banner info">Every packaged product carries the current license text, in LICENSE.txt, the ZIP and the last page of the PDF.</div>;
+  return (
+    <Card title={`${d.items.length} product${d.items.length === 1 ? '' : 's'} ${d.label}`} actions={<ActionButton className="small primary" confirm={`Repackage ${d.items.length} product${d.items.length === 1 ? '' : 's'} with the current license? Each one will need approving again before it can be sold.`} onClick={async () => { const r = await api('/license/repackage-all', { body: {} }); toast(`Repackaging ${r.started}${r.skipped.length ? `, ${r.skipped.length} skipped` : ''}`); st.reload(); }}>Repackage all</ActionButton>}>
+      <p className="small muted" style={{ marginTop: 0 }}>Each of these was packaged with license wording that differs from what this tab says now, or before every PDF got a license page.</p>
+      <table className="t"><tbody>{d.items.map((i) => (
+        <tr key={i.versionId}><td><Link to={`/products/${i.productId}`}>{i.title}</Link><div className="small muted">{i.problems.join('; ')}</div></td></tr>
+      ))}</tbody></table>
+    </Card>
+  );
+}
+
+/**
+ * Backups (owner, 2026-12-05): one rolling backup that is updated in place, a folder you choose for it (a
+ * cloud-synced one gives an off-computer copy), a look at what is inside, and a way to clear the old full copies.
+ */
 function Backups() {
   const st = useApi<any[]>('/backups');
+  const settings = useApi<any>('/settings');
   const toast = useToast();
+  const [folder, setFolder] = useState('');
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (settings.data) setFolder(settings.data.settings.backups.folder); }, [settings.data]);
+  const saved = settings.data?.settings.backups.folder ?? '';
+  const list = st.data ?? [];
+  const rolling = list.find((b) => b.rolling);
+  const old = list.filter((b) => !b.rolling);
   return (
-    <Card title="Backups" actions={<ActionButton className="primary small" onClick={async () => { const b = await api('/backups', { body: {} }); toast(`Backup created (${bytes(b.bytes)})`); st.reload(); }}>Back up now</ActionButton>}>
-      <p className="small muted" style={{ marginTop: 0 }}>A backup is a consistent copy of the database plus every generated file. API keys are not included (they stay in the Keychain). To restore, quit the app and run <code>npm run restore -- &lt;backup-name&gt;</code>; your current data is moved aside, not deleted.</p>
-      <Async state={st}>{(list) => list.length ? <CompactList total={list.length} shown={list.length} noun="backups" height={320}><table className="t"><thead><tr><th>Backup</th><th>Created</th><th>Products</th><th>Files</th><th>Size</th></tr></thead><tbody>{list.map((b) => <tr key={b.name}><td className="mono">{b.name}</td><td>{fmtDate(b.createdAt)}</td><td>{b.products}</td><td>{b.assets}</td><td>{bytes(b.bytes)}</td></tr>)}</tbody></table></CompactList> : <Empty title="No backups yet" />}</Async>
+    <div className="stack">
+      <Card title="Your backup" actions={<ActionButton className="primary small" onClick={async () => { const b = await api('/backups', { body: {} }); toast(`Backup updated: ${b.copied} file${b.copied === 1 ? '' : 's'} copied, ${b.removed} removed`); st.reload(); }}>Back up now</ActionButton>}>
+        <p className="small muted" style={{ marginTop: 0 }}>There is <b>one</b> backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. It holds the database and every product file. API keys are not included (they stay in the Keychain), and the Chrome window's cache is skipped.</p>
+        {rolling ? (
+          <div className="kv">
+            <span>Last updated</span><span>{fmtDate(rolling.createdAt)}</span>
+            <span>Where</span><span className="mono small">{rolling.folder}</span>
+            <span>Holds</span><span>{rolling.products} products, {rolling.assets} files, {bytes(rolling.bytes)}</span>
+            <span>Last run</span><span>{rolling.copied} copied, {rolling.removed} removed, {rolling.unchanged} unchanged</span>
+          </div>
+        ) : <Empty title="No backup yet">Press Back up now to make the first one.</Empty>}
+        {rolling && <div className="row" style={{ marginTop: 10 }}><button className="small" onClick={() => setViewing('rolling')}>See what's inside</button></div>}
+        <p className="small muted">To restore: quit the app and run <code>npm run restore -- rolling</code>. Your current data is moved aside, not deleted.</p>
+      </Card>
+      <Card title="Backup folder">
+        <p className="small muted" style={{ marginTop: 0 }}>Leave empty to keep the backup on this computer (in <span className="mono">data/backups/rolling</span>). For a copy off this computer, paste the full path of a cloud-synced folder, for example iCloud Drive: <span className="mono">/Users/you/Library/Mobile Documents/com~apple~CloudDocs</span>. The backup goes in a folder called "Asset Foundry backup" inside it.</p>
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <label className="f" style={{ flex: 1 }}>Folder<input value={folder} placeholder="Empty = on this computer" onChange={(e) => setFolder(e.target.value)} /></label>
+          <ActionButton className="primary small" disabled={folder.trim() === saved} onClick={async () => { setErr(null); try { await api('/settings/backups', { method: 'PATCH', body: { folder: folder.trim() } }); toast('Saved. The next backup goes there.'); settings.reload(); st.reload(); } catch (e) { setErr(errorText(e)); } }}>Save</ActionButton>
+        </div>
+        {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
+      </Card>
+      {old.length > 0 && (
+        <Card title={`Old full copies (${old.length}, ${bytes(old.reduce((t, b) => t + (b.bytes ?? 0), 0))})`}>
+          <p className="small muted" style={{ marginTop: 0 }}>Made before the rolling backup, each one a complete copy. Look inside before deleting; once your rolling backup is up to date you probably don't need them.</p>
+          <CompactList total={old.length} shown={old.length} noun="backups" height={320}>
+            <table className="t"><thead><tr><th>Backup</th><th>Created</th><th>Products</th><th>Size</th><th /></tr></thead><tbody>{old.map((b) => (
+              <tr key={b.name}><td className="mono">{b.name}</td><td>{fmtDate(b.createdAt)}</td><td>{b.products}</td><td>{bytes(b.bytes)}</td>
+                <td className="right"><div className="row" style={{ justifyContent: 'flex-end' }}>
+                  <button className="small" onClick={() => setViewing(b.name)}>See what's inside</button>
+                  <ActionButton className="small" confirm={`Delete ${b.name} (${bytes(b.bytes)})? This can't be undone.`} onClick={async () => { const r = await api(`/backups/${b.name}`, { method: 'DELETE' }); toast(`Deleted, ${bytes(r.freedBytes)} freed`); st.reload(); }}>Delete</ActionButton>
+                </div></td></tr>
+            ))}</tbody></table>
+          </CompactList>
+        </Card>
+      )}
+      {viewing && <BackupContentsModal name={viewing} onClose={() => setViewing(null)} />}
+    </div>
+  );
+}
+
+function BackupContentsModal({ name, onClose }: { name: string; onClose: () => void }) {
+  const st = useApi<any>(`/backups/${encodeURIComponent(name)}/contents`);
+  return (
+    <Modal title={name === 'rolling' ? "What's in your backup" : `What's in ${name}`} onClose={onClose} wide footer={<button onClick={onClose}>Close</button>}>
+      <Async state={st}>{(d) => (
+        <div className="stack">
+          {!d.database.ok && <div className="err">The database in this backup could not be read: {d.database.error}</div>}
+          <div className="kv">
+            <span>Products</span><span>{d.database.products} ({d.database.versions} versions)</span>
+            <span>Listings</span><span>{d.database.listings}</span>
+            <span>Imports</span><span>{d.database.imports}</span>
+            <span>Files</span><span>{d.totalFiles} ({bytes(d.totalBytes)})</span>
+          </div>
+          <div style={{ maxHeight: '45vh', overflow: 'auto' }}>
+            <h4 style={{ margin: '6px 0' }}>Files by folder</h4>
+            <table className="t"><tbody>{d.folders.map((f: any) => <tr key={f.name}><td className="mono small">{f.name}</td><td>{f.files} files</td><td>{bytes(f.bytes)}</td></tr>)}</tbody></table>
+            <h4 style={{ margin: '12px 0 6px' }}>Products ({d.products.length})</h4>
+            <table className="t"><tbody>{d.products.map((p: any, i: number) => <tr key={i}><td>{p.title}</td><td className="small muted">{label(p.type)}</td><td><Pill value={p.status} /></td><td className="small muted">{fmtDate(p.createdAt)}</td></tr>)}</tbody></table>
+          </div>
+        </div>
+      )}</Async>
+    </Modal>
+  );
+}
+
+/**
+ * The application log and the audit trail (owner, 2026-12-05): two buttons on the System tab, each opening a
+ * scrollable pop-up, instead of a tab of their own. Each log loads only while its pop-up is open.
+ */
+function LogButtons() {
+  const [open, setOpen] = useState<'app' | 'audit' | null>(null);
+  return (
+    <Card title="Logs">
+      <p className="small muted" style={{ marginTop: 0 }}>What the app did (application log) and who changed what (audit trail). Secrets are removed from every entry before it is written.</p>
+      <div className="row">
+        <button onClick={() => setOpen('app')}>Application log</button>
+        <button onClick={() => setOpen('audit')}>Audit trail</button>
+      </div>
+      {open === 'app' && <AppLogModal onClose={() => setOpen(null)} />}
+      {open === 'audit' && <AuditModal onClose={() => setOpen(null)} />}
     </Card>
   );
 }
 
-function Logs() {
+function AppLogModal({ onClose }: { onClose: () => void }) {
   const [level, setLevel] = useState('info');
   const logs = useApi<any>(`/logs?level=${level}&limit=300`, { poll: 5000 });
+  return (
+    <Modal title="Application log" onClose={onClose} wide footer={<button onClick={onClose}>Close</button>}>
+      <label className="f" style={{ maxWidth: 220 }}>Show<select value={level} onChange={(e) => setLevel(e.target.value)}><option value="debug">Everything (debug)</option><option value="info">Info and above</option><option value="warn">Warnings and errors</option><option value="error">Errors only</option></select></label>
+      <div style={{ maxHeight: '60vh', overflow: 'auto', marginTop: 8 }}>
+        <Async state={logs}>{(d) => d.entries.length ? d.entries.map((e: any, i: number) => <div key={i} className="small" style={{ borderBottom: '1px solid var(--border)', padding: '4px 0' }}><span className="muted">{fmtDate(e.at)}</span> <Pill value={e.level === 'error' ? 'failed' : e.level === 'warn' ? 'pending' : 'closed'} text={e.level} /> {e.msg} {e.outcome && <Pill value={e.outcome === 'succeeded' ? 'succeeded' : 'failed'} text={e.outcome} />}<div className="mono muted">{Object.entries(e).filter(([k]) => !['at', 'level', 'msg', 'outcome'].includes(k)).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' ')}</div></div>) : <Empty title="No log entries" />}</Async>
+      </div>
+    </Modal>
+  );
+}
+
+function AuditModal({ onClose }: { onClose: () => void }) {
   const audit = useApi<any[]>('/audit?limit=200');
   return (
-    <div className="grid g2">
-      <Card title="Application log" actions={<select value={level} onChange={(e) => setLevel(e.target.value)}><option value="debug">Debug</option><option value="info">Info</option><option value="warn">Warnings</option><option value="error">Errors</option></select>}>
-        <Async state={logs}>{(d) => d.entries.length ? <div style={{ maxHeight: 600, overflow: 'auto' }}>{d.entries.map((e: any, i: number) => <div key={i} className="small" style={{ borderBottom: '1px solid var(--border)', padding: '4px 0' }}><span className="muted">{fmtDate(e.at)}</span> <Pill value={e.level === 'error' ? 'failed' : e.level === 'warn' ? 'pending' : 'closed'} text={e.level} /> {e.msg} {e.outcome && <Pill value={e.outcome === 'succeeded' ? 'succeeded' : 'failed'} text={e.outcome} />}<div className="mono muted">{Object.entries(e).filter(([k]) => !['at', 'level', 'msg', 'outcome'].includes(k)).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' ')}</div></div>)}</div> : <Empty title="No log entries" />}</Async>
-        <p className="small muted">Secrets are removed from every log entry before it is written.</p>
-      </Card>
-      <Card title="Audit trail">
-        <Async state={audit}>{(list) => list.length ? <div style={{ maxHeight: 600, overflow: 'auto' }}><table className="t"><tbody>{list.map((a) => <tr key={a.id}><td className="small muted">{fmtDate(a.at)}</td><td><b>{a.action}</b><div className="small muted">{a.actor} · {a.entity_type} {a.entity_id}</div></td></tr>)}</tbody></table></div> : <Empty title="No audit events yet" />}</Async>
-      </Card>
-    </div>
+    <Modal title="Audit trail" onClose={onClose} wide footer={<button onClick={onClose}>Close</button>}>
+      <div style={{ maxHeight: '60vh', overflow: 'auto' }}>
+        <Async state={audit}>{(list) => list.length ? <table className="t"><tbody>{list.map((a) => <tr key={a.id}><td className="small muted">{fmtDate(a.at)}</td><td><b>{a.action}</b><div className="small muted">{a.actor} · {a.entity_type} {a.entity_id}</div></td></tr>)}</tbody></table> : <Empty title="No audit events yet" />}</Async>
+      </div>
+    </Modal>
   );
 }
 

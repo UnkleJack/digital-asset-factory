@@ -1,6 +1,6 @@
 # 2. First run and navigation
 
-**In this chapter:** start the app, find your way around the sidebar, learn the controls every screen shares, and learn what each "empty" screen means.
+**In this chapter:** start the app, find your way around the start screen and the slim menu, learn the controls every screen shares, and learn what each "empty" screen means.
 
 **Verification:** screens captured from a throwaway copy of the app (VERIFIED). Starting the Dock app from Finder is NOT VERIFIED here (the Constitution says it has not yet been double-clicked from Finder).
 
@@ -29,33 +29,35 @@ There are two ways. Pick one.
 
 **If something goes wrong:** see [Errors and recovery](../E-reference/07-errors-and-recovery.md). The usual two are "Port 4317 is already in use" (another copy is already running: just open the address) and "Chrome was not found".
 
-## The sidebar
+## The start screen and the slim menu
 
-The left sidebar is your map. A green number beside an item is how many things are waiting there.
+The **Dashboard** opens with a start screen: every screen as a big button, in five groups, each with a one-line hint. A green number on a button is how many things are waiting there.
+
+The strip of icons on the left (the **slim menu**) goes to the same screens, in the same groups, from any page. Hover an icon to see its name. The arrow at its top (▶) shows the names beside the icons; ◀ hides them. The app remembers your choice.
 
 | Group | Item | What it is for |
 | --- | --- | --- |
-| (top) | HAPPY DAFFY arcade | Opens the arcade at `/arcade` |
-| | Missions | A checklist that teaches you every screen |
-| | Dashboard | Status at a glance |
-| | Production calendar | Scheduled plans, what ran, what is due for a new edition |
-| **Make** | Research digest | Weekly emailed market research |
+| (top) | Dashboard | The start screen, and status at a glance |
+| **Make** | Product library | Every product; also where you start a new one |
 | | Research & opportunities | Product ideas and their scores |
-| | Product library | Every product; also where you start a new one |
+| | Production calendar | Scheduled plans, what ran, what is due for a new edition |
 | | Imports | Your own pictures and text examples |
-| | Factory floor | Carts that sort approved products into packs |
 | | Templates | Product types, design systems, audiences, themes |
 | | Production jobs | The background steps, for when something seems stuck |
-| | QA results | The automatic checks |
-| **Sell** | Batch approval | Where you approve or reject |
+| **Review** | Batch approval | Where you approve or reject |
 | | Rework | Everything that failed or was sent back |
-| | Notes for the AI | What you have told the AI, and the repeat problems it learned |
-| | Marketplace listings | Listing drafts per marketplace |
+| | QA results | The automatic checks |
+| | Factory floor | Carts that sort approved products into packs |
+| **Sell** | Marketplace listings | Listing drafts per marketplace |
 | | Publishing status | Export packages and recorded publications |
-| | Analytics | Sales numbers and recommendations |
-| **System** | Settings & integrations | Keys, options, backups, logs |
+| | Analytics | Sales numbers, charts and recommendations |
+| **Learn** | Missions | A checklist that teaches you every screen |
+| | Research digest | Weekly emailed market research |
+| | Notes for the AI | What you have told the AI, and the repeat problems it learned |
+| | HAPPY DAFFY arcade | Opens the arcade at `/arcade` |
+| **Settings** | Settings & integrations | Keys, options, backups, logs |
 
-Each screen is a chapter in [Part B](../README.md#chapters-planned-structure). There are also two **sub-pages** with no sidebar entry: the **product page** (click any product title) and the **batch review page** (click a batch name).
+Each screen is a chapter in [Part B](../README.md#chapters-planned-structure). There are also two **sub-pages** with no menu entry: the **product page** (click any product title) and the **batch review page** (click a batch name).
 
 ## Controls every screen shares
 
@@ -83,8 +85,8 @@ A screen with nothing on it is rarely broken. Use this table.
 | Factory floor: empty carts | Nothing approved has landed here yet. | Approve products in Batch approval. |
 | Publishing: "Nothing to publish yet" | No listing exists, or none is approved. | Approve a listing first. |
 | Analytics: "No sales data yet" | You have not entered or imported any numbers. | See [Analytics](../B-screens/17-analytics.md). |
-| Dashboard banner "AI text generation is not active" | No text AI key works. Products use the built-in library. | Add a key in Settings → AI providers if you want AI-written text. |
-| Banner "Google Chrome was not found" | PDFs cannot be made. | Install Chrome or set its path in Settings → Rendering. |
+| Dashboard banner "AI text generation is not active" | No text AI key works. Products use the built-in library. | Add a key in Settings → AI if you want AI-written text. |
+| Banner "Google Chrome was not found" | PDFs cannot be made. | Install Chrome or set its path in Settings → Making → Rendering. |
 | Header "The app server is not responding" | The app stopped or crashed. | Restart it from Terminal. |
 
 The last two are genuine problems. The rest are the app waiting for you to do something.
