@@ -181,8 +181,10 @@ function ObjectFields({ value, onChange, path }: { value: any; onChange: (v: any
 
 const SELECT_OPTIONS: Record<string, string[]> = {
   textProvider: ['nvidia', 'gemini', 'openrouter', 'cerebras', 'mistral', 'github', 'together', 'groq', 'huggingface', 'anthropic', 'deterministic'],
-  imageProvider: ['pollinations', 'together', 'huggingface', 'gemini', 'openai', 'replicate', 'fal', 'grok', 'none'],
+  imageProvider: ['cloudflare', 'pollinations', 'together', 'huggingface', 'gemini', 'openai', 'replicate', 'fal', 'grok', 'none'],
   unconfiguredPolicy: ['deterministic', 'fail'],
+  // Generation → Cloudflare: what happens when the free daily Neurons run out (owner, 2026-12-11).
+  atDailyCap: ['wait', 'use_backups'],
   effort: ['low', 'medium', 'high', 'xhigh', 'max'],
   quality: ['low', 'medium', 'high'],
   aiDisclosure: ['art_only', 'art_and_text'],
@@ -197,7 +199,10 @@ const OPTION_LABELS: Record<string, string> = {
   art_only: 'Etsy AI disclosure: only when AI made the artwork',
   art_and_text: 'Etsy AI disclosure: also when AI wrote the page text',
   ...AI_PROVIDER_LABELS,
+  cloudflare: 'Cloudflare Workers AI (FLUX.1 schnell, free daily allowance, pictures you may sell)',
   pollinations: 'Pollinations.ai (FLUX / SD, 100% Free, no key)',
+  wait: 'Wait for the 00:00 UTC reset (no backups)',
+  use_backups: 'Move on to the image backups',
   together: 'Together AI (FLUX / SDXL, free / fast)',
   huggingface: 'Hugging Face (FLUX / SD, free tier)',
   gemini: 'Google Gemini / Imagen (free tier)',
@@ -242,6 +247,7 @@ const AI_KEYS: Record<string, string> = {
   mistral_api_key: 'Mistral (text, free tier — terms have been changing)',
   github_models_token: 'GitHub Models (text, free daily allowance; a token with "Models: read")',
   huggingface_token: 'Hugging Face (text & images, free tier)',
+  cloudflare_api_token: 'Cloudflare Workers AI (images, free daily allowance; a token with "Workers AI" permission, plus the account ID in Settings → AI → Generation → Cloudflare)',
   anthropic_api_key: 'Anthropic (text, paid — a backup only if "allow paid fallback" is on)',
   openai_api_key: 'OpenAI (images / DALL-E, paid)',
   replicate_api_key: 'Replicate (images, paid/metered)',

@@ -17,6 +17,7 @@ import {
   TogetherImageProvider,
   HuggingFaceImageProvider,
   PollinationsImageProvider,
+  CloudflareImageProvider,
   OpenRouterImageProvider,
   LocalImageProvider,
   RoutedImageProvider,
@@ -88,7 +89,7 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
     renderer: makeRenderer(),
     clock: opts.clock ?? systemClock,
     providers: (() => {
-      // Image providers (9 total, including free Pollinations)
+      // Image providers (11 total, including free Pollinations and Cloudflare's free daily allowance)
       const openAiImage = new OpenAIImageProvider(() => secrets.get('openai_api_key'), () => settings.get('generation').openai);
       const replicateImage = new ReplicateImageProvider(() => secrets.get('replicate_api_key'), () => settings.get('generation').replicate);
       const falImage = new FalImageProvider(() => secrets.get('fal_api_key'), () => settings.get('generation').fal);
@@ -97,6 +98,7 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
       const togetherImage = new TogetherImageProvider(() => secrets.get('together_api_key'), () => settings.get('generation').togetherImage);
       const hfImage = new HuggingFaceImageProvider(() => secrets.get('huggingface_token'), () => settings.get('generation').huggingfaceImage);
       const pollinationsImage = new PollinationsImageProvider(() => settings.get('generation').pollinations);
+      const cloudflareImage = new CloudflareImageProvider(() => secrets.get('cloudflare_api_token'), () => settings.get('generation').cloudflare);
       const openRouterImage = new OpenRouterImageProvider(() => secrets.get('openrouter_api_key'), () => settings.get('generation').openrouter);
       const localImage = new LocalImageProvider();
 
@@ -109,6 +111,7 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
         together: togetherImage,
         huggingface: hfImage,
         pollinations: pollinationsImage,
+        cloudflare: cloudflareImage,
         openrouter: openRouterImage,
         local: localImage,
       };
@@ -122,6 +125,7 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
         (from, err) => log.warn('Image provider failed; trying the next backup provider', { provider: from, err: (err as Error)?.message ?? String(err) }),
         () => settings.get('generation').allowPaidFallback,
         imagePacer,
+        (id) => id === 'cloudflare' && settings.get('generation').cloudflare.atDailyCap === 'wait',
       );
 
       // Text providers (10 total, including origin/main's gemini/mistral/github/huggingface)
@@ -169,6 +173,7 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
         imageTogether: togetherImage,
         imageHuggingFace: hfImage,
         imagePollinations: pollinationsImage,
+        imageCloudflare: cloudflareImage,
         imageOpenRouter: openRouterImage,
         imageLocal: localImage,
       };

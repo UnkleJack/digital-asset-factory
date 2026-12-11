@@ -165,8 +165,11 @@ export const SettingsSchema = z.object({
     // production. Free-tier providers first; Anthropic last since it's pay-per-use.
     // Owner's order (2026-11-04): NVIDIA first, and Groq is a late backup, never the first one.
     fallbackOrder: z.array(z.enum(['anthropic', 'openrouter', 'groq', 'nvidia', 'cerebras', 'together', 'gemini', 'mistral', 'github', 'huggingface'])).default(['nvidia', 'gemini', 'openrouter', 'cerebras', 'mistral', 'github', 'together', 'groq', 'huggingface', 'anthropic']),
-    imageProvider: z.enum(['openai', 'gemini', 'together', 'huggingface', 'pollinations', 'replicate', 'fal', 'grok', 'openrouter', 'local', 'none']).default('openai'),
-    imageFallbackOrder: z.array(z.enum(['openai', 'gemini', 'together', 'huggingface', 'pollinations', 'replicate', 'fal', 'grok', 'openrouter', 'local'])).default(['gemini', 'together', 'huggingface', 'pollinations', 'openai', 'replicate', 'fal', 'grok', 'local']),
+    imageProvider: z.enum(['openai', 'cloudflare', 'gemini', 'together', 'huggingface', 'pollinations', 'replicate', 'fal', 'grok', 'openrouter', 'local', 'none']).default('openai'),
+    // Cloudflare first among the backups (2026-12-11): free daily allowance and pictures you may sell. It is skipped
+    // until it has a token and an account ID. A saved order from before keeps what it saved; pick Cloudflare as the
+    // first choice in Settings → AI → Generation to use it.
+    imageFallbackOrder: z.array(z.enum(['openai', 'cloudflare', 'gemini', 'together', 'huggingface', 'pollinations', 'replicate', 'fal', 'grok', 'openrouter', 'local'])).default(['cloudflare', 'gemini', 'together', 'huggingface', 'pollinations', 'openai', 'replicate', 'fal', 'grok', 'local']),
     allowPaidFallback: z.boolean().default(false),
     // Spreads calls out to stay inside free-tier limits. dailyCallLimits: per provider, 0 or absent = no app limit.
     // Defaults sit just under what the free tiers allowed when checked (Groq ~1,000/day per model, OpenRouter free models ~50/day without credit).
@@ -307,6 +310,20 @@ export const SettingsSchema = z.object({
       model: z.string().min(1).default('black-forest-labs/FLUX.1-schnell'),
       baseUrl: z.url().default('https://router.huggingface.co/hf-inference/models'),
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
+      maxRetries: z.number().int().min(0).max(6).default(2),
+    }).prefault({}),
+    // Cloudflare Workers AI pictures (owner, 2026-12-11). Model is fixed to FLUX.1 [schnell] (Apache 2.0, sellable
+    // output); FLUX.1 [dev] is non-commercial and must not be used. Free plan: 10,000 Neurons a day, back at 00:00 UTC.
+    // The model takes only a prompt and a step count and returns a square JPEG; portrait pages fit it with white space.
+    cloudflare: z.object({
+      // The 32-character account ID from the Cloudflare dashboard (not secret). The API token is saved with the keys.
+      accountId: z.string().trim().regex(/^([0-9a-f]{32})?$/i, 'A Cloudflare account ID is 32 letters and digits (0-9, a-f).').default(''),
+      // Diffusion steps, 1 to 8. Each step costs 9.6 Neurons on top of 4.8 per 512x512 tile (pricing page, 2026-12-11).
+      steps: z.number().int().min(1).max(8).default(4),
+      // 'wait': when the day's free Neurons run out, jobs wait for 00:00 UTC instead of moving to the backups.
+      atDailyCap: z.enum(['wait', 'use_backups']).default('wait'),
+      baseUrl: z.url().default('https://api.cloudflare.com/client/v4'),
+      timeoutMs: z.number().int().min(5000).max(600000).default(120000),
       maxRetries: z.number().int().min(0).max(6).default(2),
     }).prefault({}),
     pollinations: z.object({

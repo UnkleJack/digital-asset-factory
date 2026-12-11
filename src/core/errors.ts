@@ -55,6 +55,12 @@ export class ProviderError extends AppError {
    * Jobs and waiting review notes don't try again before it (jobs/queue.ts, approval/reasonQueue.ts).
    */
   retryAt?: string;
+  /**
+   * The provider's free daily allowance is used up (Cloudflare's 10,000 Neurons, error 3036), as opposed to a
+   * short rest after too many calls. It comes back at `retryAt`. The image router can wait for it instead of
+   * moving on to a backup (Settings → AI → Generation → Cloudflare → At daily cap).
+   */
+  dailyCap?: boolean;
   constructor(provider: string, kind: ProviderErrorKind, message: string, cause?: unknown) {
     super(`provider_${kind}`, `${provider}: ${message}`, {
       httpStatus: kind === 'unconfigured' ? 424 : 502,

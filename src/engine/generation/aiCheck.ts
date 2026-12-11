@@ -16,7 +16,7 @@ import { encodePng } from './png.ts';
  * read the red square correctly in 1.6 s.
  */
 
-export const FREE_IMAGE_AIS = ['gemini', 'together', 'huggingface', 'pollinations', 'openrouter'] as const;
+export const FREE_IMAGE_AIS = ['cloudflare', 'gemini', 'together', 'huggingface', 'pollinations', 'openrouter'] as const;
 type FreeImageAi = (typeof FREE_IMAGE_AIS)[number];
 
 /** Picture-reading models seen working in a live check, tried alongside whatever is chosen in Settings. */
@@ -41,11 +41,26 @@ export interface AiCheckRow {
   checked_at: string;
 }
 
-const LABEL: Record<FreeImageAi, string> = { gemini: 'Gemini', together: 'Together', huggingface: 'Hugging Face', pollinations: 'Pollinations', openrouter: 'OpenRouter' };
+const LABEL: Record<FreeImageAi, string> = { cloudflare: 'Cloudflare', gemini: 'Gemini', together: 'Together', huggingface: 'Hugging Face', pollinations: 'Pollinations', openrouter: 'OpenRouter' };
 
 function imageProviderOf(app: App, id: FreeImageAi): ImageProvider | undefined {
   const p = app.providers;
-  return { gemini: p.imageGemini, together: p.imageTogether, huggingface: p.imageHuggingFace, pollinations: p.imagePollinations, openrouter: p.imageOpenRouter }[id];
+  return { cloudflare: p.imageCloudflare, gemini: p.imageGemini, together: p.imageTogether, huggingface: p.imageHuggingFace, pollinations: p.imagePollinations, openrouter: p.imageOpenRouter }[id];
+}
+
+/**
+ * What one Cloudflare picture of this size costs from the free 10,000 Neurons a day, by the published rate
+ * (4.8 Neurons per 512x512 tile, 9.6 per step; pricing page read 2026-12-11). An estimate from the price table,
+ * not Cloudflare's own count, which only its dashboard shows.
+ */
+export function cloudflareNeurons(width: number, height: number, steps: number): number {
+  const tiles = Math.ceil(width / 512) * Math.ceil(height / 512);
+  return Math.round((tiles * 4.8 + steps * 9.6) * 10) / 10;
+}
+
+function cloudflareCostNote(width: number, height: number, steps: number): string {
+  const n = cloudflareNeurons(width, height, steps);
+  return `by Cloudflare's price list that is about ${n} Neurons at ${steps} steps, so about ${Math.floor(10_000 / n)} pictures a day on the free plan (check the real count in the Cloudflare dashboard)`;
 }
 
 function withLimit<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -75,6 +90,7 @@ async function checkImage(app: App, id: FreeImageAi): Promise<Omit<AiCheckRow, '
     const an = await app.renderer.analyzePng(r.png).catch(() => null);
     const blank = an ? an.lightRatio > 0.995 || an.darkRatio > 0.995 : false;
     const notes = [`${dims.width} × ${dims.height} px in ${(ms / 1000).toFixed(1)} s`];
+    if (id === 'cloudflare') notes.push(cloudflareCostNote(dims.width, dims.height, app.settings.get('generation').cloudflare.steps));
     if (id === 'pollinations') notes.push('without a Pollinations key its pictures carry a "pollinations.ai" mark, so they are not fit to sell');
     return blank
       ? { kind: 'image', provider: id, model: r.model, ok: false, outcome: 'failed', ms, detail: 'The picture came back blank.', width: dims.width, height: dims.height, bytes: r.png.length }

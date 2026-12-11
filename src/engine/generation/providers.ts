@@ -192,6 +192,7 @@ export const SECRET_KEY_LINKS: Partial<Record<SecretName, { url: string; free: b
   gemini_api_key: { url: 'https://aistudio.google.com/app/apikey', free: true },
   grok_api_key: { url: 'https://console.x.ai/', free: false },
   huggingface_token: { url: 'https://huggingface.co/settings/tokens', free: true },
+  cloudflare_api_token: { url: 'https://dash.cloudflare.com/profile/api-tokens', free: true },
   gumroad_token: { url: 'https://app.gumroad.com/settings/advanced', free: true },
   tavily_api_key: { url: 'https://app.tavily.com', free: true },
   exa_api_key: { url: 'https://dashboard.exa.ai/api-keys', free: true },
@@ -440,12 +441,13 @@ const TEMPORARY_KINDS: ReadonlySet<string> = new Set(['rate_limit', 'timeout', '
  * (a rest after a rate limit, an outage) or needs them (a bad key, no credits, a model that's gone).
  */
 export function whatToDo(id: string, err: unknown, opts: { freeAt?: string | null; timeZone?: string } = {}): { temporary: boolean; todo: string } {
-  const label = id === 'anthropic' ? 'Anthropic' : (TEXT_PROVIDER_META as Record<string, { label: string; keysUrl: string }>)[id]?.label ?? id;
+  const label = providerLabel(id);
   const keysUrl = (TEXT_PROVIDER_META as Record<string, { keysUrl: string }>)[id]?.keysUrl?.replace(/^https:\/\//, '');
   const e = err instanceof ProviderError ? err : null;
   const msg = err instanceof Error ? err.message : String(err);
   const when = opts.freeAt ? `after ${clockTime(opts.freeAt, opts.timeZone)}` : null;
   if (e?.kind === 'rate_limit') {
+    if (e.dailyCap) return { temporary: true, todo: `${label} used up today's free allowance. Nothing to do: it's used again ${when ?? 'after 00:00 UTC'}.` };
     if (/today's limit/.test(msg)) return { temporary: true, todo: `${label} used up the daily cap set in Settings → Generation → pacing. Nothing to do: it's used again ${when ?? 'tomorrow'}.` };
     return { temporary: true, todo: `${label} is resting after too many calls. Nothing to do: it's tried again ${when ?? 'in a few minutes'}.` };
   }
@@ -472,15 +474,24 @@ export function whatToDo(id: string, err: unknown, opts: { freeAt?: string | nul
  * Hugging Face's "buy credits" made a job fail for good while NVIDIA was only resting for ten minutes. When
  * every temporary failure says when it's free again, retryAt is the earliest of those times.
  */
+/** A provider's name for people: the text providers' labels, plus the providers that only make pictures. */
+function providerLabel(id: string): string {
+  if (id === 'anthropic') return 'Anthropic';
+  if (id === 'cloudflare') return 'Cloudflare';
+  if (id === 'pollinations') return 'Pollinations';
+  return (TEXT_PROVIDER_META as Record<string, { label: string }>)[id]?.label ?? id;
+}
+
 export function allProvidersFailed(failures: { id: string; err: unknown }[], lastErr: unknown, opts: { freeAt?: (id: string) => string | null; timeZone?: string } = {}): ProviderError {
-  const label = (id: string) => (id === 'anthropic' ? 'Anthropic' : (TEXT_PROVIDER_META as Record<string, { label: string }>)[id]?.label ?? id);
+  const label = providerLabel;
   const reason = (id: string, err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
     const own = msg.startsWith(`${id}: `) ? msg.slice(id.length + 2) : msg;
     return own.length > 160 ? `${own.slice(0, 157)}...` : own;
   };
   const lines = failures.map((f) => `${label(f.id)}: ${reason(f.id, f.err)}`);
-  const advice = failures.map((f) => ({ ...f, freeAt: opts.freeAt?.(f.id) ?? null })).map((f) => ({ ...f, ...whatToDo(f.id, f.err, { freeAt: f.freeAt, timeZone: opts.timeZone }) }));
+  const ownRetryAt = (err: unknown) => (err instanceof ProviderError ? err.retryAt ?? null : null);
+  const advice = failures.map((f) => ({ ...f, freeAt: opts.freeAt?.(f.id) ?? ownRetryAt(f.err) })).map((f) => ({ ...f, ...whatToDo(f.id, f.err, { freeAt: f.freeAt, timeZone: opts.timeZone }) }));
   const temporary = advice.filter((a) => a.temporary);
   const last = lastErr instanceof ProviderError ? lastErr : null;
   const tempKind = temporary.find((a) => a.err instanceof ProviderError && a.err.kind === 'rate_limit') ? 'rate_limit' : (temporary[0]?.err as ProviderError | undefined)?.kind;
@@ -1341,6 +1352,111 @@ export class PollinationsImageProvider implements ImageProvider {
   }
 }
 
+/** Cloudflare's FLUX.1 [schnell]. Apache 2.0, so its pictures may be sold. Never FLUX.1 [dev] (non-commercial). */
+export const CLOUDFLARE_IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+/** Cloudflare's input schema caps the prompt at 2048 characters (read 2026-12-11). */
+const CLOUDFLARE_MAX_PROMPT = 2048;
+
+/** The next 00:00 UTC after `now`, when Cloudflare's free daily Neurons come back. */
+export function nextUtcMidnight(now = Date.now()): string {
+  const d = new Date(now);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString();
+}
+
+/**
+ * Cloudflare Workers AI (owner, 2026-12-11: a free picture maker whose output can be sold).
+ * POST {baseUrl}/accounts/{accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell with { prompt, steps };
+ * the reply is { result: { image: base64 JPEG }, success, errors }. The model takes no size, so every size
+ * request gets the same square picture, and the page layout fits it.
+ * Free plan: 10,000 Neurons a day, reset 00:00 UTC; past that Cloudflare answers HTTP 429 with error 3036.
+ * That is thrown as a rate limit marked dailyCap, with retryAt at the reset, and is not retried here.
+ */
+export class CloudflareImageProvider implements ImageProvider {
+  readonly id = 'cloudflare';
+  private getToken: () => Promise<string | null>;
+  private cfg: () => Settings['generation']['cloudflare'];
+  private sleep: (ms: number) => Promise<void>;
+  private now: () => number;
+
+  constructor(getToken: () => Promise<string | null>, cfg: () => Settings['generation']['cloudflare'], sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), now = () => Date.now()) {
+    this.getToken = getToken;
+    this.cfg = cfg;
+    this.sleep = sleep;
+    this.now = now;
+  }
+
+  async isConfigured(): Promise<boolean> {
+    return !!this.cfg().accountId && !!(await this.getToken());
+  }
+
+  model(): string {
+    return CLOUDFLARE_IMAGE_MODEL;
+  }
+
+  async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
+    const token = await this.getToken();
+    const cfg = this.cfg();
+    if (!token) throw new ProviderError('cloudflare', 'unconfigured', 'No Cloudflare API token is saved (Settings → AI providers and keys).');
+    if (!cfg.accountId) throw new ProviderError('cloudflare', 'unconfigured', 'No Cloudflare account ID is saved (Settings → AI → Generation → Cloudflare).');
+    let lastErr: ProviderError | null = null;
+    for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
+      if (attempt > 0) await this.sleep(Math.min(60_000, 2000 * 2 ** attempt));
+      try {
+        return await this.once(token, cfg, req.prompt);
+      } catch (err) {
+        lastErr = err instanceof ProviderError ? err : new ProviderError('cloudflare', 'server', String(err), err);
+        // The day's allowance won't come back in a few seconds: asking again only adds failed calls.
+        if (lastErr.errorClass !== 'transient' || lastErr.kind === 'invalid_output' || lastErr.dailyCap) break;
+      }
+    }
+    throw lastErr!;
+  }
+
+  private async once(token: string, cfg: Settings['generation']['cloudflare'], prompt: string): Promise<ImageResult> {
+    const url = `${cfg.baseUrl.replace(/\/$/, '')}/accounts/${encodeURIComponent(cfg.accountId)}/ai/run/${CLOUDFLARE_IMAGE_MODEL}`;
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ prompt: prompt.slice(0, CLOUDFLARE_MAX_PROMPT), steps: cfg.steps }),
+        signal: AbortSignal.timeout(cfg.timeoutMs),
+      });
+    } catch (err) {
+      const name = (err as Error)?.name;
+      if (name === 'TimeoutError' || name === 'AbortError') throw new ProviderError('cloudflare', 'timeout', 'The image request timed out.', err);
+      throw new ProviderError('cloudflare', 'connection', 'Could not reach Cloudflare.', err);
+    }
+    const text = await res.text();
+    let body: { result?: { image?: string } | null; success?: boolean; errors?: { code?: number; message?: string }[] } = {};
+    try {
+      body = JSON.parse(text);
+    } catch {
+      if (res.ok) throw new ProviderError('cloudflare', 'invalid_output', 'Cloudflare returned a non-JSON response.');
+    }
+    const errors = Array.isArray(body.errors) ? body.errors : [];
+    const said = errors.map((e) => [e.code, e.message].filter((x) => x !== undefined && x !== '').join(': ')).join('; ') || text.slice(0, 200);
+    if (errors.some((e) => e.code === 3036) || /daily free allocation/i.test(said)) {
+      const err = new ProviderError('cloudflare', 'rate_limit', `used up today's free allowance of 10,000 Neurons. It comes back at 00:00 UTC. (Cloudflare said: ${said.slice(0, 160)})`);
+      err.retryAt = nextUtcMidnight(this.now());
+      err.dailyCap = true;
+      throw err;
+    }
+    if (!res.ok || body.success === false) {
+      if (res.status === 401 || res.status === 403) throw new ProviderError('cloudflare', 'auth', `Cloudflare refused the token or account ID. Check that the token has the "Workers AI" permission and the account ID matches. (${said.slice(0, 160)})`);
+      if (res.status === 429) throw new ProviderError('cloudflare', 'rate_limit', said);
+      if (res.status >= 500) throw new ProviderError('cloudflare', 'server', said);
+      throw new ProviderError('cloudflare', 'bad_request', `HTTP ${res.status}: ${said}`);
+    }
+    const b64 = body.result?.image;
+    if (!b64) throw new ProviderError('cloudflare', 'invalid_output', 'The Cloudflare response contained no image data.');
+    const buf = Buffer.from(b64, 'base64');
+    const measured = imageSize(buf);
+    if (!measured) throw new ProviderError('cloudflare', 'invalid_output', 'The returned image format is not valid.');
+    return { png: buf, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: CLOUDFLARE_IMAGE_MODEL };
+  }
+}
+
 const OPENROUTER_IMAGE_SIZES = { portrait: '1024x1536', square: '1024x1024', landscape: '1536x1024' } as const;
 
 export class OpenRouterImageProvider implements ImageProvider {
@@ -1488,7 +1604,7 @@ export class LocalImageProvider implements ImageProvider {
 }
 
 export const IMAGE_PROVIDER_IDS = [
-  'openai', 'gemini', 'together', 'huggingface', 'pollinations', 'replicate', 'fal', 'grok', 'openrouter', 'local'
+  'openai', 'cloudflare', 'gemini', 'together', 'huggingface', 'pollinations', 'replicate', 'fal', 'grok', 'openrouter', 'local'
 ] as const;
 export type AiImageProviderId = (typeof IMAGE_PROVIDER_IDS)[number];
 
@@ -1496,9 +1612,28 @@ export const PAID_IMAGE_PROVIDERS: readonly AiImageProviderId[] = ['openai', 're
 
 export class ImagePacer {
   private cooldowns = new Map<string, number>();
+  private caps = new Map<string, ProviderError>();
 
   rateLimited(provider: string, cooldownMs = 60_000): void {
     this.cooldowns.set(provider, Date.now() + cooldownMs);
+  }
+
+  /** The provider's free daily allowance ran out: hold it until the error's retryAt (the reset), not one minute. */
+  capped(provider: string, err: ProviderError): void {
+    const until = err.retryAt ? new Date(err.retryAt).getTime() : NaN;
+    this.cooldowns.set(provider, Number.isFinite(until) ? until : Date.now() + 60_000);
+    this.caps.set(provider, err);
+  }
+
+  /** The daily-cap error a held provider is waiting out, or null when it isn't held for its daily cap. */
+  capOf(provider: string): ProviderError | null {
+    const err = this.caps.get(provider);
+    if (!err) return null;
+    if (!this.blocked(provider)) {
+      this.caps.delete(provider);
+      return null;
+    }
+    return err;
   }
 
   blocked(provider: string): string | null {
@@ -1506,6 +1641,7 @@ export class ImagePacer {
     if (!until) return null;
     if (Date.now() >= until) {
       this.cooldowns.delete(provider);
+      this.caps.delete(provider);
       return null;
     }
     const secs = Math.ceil((until - Date.now()) / 1000);
@@ -1519,8 +1655,15 @@ export class RoutedImageProvider implements ImageProvider {
   private fallbackOrder: () => readonly AiImageProviderId[];
   private onFallback: (from: string, err: unknown) => void;
   private allowPaidFallback: () => boolean;
+  private waitAtDailyCap: (id: string) => boolean;
   readonly pacer: ImagePacer | null;
 
+  /**
+   * waitAtDailyCap: when this provider's free daily allowance is used up, stop and wait for its reset (the error
+   * carries retryAt, so the job queue waits until then) instead of moving on to the backups. Owner, 2026-12-11:
+   * a backup like Pollinations stamps its name on pictures, so running out of free Cloudflare pictures for the day
+   * should pause the work, while an outage at Cloudflare still moves on to the backups.
+   */
   constructor(
     providers: Partial<Record<AiImageProviderId, ImageProvider>>,
     activeId: () => AiImageProviderId,
@@ -1528,7 +1671,9 @@ export class RoutedImageProvider implements ImageProvider {
     onFallback: (from: string, err: unknown) => void = () => {},
     allowPaidFallback: () => boolean = () => false,
     pacer: ImagePacer | null = null,
+    waitAtDailyCap: (id: string) => boolean = () => false,
   ) {
+    this.waitAtDailyCap = waitAtDailyCap;
     this.pacer = pacer;
     this.providers = providers;
     this.activeId = activeId;
@@ -1559,7 +1704,10 @@ export class RoutedImageProvider implements ImageProvider {
       tried++;
       const held = this.pacer?.blocked(p.id);
       if (held) {
+        const cap = this.pacer?.capOf(p.id);
+        if (cap && this.waitAtDailyCap(p.id)) throw cap;
         lastErr = new ProviderError(p.id, 'rate_limit', `skipped: ${held}`);
+        if (cap?.retryAt) (lastErr as ProviderError).retryAt = cap.retryAt;
         failures.push({ id: p.id, err: lastErr });
         this.onFallback(p.id, lastErr);
         continue;
@@ -1569,7 +1717,10 @@ export class RoutedImageProvider implements ImageProvider {
         return { ...res, provider: res.provider ?? p.id, servedByFallback: res.servedByFallback || p !== this.active() };
       } catch (err) {
         if (err instanceof ProviderError && err.kind === 'invalid_output') throw err;
-        if (err instanceof ProviderError && (err.kind === 'rate_limit' || err.kind === 'budget_exceeded')) {
+        if (err instanceof ProviderError && err.dailyCap) {
+          this.pacer?.capped(p.id, err);
+          if (this.waitAtDailyCap(p.id)) throw err;
+        } else if (err instanceof ProviderError && (err.kind === 'rate_limit' || err.kind === 'budget_exceeded')) {
           this.pacer?.rateLimited(p.id);
         }
         lastErr = err;
