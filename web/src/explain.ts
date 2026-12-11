@@ -77,6 +77,7 @@ export const FIELD_HINTS: Record<string, string> = {
   'packing.cooldownDays': 'Days a product waits before going into another pack with mostly the same tags.',
   'packing.staleHours': 'A pack in progress older than this is finished (if big enough) or emptied when the app sorts the waiting ones.',
   'packing.autoBuild': 'Finish a full pack straight away. It still goes through QA and your Batch approval.',
+  'packing.autoUnjam': 'When all packs in progress are taken and approved products still wait, make room by itself: finish the fullest pack that has enough products, or empty the smallest one if the waiting products would make a bigger pack.',
   'packing.marketplaces': 'Which marketplaces a finished pack gets listings for, one per line (etsy, gumroad, generic).',
   'marketplaces.fees.etsy.listingFeeCents': 'Paid once per listing (and again when it renews), in cents. 20 = $0.20.',
   'marketplaces.fees.etsy.transactionPercent': "Etsy's share of each sale price, in percent.",

@@ -18,6 +18,8 @@ Only **approved** products get in, and only once any QA warnings are accepted. N
 
 ## 5. Understand the interface
 
+**New on 2026-12-11:** Related kinds share a pack (for example a geometric pattern book can join a coloring pack, and a weekly meal plan a home organization pack). When every slot is full and products are waiting, the break (or **☕ Sort the waiting ones now**) makes room by itself: it packs the fullest pack that has reached its minimum, or, if none has, empties the smallest pack when a bigger group is waiting (turn this off in Settings → Making → Packing → Auto unjam). A waiting product now says which pack came closest and what it is missing, with a **Put in pack N** button.
+
 **New on 2026-12-06:** Plain words: **pack in progress** (was cart), **waiting to be packed** (was backlog), **still being made** (was on the conveyor). **How the factory floor works** explains the four steps with your numbers. Buttons: **↻ Pack from best sellers**, **☕ Sort the waiting ones now**, **New pack**.
 - **Status strip:** "N on the conveyor" (still being made), "N of 6 carts in use", "N waiting in the backlog", and the pack settings with a **change** link.
 - **Top buttons:** **Remix winners** (opens a cart around a tag your best sellers share but have never been packed under), **Take a break now** (re-sorts the backlog now; normally only when nothing is being made), **New cart** (name optional, up to 6 tag chips).

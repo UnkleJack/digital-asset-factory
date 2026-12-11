@@ -224,6 +224,17 @@ export async function runDeliverableQa(app: AppContext, versionId: string): Prom
   const artNoProv = art.filter((a) => typeof a.provenance.generator !== 'string').map((a) => a.rel_path);
   add('provenance', 'hard', provOk && artNoProv.length === 0, provOk && !artNoProv.length ? `Provenance recorded for content and ${art.length} artwork file(s)` : 'Missing provenance metadata', { content: provOk, artwork: artNoProv });
 
+  // Two artwork files with the same bytes mean a buyer gets the same page twice. Made-by-the-Factory art must never repeat;
+  // a repeat among imported or hand-drawn files is only a warning, since the owner may have meant it.
+  const bySum = new Map<string, string[]>();
+  for (const a of art.filter((x) => x.role === 'deliverable')) bySum.set(a.sha256, [...(bySum.get(a.sha256) ?? []), basename(a.rel_path)]);
+  const repeats = [...bySum.entries()].filter(([, names]) => names.length > 1);
+  if (art.length > 1) {
+    const repeatedProcedural = repeats.some(([sum]) => art.some((a) => a.sha256 === sum && String(a.provenance.generator ?? '').startsWith('procedural-')));
+    add('artwork_unique', repeatedProcedural ? 'hard' : 'warning', repeats.length === 0,
+      repeats.length ? `The same picture appears more than once: ${repeats.map(([, n]) => n.join(' = ')).join('; ')}` : 'Every artwork file is different', repeats.map(([, n]) => n));
+  }
+
   const aiImages = art.filter((a) => a.kind === 'artwork_png');
   if (aiImages.length && !def.colourArtwork) {
     const issues: string[] = [];

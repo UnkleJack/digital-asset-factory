@@ -25,7 +25,7 @@ export function Packing() {
         sub="Turns approved products into bundles (packs) of similar items, to sell together."
         actions={<>
           <ActionButton onClick={run('/packing/remix', (r) => `New pack started around "${r.tag.tag}" with ${r.added} item(s)`)} title="Start a pack around a tag your best sellers share but haven't been packed under">↻ Pack from best sellers</ActionButton>
-          <ActionButton onClick={run('/packing/break', (r) => `Sorted: ${r.placed} placed in packs, ${r.sealed.length} pack(s) finished, ${r.stillWaiting} still waiting`)} title="Try again now to place the products waiting to be packed (with a looser match), even if products are still being made. The app does this by itself whenever nothing is being made.">☕ Sort the waiting ones now</ActionButton>
+          <ActionButton onClick={run('/packing/break', (r) => `Sorted: ${r.placed} placed in packs, ${r.sealed.length} pack(s) finished${r.dissolved.length ? `, ${r.dissolved.length} emptied` : ''}, ${r.stillWaiting} still waiting`)} title="Try again now to place the products waiting to be packed (with a looser match), even if products are still being made. The app does this by itself whenever nothing is being made.">☕ Sort the waiting ones now</ActionButton>
           <button className="primary" onClick={() => setOpening(true)}>New pack</button>
         </>}
       />
@@ -74,9 +74,10 @@ function HowItWorks({ d }: { d: any }) {
       <summary><b>How the factory floor works</b></summary>
       <ol>
         <li>You <b>approve</b> a product in <Link to="/batches">Batch approval</Link> (with any warnings accepted). Only approved products come here.</li>
-        <li>It goes into a <b>pack in progress</b> with products that share its tags: theme, audience, season, style. Up to {d.slots} packs are in progress at once.</li>
+        <li>It goes into a <b>pack in progress</b> with products that share its tags: theme, audience, season, style. Related kinds count as a match (for example mandalas and geometric patterns both fit a coloring pack). Up to {d.slots} packs are in progress at once.</li>
         <li>When a pack reaches {d.settings.targetSize} products, it is <b>finished</b>{d.settings.autoBuild ? ' by itself' : ' when you press Pack it'}: it becomes one <b>bundle</b> product, which goes to Batch approval. Once you approve that, it's ready to list and sell.</li>
-        <li>A product that fits no pack is <b>waiting to be packed</b>. When nothing is being made, the app tries again with a looser match, and puts leftovers into a mixed pack.</li>
+        <li>A product that fits no pack is <b>waiting to be packed</b>, with the closest pack and what it's missing. When nothing is being made, the app tries again with a looser match, and puts leftovers into a mixed pack.</li>
+        {d.settings.autoUnjam && <li>If every pack slot is taken and products are still waiting, the app <b>makes room</b> by itself: it finishes the fullest pack that has at least {d.settings.minSize}, or empties the smallest one when the waiting products would make a bigger pack.</li>}
       </ol>
     </details>
   );
@@ -92,7 +93,7 @@ function Backlog({ items, carts, onDone }: { items: any[]; carts: any[]; onDone:
         <CompactRow key={b.id}
           main={<Link to={`/products/${b.id}`}><b>{b.title}</b></Link>}
           sub={<>{b.reason} · tried {b.passes}× · since {ago(b.created_at)}</>}
-          actions={<><PreviewButton open={preview.open === b.id} disabled={!b.thumb} onClick={() => preview.toggle(b.id)} /><AddToCart productId={b.id} carts={carts} onDone={onDone} /></>}>
+          actions={<><PreviewButton open={preview.open === b.id} disabled={!b.thumb} onClick={() => preview.toggle(b.id)} />{b.closest && !b.closest.blocked && <PutInClosest productId={b.id} closest={b.closest} onDone={onDone} />}<AddToCart productId={b.id} carts={carts} onDone={onDone} /></>}>
           {preview.open === b.id && <PreviewPane assets={[b.thumb]} alt={b.title} />}
         </CompactRow>
       ))}
@@ -123,6 +124,16 @@ function CartCard({ cart, onChange }: { cart: any; onChange: () => void }) {
         <ActionButton className="small danger" confirm="Empty this pack? Its products go back to waiting to be packed." onClick={async () => { await api(`/packing/carts/${cart.id}/dissolve`, { body: {} }); onChange(); }}>Empty</ActionButton>
       </div>
     </div>
+  );
+}
+
+/** One click: put a waiting product into the pack it came closest to joining. */
+function PutInClosest({ productId, closest, onDone }: { productId: string; closest: { cartId: string; name: string; slot: number | null; score: number }; onDone: () => void }) {
+  const toast = useToast();
+  return (
+    <ActionButton className="small" title={`${Math.round(closest.score * 100)}% match`} onClick={async () => { try { await api(`/packing/carts/${closest.cartId}/items`, { body: { productId } }); toast(`Added to ${closest.name}`); onDone(); } catch (err) { toast(errorText(err)); } }}>
+      Put in {closest.slot ? `pack ${closest.slot}` : closest.name}
+    </ActionButton>
   );
 }
 

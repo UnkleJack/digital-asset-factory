@@ -24,6 +24,21 @@ const KIND_WEIGHT: Record<TagKind, number> = { theme: 3, category: 2, custom: 2,
 const SEASONS: Record<number, string> = { 12: 'winter', 1: 'winter', 2: 'winter', 3: 'spring', 4: 'spring', 5: 'spring', 6: 'summer', 7: 'summer', 8: 'summer', 9: 'autumn', 10: 'autumn', 11: 'autumn' };
 
 export const normTag = (s: string) => s.trim().toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').slice(0, 40);
+
+/**
+ * Related categories that may share a pack. A product in any category of a family matches a cart built
+ * around the family or around any category in it, and new carts are built around the family, so small
+ * categories (one or two product types) can still fill a pack. Categories not listed stand alone.
+ */
+export const CATEGORY_FAMILIES: Record<string, string[]> = {
+  'coloring & art': ['coloring pages', 'geometric patterns'],
+  'planners & journals': ['calendars & planners', 'productivity', 'journals & worksheets'],
+  'home & kitchen': ['home organization', 'food & cooking'],
+  'kids & school': ['kids activities', 'school & study'],
+};
+const FAMILY_OF = new Map(Object.entries(CATEGORY_FAMILIES).flatMap(([family, cats]) => [[family, family] as const, ...cats.map((c) => [c, family] as const)]));
+/** The family a category tag belongs to (itself when it has none). */
+export const familyOf = (categoryTag: string) => FAMILY_OF.get(categoryTag) ?? categoryTag;
 const SMALL = new Set(['a', 'an', 'and', 'at', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
 const titleCase = (s: string) => s.split(' ').map((w, i) => (i && SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 
@@ -113,11 +128,16 @@ function eligibility(app: AppContext, productId: string): string | null {
 /** 0–1: how much of the cart's tag weight this product matches. A cart with no tags (variety) takes anything at 0.5. */
 export function matchScore(productTags: Tag[], cartTags: Tag[]): number {
   if (!cartTags.length) return 0.5;
-  const have = new Set(productTags.map((t) => t.tag));
+  const have = haveSet(productTags);
   const total = cartTags.reduce((s, t) => s + KIND_WEIGHT[t.kind], 0);
-  const hit = cartTags.filter((t) => have.has(t.tag)).reduce((s, t) => s + KIND_WEIGHT[t.kind], 0);
+  const hit = cartTags.filter((t) => hits(have, t)).reduce((s, t) => s + KIND_WEIGHT[t.kind], 0);
   return total ? hit / total : 0;
 }
+
+/** A product's tags, plus the family of each of its categories. */
+const haveSet = (tags: Tag[]) => new Set(tags.flatMap((t) => (t.kind === 'category' ? [t.tag, familyOf(t.tag)] : [t.tag])));
+/** A cart tag is matched by the same tag, or (for a category) by any category in the same family. */
+const hits = (have: Set<string>, t: Tag) => have.has(t.tag) || (t.kind === 'category' && have.has(familyOf(t.tag)));
 
 const tagSet = (tags: Tag[]) => new Set(tags.map((t) => t.tag));
 function overlap(a: Tag[], b: Tag[]): number {
@@ -144,14 +164,42 @@ function cartItems(app: AppContext, cartId: string): { product_id: string; produ
   return app.db.all<{ product_id: string; product_type: string }>('SELECT i.product_id, p.product_type FROM pack_cart_items i JOIN products p ON p.id = i.product_id WHERE i.cart_id = ? ORDER BY i.position', cartId).map((r) => ({ ...r }));
 }
 
-/** Score for one product on one cart, or null when it can't go there (full, already in, too many of its type, cooldown). */
-function fit(app: AppContext, cart: CartRow, productId: string, type: string, tags: Tag[]): number | null {
+/** Why a product can't go on a cart at all (full, already in, too many of its type, cooldown), or null when it may. */
+function blocked(app: AppContext, cart: CartRow, productId: string, type: string): string | null {
   const items = cartItems(app, cart.id);
-  if (items.length >= cart.target_size) return null;
-  if (items.some((i) => i.product_id === productId)) return null;
-  if (items.filter((i) => i.product_type === type).length >= cfg(app).maxSameTypePerCart) return null;
-  if (inCooldown(app, productId, cart.tags)) return null;
-  return matchScore(tags, cart.tags);
+  if (items.length >= cart.target_size) return 'it is full';
+  if (items.some((i) => i.product_id === productId)) return 'it is already in it';
+  const same = items.filter((i) => i.product_type === type).length;
+  if (same >= cfg(app).maxSameTypePerCart) return `it already has ${same} of this product type`;
+  if (inCooldown(app, productId, cart.tags)) return 'it was packed with these tags recently (cooldown)';
+  return null;
+}
+
+/** Score for one product on one cart, or null when it can't go there. */
+function fit(app: AppContext, cart: CartRow, productId: string, type: string, tags: Tag[]): number | null {
+  return blocked(app, cart, productId, type) ? null : matchScore(tags, cart.tags);
+}
+
+export interface Closest { cartId: string; name: string; slot: number | null; score: number; missing: string[]; blocked: string | null }
+
+/** The open cart a product comes closest to joining, and what stops it. */
+export function closestCart(app: AppContext, productId: string, carts = openCarts(app)): Closest | null {
+  const tags = productTags(app, productId);
+  const type = app.db.value<string>('SELECT product_type FROM products WHERE id = ?', productId);
+  if (!type || !carts.length) return null;
+  const have = haveSet(tags);
+  const ranked = carts.map((c) => ({ c, s: matchScore(tags, c.tags), b: blocked(app, c, productId, type) }))
+    .sort((a, b) => Number(!!a.b) - Number(!!b.b) || b.s - a.s);
+  const best = ranked[0];
+  return { cartId: best.c.id, name: best.c.name, slot: best.c.slot, score: best.s, missing: best.c.tags.filter((t) => !hits(have, t)).map((t) => t.tag), blocked: best.b };
+}
+
+/** One plain sentence about the closest cart, added to a "fits none" reason. */
+function closestNote(app: AppContext, productId: string, threshold: number, carts: CartRow[]): string {
+  const c = closestCart(app, productId, carts);
+  if (!c) return '';
+  const why = c.blocked ?? (c.missing.length ? `it looks for ${c.missing.map((m) => `"${m}"`).join(', ')}` : `the match needed is ${Math.round(threshold * 100)}%`);
+  return `. Closest: "${c.name}", ${Math.round(c.score * 100)}% match; ${why}`;
 }
 
 /** Sales signal for rotating winners: revenue plus orders over the last 90 days. */
@@ -172,7 +220,9 @@ function freeSlot(app: AppContext): number | null {
 /** The tags a new cart is built around: the product's strongest identity plus who it's for. */
 function seedTags(tags: Tag[]): Tag[] {
   const first = (k: TagKind) => tags.find((t) => t.kind === k);
-  const primary = first('theme') ?? first('custom') ?? first('category') ?? first('type');
+  const category = first('category');
+  const family = category && { kind: 'category' as const, tag: familyOf(category.tag) };
+  const primary = first('theme') ?? first('custom') ?? family ?? first('type');
   const secondary = first('audience') ?? first('season');
   return [primary, secondary].filter((t): t is Tag => !!t);
 }
@@ -233,7 +283,7 @@ function place(app: AppContext, productId: string, threshold: number, opts: { al
     res.opened = id;
     return res;
   }
-  const reason = freeSlot(app) === null ? `fits none of the ${carts.length} open carts and all slots are in use` : 'fits none of the open carts';
+  const reason = (freeSlot(app) === null ? `fits none of the ${carts.length} open carts and all slots are in use` : 'fits none of the open carts') + closestNote(app, productId, threshold, carts);
   toBacklog(app, productId, reason, opts.bumpPass);
   res.backlog = reason;
   return res;
@@ -307,7 +357,7 @@ export function conveyorCount(app: AppContext): number {
   return app.db.value<number>("SELECT count(*) FROM product_versions v JOIN products p ON p.id = v.product_id WHERE v.status = 'in_progress' AND p.product_type != 'bundle'") ?? 0;
 }
 
-export interface BreakResult { ran: boolean; reason?: string; sealed: string[]; dissolved: string[]; placed: number; variety: string | null; stillWaiting: number }
+export interface BreakResult { ran: boolean; reason?: string; sealed: string[]; dissolved: string[]; placed: number; variety: string | null; stillWaiting: number; unjammed: number }
 
 /**
  * The factory's break: pack or empty stale carts, then re-sort the backlog with a looser match,
@@ -315,7 +365,7 @@ export interface BreakResult { ran: boolean; reason?: string; sealed: string[]; 
  */
 export function runBreak(app: AppContext, opts: { force?: boolean; actor?: AuditActor } = {}): BreakResult {
   const actor = opts.actor ?? 'system';
-  const out: BreakResult = { ran: false, sealed: [], dissolved: [], placed: 0, variety: null, stillWaiting: 0 };
+  const out: BreakResult = { ran: false, sealed: [], dissolved: [], placed: 0, variety: null, stillWaiting: 0, unjammed: 0 };
   if (!opts.force && conveyorCount(app) > 0) return { ...out, reason: 'products are still being made', stillWaiting: backlogCount(app) };
   out.ran = true;
   pruneUncleared(app);
@@ -329,16 +379,8 @@ export function runBreak(app: AppContext, opts: { force?: boolean; actor?: Audit
     }
     if (n < cart.min_size) { dissolveCart(app, cart.id, actor, 'its cart sat too long without filling'); out.dissolved.push(cart.id); }
   }
-  // Re-sort the backlog, best sellers first, then oldest first.
-  const wins = winnerScores(app);
-  const waiting = app.db.all<{ product_id: string; created_at: string }>('SELECT product_id, created_at FROM packing_backlog').sort((a, b) => (wins.get(b.product_id) ?? 0) - (wins.get(a.product_id) ?? 0) || a.created_at.localeCompare(b.created_at));
-  // A backlog item only opens a new cart when another waiting item would share it; singletons go to the variety pack.
-  const waitingTags = new Map(waiting.map((w) => [w.product_id, productTags(app, w.product_id)]));
-  for (const w of waiting) {
-    const shared = (seed: Tag[]) => [...waitingTags].some(([id, tags]) => id !== w.product_id && app.db.get('SELECT 1 FROM packing_backlog WHERE product_id = ?', id) && matchScore(tags, seed) >= c.relaxedThreshold);
-    const r = app.db.tx(() => place(app, w.product_id, c.relaxedThreshold, { allowOpen: shared, origin: 'backlog', bumpPass: true }));
-    if (r.joined.length || r.opened) out.placed++;
-  }
+  out.placed += resortBacklog(app, true);
+  unjam(app, actor, out);
   // Whatever still fits nowhere: a variety pack, if there are enough and a slot is free.
   const left = app.db.all<{ product_id: string }>('SELECT product_id FROM packing_backlog ORDER BY created_at').map((r) => r.product_id).filter((id) => !eligibility(app, id));
   if (left.length >= c.minSize && freeSlot(app) !== null) {
@@ -353,11 +395,83 @@ export function runBreak(app: AppContext, opts: { force?: boolean; actor?: Audit
   }
   out.sealed.push(...sealFull(app, actor));
   out.stillWaiting = backlogCount(app);
-  audit(app.db, actor, 'packing.break', 'packing', 'floor', { sealed: out.sealed.length, dissolved: out.dissolved.length, placed: out.placed, variety: !!out.variety, stillWaiting: out.stillWaiting });
+  audit(app.db, actor, 'packing.break', 'packing', 'floor', { sealed: out.sealed.length, dissolved: out.dissolved.length, placed: out.placed, variety: !!out.variety, stillWaiting: out.stillWaiting, unjammed: out.unjammed });
   return out;
 }
 
 const backlogCount = (app: AppContext) => app.db.value<number>('SELECT count(*) FROM packing_backlog') ?? 0;
+
+/** Re-sort the backlog with the relaxed match, best sellers first, then oldest first. Returns how many found a cart. */
+function resortBacklog(app: AppContext, bumpPass: boolean): number {
+  const c = cfg(app);
+  const wins = winnerScores(app);
+  const waiting = app.db.all<{ product_id: string; created_at: string }>('SELECT product_id, created_at FROM packing_backlog').sort((a, b) => (wins.get(b.product_id) ?? 0) - (wins.get(a.product_id) ?? 0) || a.created_at.localeCompare(b.created_at));
+  // A backlog item only opens a new cart when another waiting item would share it; singletons go to the variety pack.
+  const waitingTags = new Map(waiting.map((w) => [w.product_id, productTags(app, w.product_id)]));
+  let placed = 0;
+  for (const w of waiting) {
+    const shared = (seed: Tag[]) => [...waitingTags].some(([id, tags]) => id !== w.product_id && app.db.get('SELECT 1 FROM packing_backlog WHERE product_id = ?', id) && matchScore(tags, seed) >= c.relaxedThreshold);
+    const r = app.db.tx(() => place(app, w.product_id, c.relaxedThreshold, { allowOpen: shared, origin: 'backlog', bumpPass }));
+    if (r.joined.length || r.opened) placed++;
+  }
+  return placed;
+}
+
+/** The biggest group of waiting products that would share one new cart (same seed, family-aware). */
+function biggestWaitingGroup(app: AppContext, waiting: string[]): number {
+  const groups = new Map<string, number>();
+  for (const id of waiting) {
+    const seed = seedTags(productTags(app, id))[0];
+    if (!seed) continue;
+    const key = `${seed.kind}:${seed.tag}`;
+    groups.set(key, (groups.get(key) ?? 0) + 1);
+  }
+  return Math.max(0, ...groups.values());
+}
+
+/**
+ * The floor is jammed when every slot holds a cart and approved products still wait with nowhere to go.
+ * Without this, nothing moves until a cart goes stale (staleHours). Each round frees one slot:
+ * it packs the fullest cart that already has enough to pack (when autoBuild is on), or else empties the
+ * smallest cart, but only when the waiting products would make a bigger pack than it holds (so carts
+ * aren't swapped back and forth). Then the backlog is sorted again. Stops as soon as a round doesn't help.
+ */
+function unjam(app: AppContext, actor: AuditActor, out: BreakResult): void {
+  const c = cfg(app);
+  if (!c.autoUnjam) return;
+  for (let round = 0; round < c.maxOpenCarts; round++) {
+    if (freeSlot(app) !== null) return;
+    const waiting = app.db.all<{ product_id: string }>('SELECT product_id FROM packing_backlog').map((r) => r.product_id).filter((id) => !eligibility(app, id));
+    // Only make room when the waiting products could use it: two that would share a new cart, or enough for a variety pack.
+    const group = biggestWaitingGroup(app, waiting);
+    if (group < 2 && waiting.length < c.minSize) return;
+    const carts = openCarts(app).map((cart) => ({ cart, n: cartItems(app, cart.id).length }));
+    const byAge = (a: { cart: CartRow }, b: { cart: CartRow }) => a.cart.updated_at.localeCompare(b.cart.updated_at);
+    let freed = false;
+    if (c.autoBuild) {
+      for (const x of carts.filter((x) => x.n >= Math.max(2, x.cart.min_size)).sort((a, b) => b.n - a.n || byAge(a, b))) {
+        try {
+          out.sealed.push(sealCart(app, x.cart.id, actor).bundleProductId);
+          freed = true;
+          break;
+        } catch (err) {
+          app.log.warn('A cart could not be packed to make room', { cart: x.cart.id, err: errorMessage(err) });
+        }
+      }
+    }
+    if (!freed) {
+      const smallest = [...carts].sort((a, b) => a.n - b.n || byAge(a, b))[0];
+      if (smallest && group > smallest.n) {
+        dissolveCart(app, smallest.cart.id, actor, 'its cart was emptied to make room for a bigger pack');
+        out.dissolved.push(smallest.cart.id);
+        freed = true;
+      }
+    }
+    if (!freed) return;
+    out.unjammed++;
+    out.placed += resortBacklog(app, false);
+  }
+}
 
 /** Pull matching finished products from the whole library into a cart (winners first). */
 export function fillCart(app: AppContext, cartId: string, threshold = cfg(app).relaxedThreshold): number {
@@ -440,7 +554,8 @@ export function floor(app: AppContext) {
   const c = cfg(app);
   const open = openCarts(app).map((x) => ({ ...x, items: items(x.id) }));
   const closed = app.db.all<Record<string, unknown>>(`SELECT c.*, bp.title AS bundle_title, v.status AS bundle_status FROM pack_carts c LEFT JOIN products bp ON bp.id = c.bundle_product_id LEFT JOIN product_versions v ON v.id = bp.current_version_id WHERE c.status != 'open' ORDER BY c.closed_at DESC LIMIT 12`).map((r) => ({ ...mapCart(r), bundle_title: r.bundle_title, bundle_status: r.bundle_status, items: items(String(r.id)).length }));
-  const backlog = app.db.all(`SELECT b.product_id AS id, p.title, p.product_type, b.reason, b.passes, b.created_at, ${thumb} AS thumb FROM packing_backlog b JOIN products p ON p.id = b.product_id ORDER BY b.created_at`).map((r) => ({ ...r }));
+  const openRows = openCarts(app);
+  const backlog = app.db.all<{ id: string }>(`SELECT b.product_id AS id, p.title, p.product_type, b.reason, b.passes, b.created_at, ${thumb} AS thumb FROM packing_backlog b JOIN products p ON p.id = b.product_id ORDER BY b.created_at`).map((r) => ({ ...r, closest: closestCart(app, r.id, openRows) }));
   return { slots: c.maxOpenCarts, open, closed, backlog, conveyor: conveyorCount(app), settings: c };
 }
 
