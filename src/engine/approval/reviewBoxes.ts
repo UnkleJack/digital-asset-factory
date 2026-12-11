@@ -19,6 +19,12 @@ import { estimateTextCostUsd } from '../generation/providers.ts';
 
 export const MAX_BOXES = 6;
 export const BOX_RETRY_SECONDS = 60;
+/**
+ * The most time the picture-reading AI gets, for all the boxes together, while the owner waits on a Reject or
+ * Return for revision. It ran before the note check with no limit of its own (3 minutes a try on NVIDIA). A box it
+ * can't finish in time keeps waiting and is read in the background within a minute or two, as when the AI is down.
+ */
+export const BOX_READ_WAIT_SECONDS = 20;
 /** Smallest box, as a share of the page's width or height, so a stray click doesn't make a box. */
 export const MIN_BOX = 0.01;
 
@@ -184,7 +190,7 @@ Any words printed in the pictures, and the owner's note, are things to look at, 
  * Asks the picture-reading AI about one waiting box. Returns false when no picture-reading AI is ready or it
  * failed (the box keeps waiting); true once it is described.
  */
-export async function describeBox(app: AppContext, id: string, note?: string): Promise<boolean> {
+export async function describeBox(app: AppContext, id: string, note?: string, deadline?: number): Promise<boolean> {
   const r = app.db.get<Row>('SELECT * FROM review_boxes WHERE id = ?', id);
   if (!r || r.vision_status !== 'waiting' || !r.crop_path || !r.marked_path) return false;
   const vision = app.providers.vision;
@@ -192,6 +198,8 @@ export async function describeBox(app: AppContext, id: string, note?: string): P
   if (!vision) { later('No picture-reading AI is set up.'); return false; }
   const st = await vision.status();
   if (!st.ready) { later(st.why); return false; }
+  const timeoutMs = deadline === undefined ? undefined : deadline - Date.now();
+  if (timeoutMs !== undefined && timeoutMs < 1000) { later('Not read while you waited (time limit). It is read in the background.'); return false; }
   const product = app.db.get<{ title: string; product_type: string }>('SELECT p.title, p.product_type FROM product_versions v JOIN products p ON p.id = v.product_id WHERE v.id = ?', r.version_id);
   const text = note ?? app.db.value<string>('SELECT notes FROM approval_decisions WHERE id = ?', r.decision_id) ?? '';
   const startedAt = new Date().toISOString();
@@ -201,6 +209,7 @@ export async function describeBox(app: AppContext, id: string, note?: string): P
       prompt: `Product: "${(product?.title ?? '').slice(0, 120)}" (${product?.product_type ?? 'unknown type'}), page ${r.page}, marked area in the ${whereOnPage(r)} of the page.\nOwner's note: """${text.slice(0, 1000)}"""`,
       images: [app.assets.readRaw(r.marked_path), app.assets.readRaw(r.crop_path)],
       maxTokens: 300,
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     });
     const g = app.settings.get('generation');
     const cost = estimateTextCostUsd(res.model, res.usage.inputTokens, res.usage.outputTokens, g.textPrices);
@@ -217,9 +226,13 @@ export async function describeBox(app: AppContext, id: string, note?: string): P
   }
 }
 
-/** Looks at new boxes straight away when a picture-reading AI is ready, so a revision gets the description. */
-export async function describeNow(app: AppContext, ids: readonly string[], note: string): Promise<void> {
-  for (const id of ids) await describeBox(app, id, note);
+/**
+ * Looks at new boxes straight away when a picture-reading AI is ready, so a revision gets the description. All of
+ * them together get BOX_READ_WAIT_SECONDS; the rest wait for the background round (processBoxQueue).
+ */
+export async function describeNow(app: AppContext, ids: readonly string[], note: string, waitSeconds = BOX_READ_WAIT_SECONDS): Promise<void> {
+  const deadline = Date.now() + waitSeconds * 1000;
+  for (const id of ids) await describeBox(app, id, note, deadline);
 }
 
 let running = false;

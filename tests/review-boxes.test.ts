@@ -10,7 +10,7 @@ import { buildServer } from '../src/server/app.ts';
 import { createProduct } from '../src/engine/specification/service.ts';
 import { createBatch, addToBatch } from '../src/engine/approval/batches.ts';
 import { itemDetail } from '../src/engine/approval/service.ts';
-import { createBoxes, processBoxQueue, whereOnPage, boxPicture, boxesFor } from '../src/engine/approval/reviewBoxes.ts';
+import { createBoxes, processBoxQueue, whereOnPage, boxPicture, boxesFor, describeNow, BOX_READ_WAIT_SECONDS } from '../src/engine/approval/reviewBoxes.ts';
 import { checkReason } from '../src/engine/approval/reasonCheck.ts';
 import { learningBrief } from '../src/engine/generation/learning.ts';
 import { SettingsVisionProvider, type VisionProvider, type VisionRequest } from '../src/engine/generation/vision.ts';
@@ -213,4 +213,26 @@ test('the picture-reading AI is off until a model is typed, and sends pictures a
   assert.equal(parts[1].type, 'image_url');
   assert.equal(parts[1].image_url.url, `data:image/png;base64,${png.toString('base64')}`);
   assert.equal(srv.calls[0]!.headers.authorization, 'Bearer nvapi-test-key-123456');
+});
+
+test('while you wait on Reject or Send back, box reading has its own time limit; a box it misses is read later', async () => {
+  const seen = visionAi();
+  const { versionId, previewId } = versionWithPreview();
+  // With time left: the picture-reading AI is told how long it has, instead of its 3-minute provider limit.
+  const [a] = createBoxes(app, versionId, [{ previewId, x: 0.1, y: 0.1, w: 0.3, h: 0.3 }]);
+  await describeNow(app, [a!], 'lines are fuzzy');
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0]!.timeoutMs! > 0 && seen[0]!.timeoutMs! <= BOX_READ_WAIT_SECONDS * 1000, `timeoutMs ${seen[0]!.timeoutMs}`);
+  // Out of time: the AI isn't asked, and the box waits for the background round.
+  const [b] = createBoxes(app, versionId, [{ previewId, x: 0.5, y: 0.5, w: 0.3, h: 0.3 }]);
+  await describeNow(app, [b!], 'lines are fuzzy', 0);
+  assert.equal(seen.length, 1, 'no call once the time is up');
+  const row = app.db.get<{ vision_status: string; vision_error: string }>('SELECT vision_status, vision_error FROM review_boxes WHERE id = ?', b!);
+  assert.equal(row?.vision_status, 'waiting');
+  assert.match(row!.vision_error, /time limit/);
+  // The background round has no such limit.
+  app.db.run("UPDATE review_boxes SET decision_id = 'dec_test', next_try_at = '2000-01-01T00:00:00.000Z' WHERE id = ?", b!);
+  await processBoxQueue(app);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1]!.timeoutMs, undefined);
 });

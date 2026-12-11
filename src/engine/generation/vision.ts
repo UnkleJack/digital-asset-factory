@@ -21,6 +21,8 @@ export interface VisionRequest {
   /** PNG pictures, in the order the prompt refers to them. */
   images: Buffer[];
   maxTokens: number;
+  /** A tighter time limit than the provider's own, for a read the owner is waiting on. One try, no retries. */
+  timeoutMs?: number;
 }
 
 export interface VisionResult {
@@ -73,7 +75,7 @@ export class SettingsVisionProvider implements VisionProvider {
 
   private async anthropic(key: string, model: string, req: VisionRequest): Promise<VisionResult> {
     const cfg = this.settings().anthropic;
-    const client = new Anthropic({ apiKey: key, authToken: null, baseURL: cfg.baseUrl, timeout: cfg.timeoutMs, maxRetries: cfg.maxRetries });
+    const client = new Anthropic({ apiKey: key, authToken: null, baseURL: cfg.baseUrl, timeout: req.timeoutMs ? Math.min(cfg.timeoutMs, req.timeoutMs) : cfg.timeoutMs, maxRetries: req.timeoutMs ? 0 : cfg.maxRetries });
     try {
       const res = await client.messages.create({
         model,
@@ -114,7 +116,7 @@ export class SettingsVisionProvider implements VisionProvider {
             { role: 'user', content: [{ type: 'text', text: req.prompt }, ...req.images.map((png) => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${png.toString('base64')}` } }))] },
           ],
         }),
-        signal: AbortSignal.timeout(cfg.timeoutMs),
+        signal: AbortSignal.timeout(req.timeoutMs ? Math.min(cfg.timeoutMs, req.timeoutMs) : cfg.timeoutMs),
       });
     } catch (err) {
       const name = (err as Error)?.name;

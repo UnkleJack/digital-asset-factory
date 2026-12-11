@@ -99,7 +99,8 @@ export async function structuredCall<T>(app: AppContext, req: { purpose: string;
   const promptHash = sha256(`${req.system}\n---\n${req.prompt}`);
   // The setting is the ceiling for long answers: a call that asks for 3000 or more (worlds, listings, research, journals)
   // gets at least the configured limit. Short answers (a reason check, a one-line fix) keep their small limit on purpose.
-  let maxTokens = req.maxTokens === undefined ? g.anthropic.maxTokens : req.maxTokens >= 3000 ? Math.max(req.maxTokens, g.anthropic.maxTokens) : req.maxTokens;
+  // A quick check keeps exactly the limit it asked for: it is short on purpose, and the owner is waiting on it.
+  let maxTokens = req.maxTokens === undefined ? g.anthropic.maxTokens : req.maxTokens >= 3000 && !req.quick ? Math.max(req.maxTokens, g.anthropic.maxTokens) : req.maxTokens;
   const runIds: string[] = [];
   let lastErr: unknown = null;
   // One deadline for the whole quick check, re-asks after a bad answer included: it's the owner's wait.

@@ -5,7 +5,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { AnthropicTextProvider, OpenAICompatibleTextProvider, RoutedTextProvider, ANTHROPIC_MIN_MAX_TOKENS, type AiTextProviderId, type TextProvider } from '../src/engine/generation/providers.ts';
-import { quickCheckMode, quickLane } from '../src/engine/generation/service.ts';
+import { quickCheckMode, quickLane, CUT_OFF_RETRY_TOKENS } from '../src/engine/generation/service.ts';
 import { checkReason } from '../src/engine/approval/reasonCheck.ts';
 import { ProviderError } from '../src/core/errors.ts';
 import { MemorySecretStore } from '../src/config/secrets.ts';
@@ -159,6 +159,26 @@ test('end to end: Claude picked for checks runs the reason check even when the m
     // Pause AI still wins over a key picked for checks.
     app.settings.update('general', { aiPaused: true });
     assert.equal((await quickCheckMode(app)).mode, 'deterministic');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the reason check asks with room to think from the first try, so a thinking model is not cut off and asked again', async () => {
+  // On the Mac (Dec 2026) NVIDIA's Nemotron Ultra was cut off at 300 tokens on almost every first try, which cost
+  // 5-15 seconds of the owner's wait before the re-ask. The check now starts at the re-ask's limit, and a quick
+  // check is never raised to the long-answer ceiling (32000).
+  const nim = await mockServer(() => ({ json: chat(JSON.stringify({ intelligible: true, usable: true, tip: '' })) }));
+  servers.push(nim);
+  const secrets = new MemorySecretStore();
+  const app = bootstrap({ dataDir: tempDir(), secrets, logConsole: false, pacing: false });
+  try {
+    await secrets.set('nvidia_api_key', 'nvapi-test-key-1234567890');
+    const g = app.settings.get('generation');
+    app.settings.update('generation', { textProvider: 'nvidia', fallbackOrder: [], nvidia: { ...g.nvidia, baseUrl: nim.url } });
+    assert.equal((await checkReason(app, 'the title on the cover is too small to read', 'rejected')).status, 'ok');
+    assert.equal(nim.calls.length, 1, 'one try');
+    assert.equal(nim.calls[0]!.body.max_tokens, CUT_OFF_RETRY_TOKENS);
   } finally {
     await app.close();
   }
