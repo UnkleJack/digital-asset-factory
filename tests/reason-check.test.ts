@@ -112,25 +112,68 @@ test('queue: a refused note cannot be dismissed; rewriting it and sending it aga
   assert.equal(listReasonQueue(app).length, 0);
 });
 
-test('queue: dropping a refused note needs a reason the AI accepts, and the AI must be reachable', async () => {
+test('queue: dropping a refused or waiting note takes any reason, never asks the AI, and works with the AI down (owner, 2026-12-11)', async () => {
   await submitWithReason(app, { action: 'lesson_add', text: 'make it better' });
   standInAi(() => ({ intelligible: true, usable: false, tip: 'Say which part.' }));
   makeDue();
   await processReasonQueue(app);
   const id = listReasonQueue(app)[0]!.id;
-  await assert.rejects(dropQueuedNote(app, id, 'asdfgh'), /real words/);
-  await assert.rejects(dropQueuedNote(app, id, 'because'), /Say which part/);
-  (app as unknown as { providers: { text: unknown } }).providers = { ...app.providers, text: { ...app.providers.text, isConfigured: async () => false } };
-  await assert.rejects(dropQueuedNote(app, id, 'I wrote a better lesson for this myself'), /can't be reached/);
-  assert.equal(listReasonQueue(app).length, 1, 'still there');
-  standInAi(() => PASS);
-  await dropQueuedNote(app, id, 'I wrote a better lesson for this myself');
+  assert.equal(listReasonQueue(app)[0]!.status, 'refused');
+  // From then on the AI would refuse everything, and must never be asked.
+  const asked = standInAi(() => ({ intelligible: false, usable: false, tip: "That's not specific enough yet." }));
+  await assert.rejects(dropQueuedNote(app, id, '   '), /Write a few words/);
+  assert.equal(listReasonQueue(app).length, 1, 'an empty reason drops nothing');
+  // The owner's own words from the screenshot, which the AI used to refuse.
+  await dropQueuedNote(app, id, 'This needs to be dropped just because i am trying to clear the page');
+  assert.equal(asked.length, 0, 'the AI was not asked');
   assert.equal(listReasonQueue(app).length, 0);
-  assert.equal(app.db.value('SELECT drop_reason FROM reason_queue WHERE id = ?', id), 'I wrote a better lesson for this myself');
+  assert.equal(app.db.value('SELECT drop_reason FROM reason_queue WHERE id = ?', id), 'This needs to be dropped just because i am trying to clear the page');
   assert.equal(app.db.value('SELECT count(*) FROM note_lessons'), 0, 'the action did not happen');
+
+  // A note waiting on an unreachable AI can be dropped too, with any words at all.
+  (app as unknown as { providers: { text: unknown } }).providers = { ...app.providers, text: { ...app.providers.text, isConfigured: async () => false } };
+  await submitWithReason(app, { action: 'lesson_add', text: 'Keep page titles under 4 words' });
+  const w = listReasonQueue(app)[0]!;
+  assert.equal(w.status, 'waiting');
+  await dropQueuedNote(app, w.id, 'asdf');
+  assert.equal(listReasonQueue(app).length, 0);
+  assert.equal(app.db.value('SELECT count(*) FROM note_lessons'), 0);
 });
 
-test('a drop reason is not judged as a product defect (seen 2026-12-09: "What part of the product had an issue?")', async () => {
+test('Send again: the AI judges the rewrite against its own earlier tip; first-time notes do not get it (owner, 2026-12-11)', async () => {
+  const systems: string[] = [];
+  let answer: unknown = { intelligible: true, usable: false, tip: 'What part is wrong? e.g. the assignment pages need 19+ images, or the documentation section is missing.' };
+  const standIn = {
+    ...app.providers.text,
+    id: 'standin',
+    isConfigured: async () => true,
+    model: () => 'stand-in-model',
+    generateStructured: async (req: { schema: { parse: (x: unknown) => unknown }; system: string }) => {
+      systems.push(req.system);
+      return { data: req.schema.parse(answer), usage: { inputTokens: 10, outputTokens: 10, images: null }, model: 'stand-in-model', servedByFallback: false };
+    },
+  } as unknown as TextProviderLike;
+  (app as unknown as { providers: { text: TextProviderLike } }).providers = { ...app.providers, text: standIn };
+
+  await assert.rejects(submitWithReason(app, { action: 'lesson_add', text: 'make it better' }), /19\+ images/);
+  assert.doesNotMatch(systems[0]!, /This is a rewrite/, 'a first-time note is judged as before');
+  // A refused note in the list (as the queue leaves it), then rewritten.
+  (app as unknown as { providers: { text: unknown } }).providers = { ...app.providers, text: { ...app.providers.text, isConfigured: async () => false } };
+  await submitWithReason(app, { action: 'lesson_add', text: 'make it better' });
+  (app as unknown as { providers: { text: TextProviderLike } }).providers = { ...app.providers, text: standIn };
+  makeDue();
+  await processReasonQueue(app);
+  const q = listReasonQueue(app)[0]!;
+  assert.equal(q.status, 'refused');
+  answer = PASS;
+  assert.deepEqual(await resendQueuedNote(app, q.id, 'Make it with 19 or more images and add the documentation section'), { status: 'applied' });
+  const last = systems.at(-1)!;
+  assert.match(last, /This is a rewrite/);
+  assert.match(last, /assignment pages need 19\+ images/, 'the earlier tip went with the rewrite');
+  assert.match(last, /do not ask for a different or extra detail/);
+});
+
+test('suggestion dismissals keep their own exemption; product notes keep the strict rule', async () => {
   const systems: string[] = [];
   const standIn = {
     ...app.providers.text,
@@ -144,22 +187,14 @@ test('a drop reason is not judged as a product defect (seen 2026-12-09: "What pa
   } as unknown as TextProviderLike;
   (app as unknown as { providers: { text: TextProviderLike } }).providers = { ...app.providers, text: standIn };
 
-  const reason = 'I approved a newer version that fixed this, so the old request no longer applies';
-  assert.deepEqual(await checkReason(app, reason, 'drop', { title: 'Geometric Op Art Coloring Pages' }), { status: 'ok' });
-  assert.deepEqual(await checkReason(app, reason, 'dismiss'), { status: 'ok' });
+  assert.deepEqual(await checkReason(app, 'mandala sales are seasonal, I will bundle them in October', 'dismiss'), { status: 'ok' });
   assert.deepEqual(await checkReason(app, 'the title on the cover is too small', 'rejected'), { status: 'ok' });
-  const [drop, dismiss, rejected] = systems;
-  assert.match(drop!, /giving up an earlier review action/);
-  assert.match(drop!, /must never ask which part of the product is wrong/);
+  const [dismiss, rejected] = systems;
   assert.match(dismiss!, /about a suggestion, not a product/);
-  assert.doesNotMatch(dismiss!, /giving up an earlier review action/);
-  // Product notes keep the strict rule, with neither exemption.
-  assert.doesNotMatch(rejected!, /giving up an earlier review action|about a suggestion, not a product/);
+  assert.doesNotMatch(rejected!, /about a suggestion, not a product/);
   assert.match(rejected!, /names WHAT is wrong/);
-  // Nothing was loosened: junk is still refused before the AI, and a drop with no reason is still refused.
-  assert.equal((await checkReason(app, 'asdfgh', 'drop')).status, 'refused');
-  assert.equal((await checkReason(app, '   ', 'drop')).status, 'refused');
-  assert.equal(systems.length, 3, 'only the three real reasons reached the AI');
+  assert.equal((await checkReason(app, 'asdfgh', 'rejected')).status, 'refused');
+  assert.equal(systems.length, 2, 'junk never reached the AI');
 });
 
 test('the red error says a refusal once, not twice (the "(reason: …)" repeat on a refused drop)', () => {

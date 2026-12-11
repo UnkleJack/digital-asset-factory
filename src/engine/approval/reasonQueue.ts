@@ -274,7 +274,8 @@ export async function resendQueuedNote(app: AppContext, id: string, text: string
   const old = json<ReasonAction>(r.action, null as unknown as ReasonAction);
   const t = text.trim().slice(0, 4000);
   const a: ReasonAction = old.action === 'decision' || old.action === 'note' || old.action === 'rework_regenerate' || old.action === 'variation' || old.action === 'rec_dismiss' ? { ...old, notes: t } : { ...old, text: t };
-  const v = await checkReason(app, t, kindOf(a), contextOf(app, a));
+  // The tip the AI gave last time goes with the rewrite, so it judges the rewrite against what it asked for.
+  const v = await checkReason(app, t, kindOf(a), { ...contextOf(app, a), ...(r.message ? { earlierTip: r.message } : {}) });
   const now = new Date().toISOString();
   if (v.status === 'refused') {
     app.db.run('UPDATE reason_queue SET text = ?, action = ?, message = ?, attempts = attempts + 1 WHERE id = ?', t, JSON.stringify(a), v.message, id);
@@ -296,13 +297,15 @@ export async function resendQueuedNote(app: AppContext, id: string, text: string
 }
 
 /**
- * Give up on a refused or waiting note's action, with a reason that also has to pass the AI.
- * When the AI can't be reached, nothing is dropped: try again once it's back.
+ * Give up on a refused or waiting note's action. The reason is kept as a record of why, but it is NOT checked by
+ * the AI or by the keyboard-mash test (owner, 2026-12-11): dropping only clears a stale note, it never changes a
+ * product and never reaches the AI's prompts, so nothing about it needs judging. Before this, a drop reason had to
+ * pass the AI, and "because I am trying to clear the page" was refused over and over, so the note could never leave.
+ * It also works while the AI is down.
  */
 export async function dropQueuedNote(app: AppContext, id: string, reason: string): Promise<void> {
-  const r = openRow(app, id, ['refused', 'waiting']);
-  const v = await checkReason(app, reason, 'drop', r.title ? { title: r.title } : {});
-  if (v.status === 'refused') throw validation(v.message, [{ field: 'reason', message: v.message }]);
-  if (v.status === 'unavailable') throw conflict("The AI can't be reached right now, so the reason for dropping this can't be checked yet. Nothing has changed. Try again once it's back.");
-  app.db.run("UPDATE reason_queue SET status = 'dismissed', drop_reason = ?, finished_at = ? WHERE id = ?", reason.trim().slice(0, 2000), new Date().toISOString(), id);
+  openRow(app, id, ['refused', 'waiting']);
+  const why = reason.trim();
+  if (!why) throw validation('Write a few words on why you are dropping it. Anything goes; it is only kept as a record.', [{ field: 'reason', message: 'Write a reason first.' }]);
+  app.db.run("UPDATE reason_queue SET status = 'dismissed', drop_reason = ?, finished_at = ? WHERE id = ?", why.slice(0, 2000), new Date().toISOString(), id);
 }

@@ -2,7 +2,8 @@
 //  - waiting: written while the AI couldn't be reached; tried again by itself, waiting longer each time (1 minute
 //    doubling up to 1 hour). After 24 tries it stops trying by itself and shows Try again (owner, 2026-12-09).
 //  - refused: the AI said the reason wasn't good enough. These can't just be dismissed (owner, 2026-11-10):
-//    rewrite it and send it again, or drop its action with a reason (which the AI checks too).
+//    rewrite it and send it again, or drop its action with a reason. The drop reason is only kept as a record;
+//    the AI never checks it (owner, 2026-12-11), so a note can always be cleared.
 //  - failed: the note passed but what it was for changed meanwhile (e.g. a newer version). Clear it.
 // Nothing happens to an item until its note passes.
 import { useState } from 'react';
@@ -75,7 +76,7 @@ function Row({ q, reload }: { q: Queued; reload: () => void }) {
 
       {mode === 'drop' && (
         <div className="stack" style={{ marginTop: 6, gap: 6 }}>
-          <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} placeholder="Why are you dropping this instead of fixing it? e.g. &quot;I approved a newer version that fixed the margins&quot;" aria-label="Why drop it" />
+          <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} placeholder="Why drop it? Anything goes, e.g. &quot;clearing the page&quot;. It is kept as a record and is not checked." aria-label="Why drop it" />
           <div className="row">
             <ActionButton className="small danger" disabled={!reason.trim()} onClick={async () => { await api(`/reason-queue/${q.id}/drop`, { body: { reason } }); toast('Dropped'); reload(); }}>Drop it</ActionButton>
             <button className="small" onClick={() => setMode(q.status === 'refused' ? 'rewrite' : null)}>Back</button>

@@ -21,7 +21,7 @@ Have finished products. Read [What to check before you approve](../../guide/CHEC
 **The list.** Needs-you batches by default. Tick **Show closed batches** or pick a status (Ready for review, Still producing, Closed). Columns: Batch, Status, Items, **Awaiting decision**, Created.
 
 **Three panels that appear only when they apply**
-- **Notes waiting on the AI (N).** Every note you write when rejecting or returning something is checked by the AI first, and *the item stays as it was until its note passes*. If the AI cannot be reached the note waits and retries every 60 seconds. **Drop it…** discards a waiting note. See the warning below.
+- **Notes waiting on the AI (N).** Every note you write when rejecting or returning something is checked by the AI first, and *the item stays as it was until its note passes*. If the AI cannot be reached the note waits and retries every 60 seconds. **Drop it…** discards a waiting or refused note. The reason you type there is kept as a record only: the AI never checks it, so anything goes and it works while the AI is down. See the warning below.
 - **N items on hold for research.** Items parked with a note. **Open** and **Release**. The "Awaiting decision" column leaves held items out ("0 · 1 on hold").
 - **Approved items with warnings you haven't accepted.** Items approved before the warning gate existed. They stay approved but cannot be packed or published until you accept the warnings.
 
