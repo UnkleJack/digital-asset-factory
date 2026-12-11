@@ -174,6 +174,8 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
   const [modal, setModal] = useState<null | 'revise' | 'reject' | 'regen' | 'hold'>(null);
   const [notes, setNotes] = useState('');
   const [boxes, setBoxes] = useState<DraftBox[]>([]);
+  // True while the AI reads the note (and any boxes) after Reject / Send back / Regenerate, so the wait says why.
+  const [checking, setChecking] = useState(false);
   const v = it.version;
   const decided = it.decisions.find((x: any) => !x.invalidated_at);
   const busy = v.status === 'in_progress';
@@ -184,7 +186,14 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
   const [warningNote, setWarningNote] = useState('');
   const warnBlocked = hasWarnings && !accept;
   const decide = async (decision: string, extra: Record<string, unknown> = {}) => {
-    const r = await api(`/batch-items/${it.item.id}/decision`, { body: { decision, ...extra } });
+    const noted = decision !== 'approved' && typeof extra.notes === 'string' && extra.notes.trim() !== '';
+    if (noted) setChecking(true);
+    let r;
+    try {
+      r = await api(`/batch-items/${it.item.id}/decision`, { body: { decision, ...extra } });
+    } finally {
+      if (noted) setChecking(false);
+    }
     toast(sentText(r, decision === 'approved' ? 'Approved' : decision === 'rejected' ? 'Rejected' : 'New version is being produced'));
     setModal(null);
     setNotes('');
@@ -267,6 +276,7 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
       {modal && modal !== 'hold' && (
         <Modal title={modal === 'revise' ? 'Return for revision' : modal === 'regen' ? 'Regenerate' : 'Reject'} onClose={() => setModal(null)} footer={<><button onClick={() => setModal(null)}>Cancel</button><ActionButton className={modal === 'reject' ? 'danger' : 'primary'} disabled={modal !== 'regen' && notes.trim().length < 3} title={modal !== 'regen' && notes.trim().length < 3 ? 'Write a reason first' : ''} onClick={() => decide(modal === 'revise' ? 'revision_requested' : modal === 'regen' ? 'regenerate_requested' : 'rejected', { notes, ...(boxes.length && { boxes: boxes.map(({ previewId, x, y, w, h }) => ({ previewId, x, y, w, h })) }) })}>{modal === 'revise' ? 'Send back with notes' : modal === 'regen' ? 'Regenerate' : 'Reject version'}</ActionButton></>}>
           <p className="small muted" style={{ marginTop: 0 }}>{modal === 'revise' ? 'Your notes are given to the generator for the next version.' : modal === 'regen' ? 'A fresh version is produced with a new random seed.' : 'The version is marked rejected and can never be published.'}</p>
+          {checking && <p className="small" role="status"><span className="spinner" /> Checking your note with the AI. This usually takes 15 to 30 seconds. If the AI is slow, your note goes into the waiting line instead and nothing changes until it passes.</p>}
           <BoxDrawer previews={it.previews} boxes={boxes} setBoxes={setBoxes} />
           {modal !== 'regen' && <ReasonPicks notes={notes} setNotes={setNotes} />}
           <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={modal === 'revise' ? 'What should change? Say which part and what, e.g. "make the title on the cover bigger"' : modal === 'reject' ? 'Why are you rejecting it? Say which part and what is wrong, e.g. "the title on the cover is too small to read"' : 'Notes (optional)'} />

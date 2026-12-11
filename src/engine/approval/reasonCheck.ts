@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import type { AppContext } from '../../app/context.ts';
 import { errorMessage, retryAtOf } from '../../core/errors.ts';
-import { structuredCall, quickCheckMode } from '../generation/service.ts';
+import { structuredCall, quickCheckMode, CUT_OFF_RETRY_TOKENS } from '../generation/service.ts';
 
 export type ReasonKind = 'rejected' | 'revision_requested' | 'regenerate_requested' | 'note' | 'lesson' | 'drop' | 'dismiss';
 
@@ -75,7 +75,10 @@ export async function checkReason(app: AppContext, text: string, kind: ReasonKin
       quick: true,
       schema: Verdict,
       noBrief: true,
-      maxTokens: 300,
+      // The answer is tiny, but thinking models (NVIDIA's Nemotron Ultra, Claude 5.5) think first, and the thinking
+      // counts. At 300 the first try was cut off on almost every check on the Mac (Dec 2026), wasting 5-15 seconds
+      // of the owner's wait before the re-ask. Free models cost nothing more; paid ones bill only what is written.
+      maxTokens: CUT_OFF_RETRY_TOKENS,
       trace: {},
       system: `You check one short note the owner of a printable-products shop typed into a review box. The box asked for ${ASKED_FOR[kind]}.
 Decide two things:
