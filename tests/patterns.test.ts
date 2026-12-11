@@ -155,3 +155,26 @@ test('B3: the pattern checks catch bad art', async () => {
   assert.equal(low.find((x) => x.code === 'pattern_contrast')!.passed, false);
   assert.ok(PATTERN_PRINT.minStrokeMm > 0);
 });
+
+test('B5: an 8-page book never repeats a page, in any family or density', async () => {
+  const def = productType('geometric-pattern-art');
+  for (const family of PATTERN_FAMILIES) {
+    for (const density of ['light', 'dense'] as const) {
+      for (let s = 0; s < 6; s++) {
+        const ctx = makeContext(def, { seed: 5000 + s * 7919, params: { pages: 8, family, density, cover: false } as never });
+        const art = await def.generateArtwork!(ctx, deterministic(def, ctx), seededRandom(ctx.seed), null);
+        assert.equal(new Set(art.map((a) => sha256(String(a.data)))).size, 8, `${family}/${density} seed ${ctx.seed}: all 8 pages differ`);
+        for (const a of art) assert.ok(!a.provenance.capped, `${family}/${density}: not cut short`);
+      }
+    }
+  }
+});
+
+test('B5: the same seed and variant draw a different page for every page seed (no seed-blind variants)', () => {
+  for (const family of PATTERN_FAMILIES) {
+    for (const variant of PATTERN_VARIANTS[family]) {
+      const svgs = new Set(Array.from({ length: 12 }, (_, i) => generatePattern(1000 + i * 6151, base({ family, variant })).svg));
+      assert.ok(svgs.size >= 10, `${family}/${variant}: ${svgs.size} of 12 differ`);
+    }
+  }
+});

@@ -99,12 +99,17 @@ export const geometricPatternArt: ProductTypeDefinition<PatternP, PatternC> = {
     // Variants are dealt out in turn from a seed-picked start, so a pack shows every variant of its family.
     const variants = PATTERN_VARIANTS[ctx.params.family];
     const start = ctx.seed % variants.length;
+    // A page that comes out identical to an earlier page of the same book is drawn again from a new seed (up to 12 tries).
+    const seen = new Set<string>();
     return Array.from({ length: ctx.params.pages }, (_, i) => {
-      const seed = ctx.seed + i * 6151;
-      const { svg, stats } = generatePattern(seed, {
+      const draw = (seed: number) => generatePattern(seed, {
         family: ctx.params.family, density: ctx.params.density, mode: ctx.params.mode, invert: ctx.params.invert, height: (1000 * box.h) / box.w,
         palette: { ink: pal.ink, paper: pal.paper, fills: fills.length ? fills : [pal.ink] }, strokeWidth, variant: variants[(start + i) % variants.length],
       });
+      let seed = ctx.seed + i * 6151;
+      let { svg, stats } = draw(seed);
+      for (let k = 1; seen.has(svg) && k <= 12; k++) ({ svg, stats } = draw((seed = ctx.seed + i * 6151 + k * 7919)));
+      seen.add(svg);
       return {
         name: `pattern-${String(i + 1).padStart(2, '0')}.svg`,
         kind: 'svg' as const,

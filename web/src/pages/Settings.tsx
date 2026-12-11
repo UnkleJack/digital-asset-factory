@@ -49,7 +49,7 @@ function tabOf(part: string): string {
 }
 
 const HELP: Record<string, string> = {
-  packing: 'How the Factory floor sorts approved products into packs (only items you approved in batch review, with any warnings accepted, are packed): how many carts are open at once (default 6), pack size, how closely tags must match to join a cart (the backlog pass uses the relaxed value), how many carts and packs one product may be in, and the cooldown before a product goes into another pack with mostly the same tags.',
+  packing: 'How the Factory floor sorts approved products into packs (only items you approved in batch review, with any warnings accepted, are packed): how many carts are open at once (default 6), pack size, how closely tags must match to join a cart (the backlog pass uses the relaxed value), how many carts and packs one product may be in, the cooldown before a product goes into another pack with mostly the same tags, and whether a full floor makes room by itself (Auto unjam).',
   general: 'Shop name appears on every product footer and in the license. The timezone controls when production plans run.',
   generation: 'Which text and image providers to use. Text can be Anthropic, one of five OpenAI-compatible free-tier providers (OpenRouter, Groq, NVIDIA NIM, Cerebras, Together AI), or turned off ("deterministic"). "unconfiguredPolicy" decides what happens when AI is selected but no key is set: use the built-in content library, or fail.',
   rendering: 'Chrome is used to render PDFs and previews. Changing these restarts the renderer.',

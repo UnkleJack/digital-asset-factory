@@ -353,6 +353,10 @@ const guilloche: Generator = ({ c, W, H, rand, density }, variant) => {
   const roseK = [3, 4, 5, 6, 7][Math.floor(rand() * 5) % 5];
   const hypoK = 5 + Math.floor(rand() * 6);
   const hypoD = 0.6 + rand() * 0.8;
+  // Continuous settings too, so two pages with the same whole-number settings still differ.
+  const lissPhase = rand() * Math.PI;
+  const roseInner = 0.35 + rand() * 0.3;
+  const spin = rand() * 2 * Math.PI;
   const lobes = variant === 'lissajous' ? la + lb : variant === 'rose' ? roseK * 2 : hypoK;
   for (let m = 0; m < curves && !c.full; m++) {
     const p: Pt[] = [];
@@ -360,16 +364,16 @@ const guilloche: Generator = ({ c, W, H, rand, density }, variant) => {
     for (let t = 0; t <= N; t++) {
       const u = (t / N) * 2 * Math.PI;
       if (variant === 'lissajous') {
-        p.push([cx + W * 0.44 * Math.sin(la * u + phase / 2), cy + H * 0.44 * Math.sin(lb * u)]);
+        p.push([cx + W * 0.44 * Math.sin(la * u + phase / 2 + lissPhase), cy + H * 0.44 * Math.sin(lb * u)]);
       } else if (variant === 'rose') {
-        const r = R * (0.55 + (0.45 * (m + 1)) / curves) * Math.cos(roseK * u);
-        p.push([cx + r * Math.cos(u + phase / roseK), cy + r * Math.sin(u + phase / roseK)]);
+        const r = R * (1 - roseInner + (roseInner * (m + 1)) / curves) * Math.cos(roseK * u);
+        p.push([cx + r * Math.cos(u + phase / roseK + spin), cy + r * Math.sin(u + phase / roseK + spin)]);
       } else {
         // Hypotrochoid: a point on a disc rolling inside a circle k times its size; whole numbers make it close up.
         const big = hypoK;
         const x = (big - 1) * Math.cos(u) + hypoD * Math.cos((big - 1) * u);
         const y = (big - 1) * Math.sin(u) - hypoD * Math.sin((big - 1) * u);
-        const turn = phase / hypoK;
+        const turn = phase / hypoK + spin;
         const fit = R / (big - 1 + hypoD);
         p.push([cx + (x * Math.cos(turn) - y * Math.sin(turn)) * fit, cy + (x * Math.sin(turn) + y * Math.cos(turn)) * fit]);
       }
@@ -382,14 +386,25 @@ const guilloche: Generator = ({ c, W, H, rand, density }, variant) => {
   return (2 * Math.PI * R * 0.6) / (lobes * curves);
 };
 
-const fractal: Generator = ({ c, W, H, density }, variant) => {
+const fractal: Generator = ({ c, W, H, rand, density }, variant) => {
   const depth = density === 'light' ? 4 : density === 'medium' ? 5 : 6;
   const L = Math.min(W, H) * 0.9;
   const [ox, oy] = [(W - L) / 2, (H - L) / 2];
+  // Each page turns and mirrors its fractal (or each tile of a 2 x 2 layout) its own way, so pages of one variant differ.
+  const orient = (q: Pt[], x0: number, y0: number, size: number, turn: number, mirror: boolean): Pt[] => q.map(([x, y]) => {
+    let [u, v] = [(x - x0) / size - 0.5, (y - y0) / size - 0.5];
+    if (mirror) u = -u;
+    for (let t = 0; t < turn; t++) [u, v] = [-v, u];
+    return [x0 + (u + 0.5) * size, y0 + (v + 0.5) * size];
+  });
   if (variant === 'hilbert') {
-    const n = 2 ** depth;
-    const step = L / n;
-    const p: Pt[] = [];
+    // One big curve, a 2 x 2 or a 3 x 3 layout. Each tile turns and mirrors on its own, so a page almost never repeats.
+    const roll = rand();
+    const tiles = roll < 0.2 ? 1 : roll < 0.6 ? 2 : 3;
+    const n = 2 ** (depth - (tiles === 1 ? 0 : tiles === 2 ? 1 : 2));
+    const size = L / tiles;
+    const step = size / n;
+    const curve: Pt[] = [];
     for (let d = 0; d < n * n; d++) {
       let [x, y, t] = [0, 0, d];
       for (let s = 1; s < n; s *= 2) {
@@ -403,21 +418,42 @@ const fractal: Generator = ({ c, W, H, density }, variant) => {
         y += s * ry;
         t = Math.floor(t / 4);
       }
-      p.push([ox + (x + 0.5) * step, oy + (y + 0.5) * step]);
+      curve.push([(x + 0.5) * step, (y + 0.5) * step]);
     }
     c.poly([[ox, oy], [ox + L, oy], [ox + L, oy + L], [ox, oy + L]], 2);
-    c.line(p, { colour: 1 });
+    for (let ti = 0; ti < tiles; ti++) {
+      for (let tj = 0; tj < tiles; tj++) {
+        const [x0, y0] = [ox + ti * size, oy + tj * size];
+        c.line(orient(curve.map(([x, y]) => [x0 + x, y0 + y] as Pt), x0, y0, size, Math.floor(rand() * 4), rand() < 0.5), { colour: 1 + ((ti + tj) % 2) });
+      }
+    }
     return step;
   }
   if (variant === 'carpet') {
     // One level shallower than the other fractals: each level divides by 3, so depth 4 already makes 2 mm holes on letter paper.
     const d = depth - 2;
     c.poly([[ox, oy], [ox + L, oy], [ox + L, oy + L], [ox, oy + L]], 1);
+    // The hole shape changes from page to page: square, diamond or round, and some pages leave out a level's corner holes.
+    const shape = Math.floor(rand() * 3);
+    const skipCorners = rand() < 0.4 ? 1 + Math.floor(rand() * d) : 0;
+    // The two biggest levels of holes are drawn a little smaller on some pages (never the smallest holes, so the finest spacing stays put).
+    const shrink = 0.78 + rand() * 0.22;
+    const hole = (x0: number, y0: number, t0: number, level: number) => {
+      const k = level >= d - 1 && d > 1 ? shrink : 1;
+      const [x, y, t] = [x0 + 1.5 * t0 * (1 - k), y0 + 1.5 * t0 * (1 - k), t0 * k];
+      if (shape === 1) c.poly([[x + 1.5 * t, y + t], [x + 2 * t, y + 1.5 * t], [x + 1.5 * t, y + 2 * t], [x + t, y + 1.5 * t]], PAPER);
+      else if (shape === 2) c.circle(x + 1.5 * t, y + 1.5 * t, t / 2, PAPER);
+      else c.poly([[x + t, y + t], [x + 2 * t, y + t], [x + 2 * t, y + 2 * t], [x + t, y + 2 * t]], PAPER);
+    };
     const holes = (x: number, y: number, size: number, level: number) => {
       if (level === 0 || c.full) return;
       const t = size / 3;
-      c.poly([[x + t, y + t], [x + 2 * t, y + t], [x + 2 * t, y + 2 * t], [x + t, y + 2 * t]], PAPER);
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== 1 || j !== 1) holes(x + i * t, y + j * t, t, level - 1);
+      hole(x, y, t, level);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        if (i === 1 && j === 1) continue;
+        if (level === skipCorners && i !== 1 && j !== 1) continue;
+        holes(x + i * t, y + j * t, t, level - 1);
+      }
     };
     holes(ox, oy, L, d);
     return L / 3 ** d;
@@ -426,9 +462,29 @@ const fractal: Generator = ({ c, W, H, density }, variant) => {
   const side = Math.min(W * 0.92, (H * 0.92 * 2) / Math.sqrt(3));
   const th = (side * Math.sqrt(3)) / 2;
   const [tx, ty] = [(W - side) / 2, (H + th) / 2];
+  // Pages differ in which way the triangle points, and in what fills the smallest triangles.
+  const down = rand() < 0.5;
+  const leaf = Math.floor(rand() * 3);
+  // Most pages also put an accent (a triangle or a ring) in the big empty middles of one of the top levels, at a size of its own.
+  const accentLevel = rand() < 0.8 ? depth - Math.floor(rand() * Math.min(3, depth)) : -1;
+  const accentRing = rand() < 0.5;
+  const accentSize = 0.3 + rand() * 0.3;
+  const flipY = (p: Pt): Pt => (down ? [p[0], H - p[1]] : p);
   const tri = (a: Pt, b: Pt, d0: Pt, level: number) => {
     if (c.full) return;
-    if (level === 0) return c.poly([a, b, d0], 1);
+    if (level === accentLevel) {
+      // The empty middle triangle points the other way: its corners are the three side midpoints.
+      const mid: Pt[] = [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [(b[0] + d0[0]) / 2, (b[1] + d0[1]) / 2], [(d0[0] + a[0]) / 2, (d0[1] + a[1]) / 2]];
+      const centre: Pt = [(mid[0][0] + mid[1][0] + mid[2][0]) / 3, (mid[0][1] + mid[1][1] + mid[2][1]) / 3];
+      if (accentRing) c.circle(...flipY(centre), Math.abs(b[0] - a[0]) * 0.144 * accentSize * 1.5, 2);
+      else c.poly(scaleAbout(mid, accentSize).map(flipY), 2);
+    }
+    if (level === 0) {
+      c.poly([a, b, d0].map(flipY), 1);
+      if (leaf === 1) c.poly(scaleAbout([a, b, d0], 0.4).map(flipY), 3);
+      if (leaf === 2) c.circle(...flipY([(a[0] + b[0] + d0[0]) / 3, (a[1] + b[1] + d0[1]) / 3]), Math.abs(b[0] - a[0]) * 0.14, 3);
+      return;
+    }
     const ab: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const bc: Pt = [(b[0] + d0[0]) / 2, (b[1] + d0[1]) / 2];
     const ca: Pt = [(d0[0] + a[0]) / 2, (d0[1] + a[1]) / 2];
@@ -528,6 +584,22 @@ export function pickVariant(family: PatternFamily, seed: number): string {
   return vs[Math.floor(seededRandom(seed ^ 0x5bd1e995)() * vs.length) % vs.length];
 }
 
+/** Families that repeat a tile across the page. Each page also gets its own turn, scale and offset of the tiling. */
+const TILING: ReadonlySet<PatternFamily> = new Set(['tessellate', 'girih', 'truchet', 'lace', 'herringbone']);
+const TURNS = [0, 0, 15, 30, 45, 60, 90, 120, 135];
+
+/**
+ * How a page lays out a tiling: turned, scaled up a little, and shifted, all from the seed. Scaling is never below 1,
+ * so cells never get smaller than the density allows, and a turned page is always scaled up, which keeps the
+ * larger area the generator has to fill under the element cap.
+ */
+export function tilingLook(seed: number, cellUnits: number): { angle: number; scale: number; dx: number; dy: number } {
+  const r = seededRandom(seed ^ 0x2c1b3c6d);
+  const angle = TURNS[Math.floor(r() * TURNS.length) % TURNS.length];
+  const scale = angle ? [1.15, 1.3][Math.floor(r() * 2) % 2] : [1, 1.15, 1.3][Math.floor(r() * 3) % 3];
+  return { angle, scale, dx: Math.round(r() * cellUnits), dy: Math.round(r() * cellUnits) };
+}
+
 export function generatePattern(seed: number, opts: PatternOptions): Pattern {
   const W = 1000;
   const H = Math.max(200, Math.round(opts.height));
@@ -536,9 +608,22 @@ export function generatePattern(seed: number, opts: PatternOptions): Pattern {
   const lineColor = opts.mode === 'coloring' ? '#000000' : inverted ? opts.palette.paper : opts.palette.ink;
   const ground = opts.mode === 'coloring' ? '#ffffff' : inverted ? opts.palette.ink : opts.palette.paper;
   const c = new Canvas(opts.mode, opts.palette, ground);
-  const cell = GENERATORS[opts.family]({ c, W, H, rand: seededRandom(seed), density: opts.density, mode: opts.mode }, variant);
+  let cell: number;
+  let body: string;
+  if (TILING.has(opts.family)) {
+    const margin = CELL[opts.density] * 3;
+    const look = tilingLook(seed, CELL[opts.density]);
+    // Draw a box big enough to cover the page once turned and scaled, then place its centre on the page's centre.
+    const [bw, bh] = look.angle ? [Math.hypot(W, H) / look.scale + margin, Math.hypot(W, H) / look.scale + margin] : [W / look.scale + margin, H / look.scale + margin];
+    cell = GENERATORS[opts.family]({ c, W: bw, H: bh, rand: seededRandom(seed), density: opts.density, mode: opts.mode }, variant) * look.scale;
+    const t = `translate(${fmt(W / 2)} ${fmt(H / 2)}) rotate(${look.angle}) scale(${look.scale}) translate(${fmt(-bw / 2 + look.dx)} ${fmt(-bh / 2 + look.dy)})`;
+    body = `<g transform="${t}" stroke-width="${fmt(opts.strokeWidth / look.scale)}">${c.els.join('')}</g>`;
+  } else {
+    cell = GENERATORS[opts.family]({ c, W, H, rand: seededRandom(seed), density: opts.density, mode: opts.mode }, variant);
+    body = c.els.join('');
+  }
   const frame = opts.mode === 'coloring' ? `<rect x="${fmt(opts.strokeWidth / 2)}" y="${fmt(opts.strokeWidth / 2)}" width="${fmt(W - opts.strokeWidth)}" height="${fmt(H - opts.strokeWidth)}" fill="none"/>` : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs><clipPath id="pclip"><rect width="${W}" height="${H}"/></clipPath></defs><rect width="${W}" height="${H}" fill="${ground}"/><g clip-path="url(#pclip)" stroke="${lineColor}" stroke-width="${fmt(opts.strokeWidth)}" stroke-linejoin="round" stroke-linecap="round">${c.els.join('')}${frame}</g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs><clipPath id="pclip"><rect width="${W}" height="${H}"/></clipPath></defs><rect width="${W}" height="${H}" fill="${ground}"/><g clip-path="url(#pclip)" stroke="${lineColor}" stroke-width="${fmt(opts.strokeWidth)}" stroke-linejoin="round" stroke-linecap="round">${body}${frame}</g></svg>`;
   return {
     svg,
     stats: { family: opts.family, variant, mode: opts.mode, width: W, height: H, elements: c.els.length, segments: c.segments, cell: Math.round(cell * 100) / 100, strokeWidth: opts.strokeWidth, lineColor, backgroundColor: ground, capped: c.capped },

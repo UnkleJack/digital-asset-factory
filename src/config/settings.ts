@@ -546,6 +546,9 @@ export const SettingsSchema = z.object({
     staleHours: z.number().int().min(1).max(24 * 30).default(72),
     // When a cart fills up, build the pack straight away (it still goes through QA and your review).
     autoBuild: z.boolean().default(true),
+    // When every slot is taken and approved products still wait, pack the fullest cart that is big enough
+    // (or empty the smallest when the waiting ones would make a bigger pack) instead of waiting for staleHours.
+    autoUnjam: z.boolean().default(true),
     marketplaces: z.array(z.enum(MARKETPLACES)).min(1).default(['etsy', 'gumroad']),
   }).prefault({}),
   remote: z.object({

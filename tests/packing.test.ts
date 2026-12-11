@@ -167,3 +167,60 @@ test('products sitting in carts or the backlog from before the gate are taken ou
   assert.deepEqual(f.open.find((c) => c.id === cart)!.items.map((i: any) => i.id), [a]);
   assert.equal(f.backlog.length, 0);
 });
+
+test('related categories share a pack: a geometric pattern book joins a coloring cart, and new carts are built around the family', () => {
+  const m = feedProduct(app, finished('Mandala book', null, { type: 'mandala-coloring' }));
+  assert.ok(m.opened);
+  const cart = floor(app).open[0];
+  assert.ok(cart.tags.some((t) => t.tag === 'coloring & art'), 'the new cart is built around the family');
+  const g = feedProduct(app, finished('Pattern book', null, { type: 'geometric-pattern-art' }));
+  assert.deepEqual(g.joined, [m.opened], 'a geometric pattern book joins the coloring cart');
+  // A cart built around one category (as older carts are) still takes its relatives, but not unrelated kinds.
+  assert.equal(matchScore([{ kind: 'category', tag: 'geometric patterns' }], [{ kind: 'category', tag: 'coloring pages' }]), 1);
+  assert.equal(matchScore([{ kind: 'category', tag: 'food & cooking' }], [{ kind: 'category', tag: 'coloring pages' }]), 0);
+});
+
+test('a product that fits no cart says which cart came closest and what it is missing', () => {
+  app.settings.update('packing', { maxOpenCarts: 1 });
+  feedProduct(app, finished('Mandala book', null, { type: 'mandala-coloring' }));
+  const r = feedProduct(app, finished('Pantry list', null, { type: 'pantry-inventory' }));
+  assert.match(r.backlog ?? '', /all slots are in use\. Closest: ".*", 0% match; it looks for "coloring & art"/);
+  const row = floor(app).backlog[0] as { closest: { name: string; score: number } | null };
+  assert.equal(row.closest?.score, 0);
+});
+
+test('a jammed floor makes room by itself: it packs the fullest cart that is big enough, and the waiting products get a cart', () => {
+  app.settings.update('packing', { maxOpenCarts: 2, targetSize: 4, minSize: 3, staleHours: 700 });
+  for (const [t, type] of [['Mandala A', 'mandala-coloring'], ['Mandala B', 'mandala-coloring'], ['Patterns', 'geometric-pattern-art']]) feedProduct(app, finished(t, null, { type }));
+  feedProduct(app, finished('Sprites', null, { type: 'pixel-sprites' }));
+  for (const type of ['pantry-inventory', 'baking-log']) assert.ok(feedProduct(app, finished(type, null, { type })).backlog);
+  const r = runBreak(app);
+  assert.equal(r.sealed.length, 1, 'the 3-item coloring cart was packed to free its slot');
+  assert.equal(r.unjammed, 1);
+  const f = floor(app);
+  assert.equal(f.backlog.length, 0, 'both waiting products found a cart');
+  assert.ok(f.open.some((c) => c.items.length === 2 && c.tags.some((t) => t.tag === 'home & kitchen')));
+});
+
+test('a jammed floor empties the smallest cart only when the waiting products would make a bigger pack', () => {
+  app.settings.update('packing', { maxOpenCarts: 2, targetSize: 4, minSize: 3, staleHours: 700 });
+  feedProduct(app, finished('Sprites', null, { type: 'pixel-sprites' }));
+  feedProduct(app, finished('Mandala', null, { type: 'mandala-coloring' }));
+  for (const type of ['pantry-inventory', 'baking-log', 'grocery-list']) feedProduct(app, finished(type, null, { type }));
+  const r = runBreak(app);
+  assert.equal(r.dissolved.length, 1, 'one single-item cart was emptied for three waiting products');
+  assert.equal(r.sealed.length, 0, 'nothing was packed below the minimum');
+  const f = floor(app);
+  assert.ok(f.open.some((c) => c.items.length === 3 && c.tags.some((t) => t.tag === 'home & kitchen')));
+  assert.equal(f.backlog.length, 1, 'the emptied cart\'s product waits; one product alone does not force another swap');
+});
+
+test('making room can be turned off', () => {
+  app.settings.update('packing', { maxOpenCarts: 2, targetSize: 4, minSize: 3, staleHours: 700, autoUnjam: false });
+  feedProduct(app, finished('Sprites', null, { type: 'pixel-sprites' }));
+  feedProduct(app, finished('Mandala', null, { type: 'mandala-coloring' }));
+  for (const type of ['pantry-inventory', 'baking-log', 'grocery-list']) feedProduct(app, finished(type, null, { type }));
+  const r = runBreak(app);
+  assert.equal(r.dissolved.length + r.sealed.length + r.unjammed, 0);
+  assert.equal(floor(app).backlog.length, 3);
+});
