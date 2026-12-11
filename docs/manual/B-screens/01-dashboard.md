@@ -43,6 +43,15 @@ Nothing. A brand-new copy shows zeros and a yellow banner. That is normal.
 | In packaging queue | Approved products waiting on the Factory floor backlog |
 | Untried ideas | Research ideas not yet made into a product |
 
+**Ask B.M.O.** (under the tiles, added 2026-12-10). A chat with the same advisor as the arcade's [B.M.O. screen](arcade/06-bmo.md), using the same server and the same rules:
+
+- It answers only from what the factory has recorded and says when it has no data. Money, tax and income questions get "no data yet".
+- A suggested action (make a world, add a task, start a product) is a card with **Yes, do it**, **Save for later** and **No**. **Nothing runs until you press Yes on that card**, and each card answers once.
+- **Saved ideas (N)** is the same list as SAVED IDEAS in the arcade. **New chat** clears the conversation, which is never saved.
+- It needs a working text AI provider. Without one it shows an error linking to Settings → AI.
+
+Verification: checked in a browser against a **stand-in AI** (a test server, not a real provider): a starter question, a typed question, Yes on a proposal (the world was created), Save for later (it appeared under Saved ideas) and a 390px-wide phone view with no sideways scroll. NOT VERIFIED with a real key.
+
 **Cards**
 
 - **Ideas to try** and **Recent traction.** Empty until you have research ideas and sales numbers.

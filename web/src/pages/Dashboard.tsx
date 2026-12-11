@@ -4,6 +4,7 @@ import { StartPanel } from '../nav.tsx';
 import { useApi } from '../api.ts';
 import { Async, Card, Empty, PageHead, Pill } from '../ui.tsx';
 import { ago, fmtDate, label, providerLabel, usd } from '../format.ts';
+import { BmoChat } from './BmoChat.tsx';
 
 export function Dashboard() {
   const state = useApi<any>('/dashboard', { poll: 5000 });
@@ -33,6 +34,8 @@ export function Dashboard() {
             <Stat value={d.counts.packingBacklog} label="In packaging queue" to="/packing" />
             <Stat value={d.counts.openOpportunities} label="Untried ideas" to="/research" />
           </div>
+
+          <BmoChat />
 
           {/* Untried Ideas List (clears only after made+approved+packaged) */}
           <Card title="Ideas to try" actions={<Link to="/research">All opportunities</Link>}>
