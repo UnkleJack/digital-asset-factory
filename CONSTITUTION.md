@@ -124,7 +124,7 @@ Adopted 2026-11-03.
 | Student product types | `src/engine/producttypes/students.ts` (assignment tracker, timetable, reading log); built-in words in `src/engine/producttypes/library.ts` |
 | Geometric pattern art | `src/engine/generation/patterns.ts` (8 pattern families), `src/engine/producttypes/patterns.ts` (the `geometric-pattern-art` type) |
 | Mandala and other procedural art | `src/engine/generation/procedural.ts`; the mandala engine is `src/engine/generation/mandala/` (`motifs.ts` motif library, `symmetry.ts` symmetry engine, `compose.ts` rings, centre and border) |
-| AI providers (10 text, 8 image) and pacing | `src/engine/generation/providers.ts`, `pacing.ts` |
+| AI providers (10 text, 11 image, Cloudflare Workers AI included) and pacing | `src/engine/generation/providers.ts`, `pacing.ts` |
 | QA, packaging, listings, approval, publishing | `src/engine/qa/`, `packaging/`, `listing/`, `approval/`, `publishing/` |
 | The list of marketplaces (one list; how to add one is in `docs/ARCHITECTURE.md` §5) | `src/core/marketplaces.ts`; adapters in `src/engine/publishing/adapters.ts` |
 | Profit after fees (the "what you keep" line) | `src/engine/listing/profit.ts`; the fee numbers are in Settings → Marketplaces → fees (`src/config/settings.ts`) |
@@ -347,6 +347,7 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 - The Unity files (sprite `.meta` and `.unitypackage`, model `.unitypackage`) follow Unity's published formats and are checked by reading them back, but have not been opened in Unity.
 - AI providers, as of the live check on 2026-12-06 (Settings → AI → Check the free AIs repeats it):
   - Working: NVIDIA text (since 2026-11-05); NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b` reading pictures; Pollinations pictures, which carry its mark without a key.
+  - Cloudflare Workers AI pictures (`@cf/black-forest-labs/flux-1-schnell`, added 2026-12-11): built and tested only against a stand-in server; no real call made yet. Free plan 10,000 Neurons a day, reset 00:00 UTC; with **At daily cap** on Wait (the default) a used-up day pauses picture jobs until the reset instead of using the backups. The picture size and the real Neurons per picture are not measured yet.
   - No key saved in the app: Gemini and Together (Together is the chosen first image AI, so pictures fall back).
   - The saved OpenRouter key is not an OpenRouter key (they start `sk-or-`).
   - Hugging Face: pictures need prepaid credits. OpenAI images: out of credits (2026-11-04).
