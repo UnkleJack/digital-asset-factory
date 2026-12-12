@@ -3,7 +3,7 @@ import { reworkRegenerate, reworkDiscard } from '../../engine/approval/workbench
 import type { FastifyInstance } from 'fastify';
 import type { ServerDeps } from '../app.ts';
 import { getJob, retryJob, cancelJob, mapJob, JOB_CATEGORY, type JobType } from '../../jobs/queue.ts';
-import { listBatches, batchDetail, decide, itemDetail, holdForResearch, releaseHold, listHolds } from '../../engine/approval/service.ts';
+import { listBatches, batchDetail, decide, itemDetail, holdForResearch, releaseHold, listHolds, setAside, putBack, listSetAside } from '../../engine/approval/service.ts';
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
 import { reworkList, reworkCount, markFixed } from '../../engine/approval/rework.ts';
 import { warningHelp } from '../../engine/approval/warningHelp.ts';
@@ -49,7 +49,7 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
       counts: {
         products: app.db.value<number>("SELECT count(*) FROM products WHERE status = 'active'"),
         inProduction: app.db.value<number>("SELECT count(*) FROM product_versions WHERE status = 'in_progress'"),
-        awaitingReview: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status = 'ready'"),
+        awaitingReview: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status = 'ready' AND NOT EXISTS (SELECT 1 FROM set_aside s WHERE s.version_id = v.id)"),
         approved: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status = 'approved'"),
         qaFailed: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status IN ('qa_failed','failed') AND p.status = 'active'"),
         publishedManual: app.db.value<number>("SELECT count(*) FROM external_listings WHERE verification = 'manual_unverified'"),
@@ -212,6 +212,14 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     return holdForResearch(app, (req.params as P).id, b.note);
   });
   s.delete('/api/batch-items/:id/hold', async (req) => ({ released: releaseHold(app, (req.params as P).id) }));
+  // "Set aside" (owner, 2026-12-12): the manual override. Takes a version off Batch approval and Rework with no reason
+  // and no AI check. Not a decision, never a rejection, never fed to the AI. Put back undoes it; nothing is deleted.
+  s.get('/api/set-aside', async () => listSetAside(app));
+  s.post('/api/versions/:id/set-aside', async (req) => {
+    const b = parse(z.object({ note: z.string().max(500).optional() }), req.body ?? {}, 'set aside');
+    return setAside(app, (req.params as P).id, b.note ?? '');
+  });
+  s.delete('/api/versions/:id/set-aside', async (req) => ({ putBack: putBack(app, (req.params as P).id) }));
   s.post('/api/batch-items/:id/decision', async (req) => {
     const b = parse(z.object({ decision: z.enum(['approved', 'rejected', 'revision_requested', 'regenerate_requested']), marketplaces: z.array(z.string()).optional(), notes: z.string().max(4000).optional(), acceptWarnings: z.boolean().optional(), warningNote: z.string().max(2000).optional(), boxes: z.array(BoxSchema).max(MAX_BOXES).optional() }), req.body, 'decision');
     const itemId = (req.params as P).id;

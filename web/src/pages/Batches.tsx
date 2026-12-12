@@ -21,12 +21,13 @@ export function Batches() {
       <WaitingNotes />
       <WarningsToAccept />
       <OnHold />
+      <SetAsideList />
       <Card>
         <Async state={st}>{(list) => list.length === 0 ? <Empty title={status || done ? 'No batches yet' : 'Nothing waiting for review'}>{status || done ? 'Production plans create a batch per run; manually created products get their own batch.' : 'Closed batches are hidden. Tick “Show closed batches” to see them.'}</Empty> : (
           <CompactList total={st.total} shown={list.length} onMore={st.more} noun="batches">
           <table className="t">
             <thead><tr><th>Batch</th><th>Status</th><th>Items</th><th>Awaiting decision</th><th>Created</th></tr></thead>
-            <tbody>{list.map((b) => <tr key={b.id}><td><Link to={`/batches/${b.id}`}><b>{b.name}</b></Link><div className="small muted">{b.origin === 'scheduler' ? 'From a production plan' : 'Manual'}</div></td><td><Pill value={b.status} /></td><td>{b.items}</td><td>{b.awaiting}{b.held > 0 && <span className="small muted"> · {b.held} on hold</span>}</td><td className="small">{ago(b.created_at)}</td></tr>)}</tbody>
+            <tbody>{list.map((b) => <tr key={b.id}><td><Link to={`/batches/${b.id}`}><b>{b.name}</b></Link><div className="small muted">{b.origin === 'scheduler' ? 'From a production plan' : 'Manual'}</div></td><td><Pill value={b.status} /></td><td>{b.items}</td><td>{b.awaiting}{b.held > 0 && <span className="small muted"> · {b.held} on hold</span>}{b.aside > 0 && <span className="small muted"> · {b.aside} set aside</span>}</td><td className="small">{ago(b.created_at)}</td></tr>)}</tbody>
           </table>
           </CompactList>
         )}</Async>
@@ -73,6 +74,33 @@ function OnHold() {
   );
 }
 
+/**
+ * The manual override (owner, 2026-12-12): items taken off the list by hand with "Set aside". Folded away by default,
+ * because the point is to stop seeing them. Not decided, not rejected, nothing deleted: Put back returns them.
+ */
+function SetAsideList() {
+  const st = useApi<any[]>('/set-aside', { poll: 15000 });
+  const [open, setOpen] = useState(false);
+  const toast = useToast();
+  const list = st.data ?? [];
+  if (!list.length) return null;
+  const back = async (versionId: string) => { await api(`/versions/${versionId}/set-aside`, { method: 'DELETE' }); toast('Put back'); st.reload(); };
+  return (
+    <Card title={`${list.length} item${list.length === 1 ? '' : 's'} set aside`} actions={<button className="small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>}>
+      <p className="small muted" style={{ marginTop: 0, marginBottom: open ? undefined : 0 }}>Taken off Batch approval and Rework by hand. They aren't approved or rejected, the AI learns nothing from them, and nothing was deleted. Put one back to see it in its list again.</p>
+      {open && (
+        <CompactList total={list.length} shown={list.length} noun="items" height={280}>
+          {list.map((r) => (
+            <CompactRow key={r.version_id} main={<><Link to={`/products/${r.product_id}`}><b>{r.title}</b></Link> <span className="muted small">v{r.version_no}{r.current ? '' : ' (older version)'}{r.batch_name ? ` · ${r.batch_name}` : ''}</span></>}
+              sub={<>{label(r.product_type)} · {label(r.status)} · set aside {ago(r.set_at)}{r.note ? <> · “{r.note}”</> : null}</>}
+              actions={<>{r.item_id && <Link className="btn small" to={`/batches/${r.batch_id}?item=${r.item_id}`}>Open</Link>} <ActionButton className="small" onClick={() => back(r.version_id)}>Put back</ActionButton></>} />
+          ))}
+        </CompactList>
+      )}
+    </Card>
+  );
+}
+
 export function BatchReview() {
   const { id } = useParams();
   const st = useApi<any>(`/batches/${id}`, { poll: 5000 });
@@ -104,7 +132,7 @@ function BatchItems({ items, reload }: { items: any[]; reload: () => void }) {
         return (
           <CompactRow key={it.item.id} className={isOpen ? 'on' : ''}
             main={<><Link to={`/products/${it.product.id}`}><b>{it.product.title}</b></Link> <span className="muted small">v{it.version.version_no}</span></>}
-            sub={<>{label(it.product.product_type)}{it.product.category ? ` · ${it.product.category}` : ''}{decided ? ` · ${label(decided.decision)} ${ago(decided.decided_at)}` : ''}</>}
+            sub={<>{label(it.product.product_type)}{it.product.category ? ` · ${it.product.category}` : ''}{decided ? ` · ${label(decided.decision)} ${ago(decided.decided_at)}` : ''}{it.setAside ? ` · Set aside ${ago(it.setAside.setAt)}` : ''}</>}
             actions={<><Pill value={it.version.status} /><Pill value={it.qa.status} text={`QA ${label(it.qa.status)}`} /><button className={`small${isOpen ? '' : ' primary'}`} aria-expanded={isOpen} onClick={() => toggle(it.item.id)}>{isOpen ? 'Close' : 'Review'}</button></>}>
             {isOpen && <div style={{ marginTop: 8 }}><ItemCard it={it} reload={reload} /></div>}
           </CompactRow>
@@ -208,9 +236,13 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
     reload();
   };
   const release = async () => { await api(`/batch-items/${it.item.id}/hold`, { method: 'DELETE' }); toast('Taken off hold'); reload(); };
+  // The manual override: off the list now, no reason, no AI check, not a rejection. Put back undoes it.
+  const setAside = async () => { await api(`/versions/${v.id}/set-aside`, { body: {} }); toast('Set aside. It is in the "set aside" list on Batch approval if you want it back.'); reload(); };
+  const putBack = async () => { await api(`/versions/${v.id}/set-aside`, { method: 'DELETE' }); toast('Put back'); reload(); };
   return (
     <Card title={<><Link to={`/products/${it.product.id}`}>{it.product.title}</Link> <span className="muted small">v{v.version_no}</span></>} actions={<><Pill value={v.status} /><Pill value={it.qa.status} text={`QA ${label(it.qa.status)}`} /></>}>
       {!it.current && <div className="banner info">A newer version exists — review that one instead.</div>}
+      {it.setAside && <div className="banner info"><div className="spread"><span><b>Set aside</b> {ago(it.setAside.setAt)}. It's off Batch approval and Rework. Nothing was decided or deleted.</span><ActionButton className="small" onClick={putBack}>Put back</ActionButton></div></div>}
       {it.hold && <div className="banner info"><div className="spread"><span><b>On hold for research</b> {ago(it.hold.heldAt)}. Waiting to find out: {it.hold.note}</span><ActionButton className="small" onClick={release}>Release</ActionButton></div></div>}
       <div className="item-card">
         <div className="stack">
@@ -262,6 +294,7 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
             <button disabled={!it.current || v.status !== 'ready'} title={v.status !== 'ready' ? 'Only a finished version waiting for review can be held' : 'Park it with a note until you have found something out. Not a decision.'} onClick={() => { setNotes(it.hold?.note ?? ''); setModal('hold'); }}>{it.hold ? 'Change hold note' : 'Hold for research'}</button>
             <button className="danger" disabled={!it.current || busy || v.status === 'rejected'} onClick={() => setModal('reject')}>Reject</button>
             <Link className="btn" to={`/products/${it.product.id}`}>Edit…</Link>
+            {!it.setAside && <ActionButton onClick={setAside} title="Take it off this list by hand. No reason needed and nothing is checked. It isn't a rejection, the AI learns nothing from it, and you can put it back any time.">Set aside</ActionButton>}
           </div>
           {qaBlocked && <p className="small" style={{ color: 'var(--bad)', margin: 0 }}>This version failed a hard QA check, so it cannot be approved. Edit or regenerate it.</p>}
           {!qaBlocked && warnBlocked && canApprove && <p className="small" style={{ color: 'var(--warn)', margin: 0 }}>Approve unlocks once you tick "I accept these warnings" above.</p>}
@@ -274,7 +307,7 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
         </Modal>
       )}
       {modal && modal !== 'hold' && (
-        <Modal title={modal === 'revise' ? 'Return for revision' : modal === 'regen' ? 'Regenerate' : 'Reject'} onClose={() => setModal(null)} footer={<><button onClick={() => setModal(null)}>Cancel</button><ActionButton className={modal === 'reject' ? 'danger' : 'primary'} disabled={modal !== 'regen' && notes.trim().length < 3} title={modal !== 'regen' && notes.trim().length < 3 ? 'Write a reason first' : ''} onClick={() => decide(modal === 'revise' ? 'revision_requested' : modal === 'regen' ? 'regenerate_requested' : 'rejected', { notes, ...(boxes.length && { boxes: boxes.map(({ previewId, x, y, w, h }) => ({ previewId, x, y, w, h })) }) })}>{modal === 'revise' ? 'Send back with notes' : modal === 'regen' ? 'Regenerate' : 'Reject version'}</ActionButton></>}>
+        <Modal title={modal === 'revise' ? 'Return for revision' : modal === 'regen' ? 'Regenerate' : 'Reject'} onClose={() => setModal(null)} footer={<><button onClick={() => setModal(null)}>Cancel</button>{modal === 'reject' && !it.setAside && <ActionButton onClick={async () => { await setAside(); setModal(null); setNotes(''); setBoxes([]); }} title="Can't get a reason past the check? Take it off the list instead. No reason needed, and it isn't a rejection.">Set aside instead</ActionButton>}<ActionButton className={modal === 'reject' ? 'danger' : 'primary'} disabled={modal !== 'regen' && notes.trim().length < 3} title={modal !== 'regen' && notes.trim().length < 3 ? 'Write a reason first' : ''} onClick={() => decide(modal === 'revise' ? 'revision_requested' : modal === 'regen' ? 'regenerate_requested' : 'rejected', { notes, ...(boxes.length && { boxes: boxes.map(({ previewId, x, y, w, h }) => ({ previewId, x, y, w, h })) }) })}>{modal === 'revise' ? 'Send back with notes' : modal === 'regen' ? 'Regenerate' : 'Reject version'}</ActionButton></>}>
           <p className="small muted" style={{ marginTop: 0 }}>{modal === 'revise' ? 'Your notes are given to the generator for the next version.' : modal === 'regen' ? 'A fresh version is produced with a new random seed.' : 'The version is marked rejected and can never be published.'}</p>
           {checking && <p className="small" role="status"><span className="spinner" /> Checking your note with the AI. This usually takes 15 to 30 seconds. If the AI is slow, your note goes into the waiting line instead and nothing changes until it passes.</p>}
           <BoxDrawer previews={it.previews} boxes={boxes} setBoxes={setBoxes} />
