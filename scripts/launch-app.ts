@@ -55,7 +55,8 @@ if (chrome && existsSync(chrome)) {
 } else {
   const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', pageUrl]] : process.platform === 'darwin' ? ['open', [pageUrl]] : ['xdg-open', [pageUrl]];
   try {
-    spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
+    // A missing opener (xdg-open on a bare Linux box) arrives as an 'error' event, not a throw.
+    spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref();
   } catch {
     // Opening a browser is a convenience; the address below always works.
   }

@@ -114,6 +114,11 @@ AI images (for illustrated coloring pages) have ten providers with a backup orde
 Scheduled runs only happen while the app is running. A run missed while the computer was off is
 recorded, and the most recent missed run is caught up at start-up (within the catch-up window in Settings).
 
+**Log off** (bottom of the left menu) stops the server for good. It warns you first if jobs are running.
+On a Mac with the background service (`npm run install:macos`) it stays off until you open Asset Foundry
+again or next log in. To update after a merge, run `npm run update-app`: it stops the server, pulls main,
+runs `npm ci`, rebuilds the screens and starts the app again.
+
 ## Importing things you made elsewhere
 
 **Imports** (left menu, under Make) takes images and text you made with other tools.
@@ -154,6 +159,7 @@ has no record of are listed and left alone.
 | `npm start` | Build the web UI and start the app |
 | `npm run serve` | Start without rebuilding the web UI |
 | `npm run app` | Start the app if needed and open it in an app window |
+| `npm run update-app` | Get the newest code from main and start fresh: stops the server (not while jobs run, unless `-- --force`), `git pull --ff-only`, `npm ci`, rebuilds the screens, starts the app |
 | `npm run make-mac-app` | Mac only: make `dist-mac/Asset Foundry.app` for the Dock (opens the arcade) |
 | `npm run dev` + `npm run dev:web` | Development: server restarts on change; Vite UI on :5173 (set `DAF_DEV=1`) |
 | `npm test` | Run the automated tests (renders real PDFs with Chrome). Safe while the app is open: every Chrome the app or a test starts gets its own throwaway profile folder (`daf-chrome-<process>-…` in the temp folder), removed when it closes. Both share the computer, so tests run slower while the app is busy rendering |
