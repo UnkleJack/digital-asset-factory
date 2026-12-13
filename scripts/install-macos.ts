@@ -7,13 +7,13 @@ import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { resolvePaths } from '../src/config/paths.ts';
+import { SERVICE_LABEL as LABEL, servicePlistPath } from '../src/ops/macService.ts';
 
-const LABEL = 'com.assetfoundry.server';
 const uninstall = process.argv.includes('--uninstall');
 const paths = resolvePaths();
 const root = paths.root.replace(/\/$/, '');
 const home = homedir();
-const plistPath = join(home, 'Library', 'LaunchAgents', `${LABEL}.plist`);
+const plistPath = servicePlistPath(home);
 const appDir = join(home, 'Applications', 'Asset Foundry.app');
 const uid = String(process.getuid?.() ?? '');
 const domain = `gui/${uid}`;
