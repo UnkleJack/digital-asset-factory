@@ -178,10 +178,19 @@ test('What to do: the daily cap says it fixes itself at the reset; a failed chai
   assert.equal(all.retryAt, cap.retryAt, 'the job waits for the reset, not a guess');
 });
 
-test('Neurons estimate from the price list: 1024 x 1024 at 4 steps is 57.6, at 8 steps 96', () => {
-  assert.equal(cloudflareNeurons(1024, 1024, 4), 57.6);
-  assert.equal(cloudflareNeurons(1024, 1024, 8), 96);
-  assert.equal(cloudflareNeurons(512, 512, 4), 43.2);
+test('Neurons estimate matches what Cloudflare charged live (2026-12-13): 172.8 at 4 steps, 96 at 2', () => {
+  assert.equal(cloudflareNeurons(1024, 1024, 4), 172.8);
+  assert.equal(cloudflareNeurons(1024, 1024, 2), 96);
+  assert.equal(cloudflareNeurons(1024, 1024, 8), 326.4);
+});
+
+test('Cloudflare: reads its own Neuron count from the cf-ai-neurons header', async () => {
+  const srv = await mockServer((_b, _i, path) => (path.includes('/no-header/') ? { json: OK } : { headers: { 'cf-ai-neurons': '172.80' }, json: OK }));
+  servers.push(srv);
+  const withHeader = new CloudflareImageProvider(async () => 'cf-token-123456', () => cfg(srv.url), async () => {});
+  const without = new CloudflareImageProvider(async () => 'cf-token-123456', () => cfg(`${srv.url}/no-header`), async () => {});
+  assert.equal((await withHeader.generateImage({ prompt: 'x', size: 'square' })).neurons, 172.8);
+  assert.equal((await without.generateImage({ prompt: 'x', size: 'square' })).neurons, undefined);
 });
 
 test('Settings: a generation row saved before Cloudflare existed still loads, with Cloudflare defaults filled in', async () => {
