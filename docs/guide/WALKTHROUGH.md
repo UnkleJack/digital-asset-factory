@@ -581,6 +581,8 @@ Jobs that fail for a passing reason retry by themselves, waiting a little longer
 
 ![On hold for research](images/11e-on-hold.png)
 
+**"N items set aside"** lists everything you took off the list by hand with **Set aside** (see below). It's folded away: press **Show** to see the items, each with **Open** and **Put back**. The batch list's "Awaiting decision" column leaves them out and says "· N set aside" beside the count, and a batch whose only undecided items are set aside closes.
+
 **"N approved items with warnings you haven't accepted"** only appears if some products were approved before the warning gate existed and still have yellow flags. They stay approved, but they can't be packed or published until you accept the warnings. **Review** opens that item.
 
 ### Reviewing a batch
@@ -603,6 +605,7 @@ Each item is one slim line with its version, type, any decision so far, and stat
 - **Reject** opens a box for your reason (it has to say which part is wrong and what is wrong with it). The version is marked rejected and can never be published. Press **Reject version**.
 - **Hold for research** (next to Reject) parks the item with a note about what you are waiting to find out, for example "check what the top 5 sellers charge". It is not a decision: nothing is approved or rejected, nothing about the product changes, and the Factory learns nothing from it. The item stays in its batch with a blue "On hold for research" banner and a **Release** button. Approving, rejecting, returning or regenerating it also ends the hold. Only a finished version waiting for review can be held. The note box on the button says **Change hold note** while it's on hold.
 - **Edit…** opens the product page.
+- **Set aside** is the manual override, for an item that's stuck, for example when the AI keeps refusing every reason you write. It takes the item off Batch approval and off Rework straight away. No reason is asked for and nothing is checked. It is not a decision: nothing is approved or rejected, nothing about the product changes, nothing is deleted, it isn't counted as a rejection, and the Factory learns nothing from it. Any notes for that item still waiting for the AI, or refused by it, are dropped from Waiting notes at the same time. The Reject box also has a **Set aside instead** button for when your reason won't get through. A set-aside item shows a blue "Set aside" banner with **Put back**. Approving, rejecting, returning or regenerating it also ends the set-aside.
 
 **Draw a box on a page.** The Reject, Return for revision and Regenerate boxes all have a **Draw a box on a page** button. It shows the page previews (pick one with the **Page** buttons) and you drag across the part that is wrong. You can draw up to 6 boxes, on any pages, and **Remove** takes one off.
 - A box counts as saying *which part* is wrong, so your words only have to say *what* is wrong. "Too blurry" with a box around the blurry lines is fine. "Bad" with a box still isn't.
@@ -647,8 +650,9 @@ Each row shows the title, which version out of how many, why it's here, when, ty
 - **Add note** opens a box for a note to the AI about this item. Press **Save note**. Press **Cancel note** to close the box without saving. The note goes into Notes for the AI.
 - **Preview** shows the cover.
 - **Open** opens the product page.
-- **Mark fixed** takes the item off the list.
-- Tick **Show items already marked fixed** to see them again. They have a **Put back** button that returns them to the list.
+- **Mark fixed** takes the item off the list because you've dealt with it.
+- **Set aside** takes it off the list without fixing it, with no reason and no AI check, same as Set aside on Batch approval. It isn't a rejection and the AI learns nothing from it.
+- Tick **Show items marked fixed or set aside** to see them again. They have a **Put back** button that returns them to the list.
 
 ---
 

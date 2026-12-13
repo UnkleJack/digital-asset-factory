@@ -101,7 +101,9 @@ export function reviewQueue(app: AppContext, characterId: string) {
      FROM products p JOIN product_versions v ON v.id = p.current_version_id
      WHERE p.product_type = 'bundle' AND p.status = 'active' AND v.status = 'ready' AND v.qa_status NOT IN ('pending','failed')`,
   ).map((p) => ({ ...p, productType: 'bundle', task: null, world: null }));
-  const all = [...items, ...packs];
+  // Items set aside in the back office (owner, 2026-12-12) stay out of the arcade's review queue too.
+  const aside = new Set(app.db.all<{ id: string }>('SELECT p.id FROM set_aside s JOIN products p ON p.current_version_id = s.version_id').map((r) => r.id));
+  const all = [...items, ...packs].filter((i) => !aside.has(i.productId));
   const friction = frictionNow(app);
   if (friction.shuffle) for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j]!, all[i]!]; }
   return { items: all, friction };

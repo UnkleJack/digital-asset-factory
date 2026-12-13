@@ -24,11 +24,13 @@ export function addToBatch(app: AppContext, batchId: string, versionId: string):
 export function refreshBatch(app: AppContext, batchId: string): string {
   const batch = app.db.get<{ status: string }>('SELECT status FROM approval_batches WHERE id = ?', batchId);
   if (!batch) throw notFound('Batch', batchId);
-  const items = app.db.all<{ status: string; decided: number }>(`SELECT v.status, (SELECT count(*) FROM approval_decisions d WHERE d.item_id = i.id AND d.version_id = v.id AND d.invalidated_at IS NULL) AS decided
+  // A set-aside item (taken off the list by hand) counts as dealt with, so it can't keep a batch open forever.
+  const items = app.db.all<{ status: string; decided: number; aside: number }>(`SELECT v.status, (SELECT count(*) FROM approval_decisions d WHERE d.item_id = i.id AND d.version_id = v.id AND d.invalidated_at IS NULL) AS decided,
+      EXISTS (SELECT 1 FROM set_aside s WHERE s.version_id = v.id) AS aside
     FROM approval_items i JOIN product_versions v ON v.id = i.version_id WHERE i.batch_id = ?`, batchId);
   let status = batch.status;
-  const allDone = items.length > 0 && items.every((i) => PIPELINE_DONE.has(i.status));
-  const allDecided = items.length > 0 && items.every((i) => i.decided > 0 || ['superseded', 'failed'].includes(i.status));
+  const allDone = items.length > 0 && items.every((i) => PIPELINE_DONE.has(i.status) || i.aside);
+  const allDecided = items.length > 0 && items.every((i) => i.decided > 0 || i.aside || ['superseded', 'failed'].includes(i.status));
   if (allDecided) status = 'closed';
   else if (allDone) status = 'ready_for_review';
   else status = 'collecting';

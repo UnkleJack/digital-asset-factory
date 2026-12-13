@@ -13,7 +13,7 @@ import { REWORK_REASON as REASON, regenerateLabel, regenerateReworkItem } from '
 type Item = {
   versionId: string; productId: string; title: string; productType: string; category: string | null; versionNo: number; versions: number; current: boolean;
   status: string; reason: string; at: string; notes: string; marketplaces: string[]; checks: string[]; severity: 'hard' | 'warning' | null; error: string | null; thumb: string | null; fixedAt: string | null;
-  fixedBy: string | null; pages: string[]; latest: { versionNo: number; status: string } | null;
+  fixedBy: string | null; setAsideAt: string | null; pages: string[]; latest: { versionNo: number; status: string } | null;
   myNotes: { id: string; notes: string; at: string }[];
   boxes: SavedBox[];
 };
@@ -51,7 +51,7 @@ export function Rework() {
     <div className="page">
       <PageHead title="Rework" sub="Everything rejected or failed. Press Fix it to see the pages beside your notes and fix it in one click." />
       <WaitingNotes />
-      <div className="row" style={{ marginBottom: 12 }}><ShowDone value={showFixed} onChange={setShowFixed} text="Show items already marked fixed" /></div>
+      <div className="row" style={{ marginBottom: 12 }}><ShowDone value={showFixed} onChange={setShowFixed} text="Show items marked fixed or set aside" /></div>
       {only && <p className="small">Showing only <b>{label(only)}</b>. <button className="small" onClick={() => setSp(new URLSearchParams())}>Show everything</button></p>}
       <Async state={st}>{(d) => (
         <>
@@ -76,24 +76,30 @@ function Section({ title, help, items, reload, empty }: { title: string; help: s
       {items.length === 0 ? <Empty title={empty} /> : (
         <CompactList total={list.length} shown={Math.min(shown, list.length)} onMore={() => setShown((n) => n + 50)} noun="items">
           {list.slice(0, shown).map((i) => (
-            <CompactRow key={i.versionId} className={i.fixedAt ? 'done' : ''}
+            <CompactRow key={i.versionId} className={i.fixedAt || i.setAsideAt ? 'done' : ''}
               main={<><Link to={`/products/${i.productId}`}><b>{i.title}</b></Link> <span className="small muted">v{i.versionNo} of {i.versions}{i.current ? '' : ' (older version)'}</span></>}
               sub={[REASON[i.reason] ?? label(i.reason), ago(i.at), label(i.productType), i.category, i.marketplaces.map(label).join(', '), i.checks.length ? `QA: ${i.checks.map(label).join(', ')}` : null].filter(Boolean).join(' · ')}
               actions={<>
                 {i.severity && <Pill value={i.severity === 'hard' ? 'failed' : 'passed_with_warnings'} text={i.severity === 'hard' ? 'Hard failure' : 'Warnings'} />}
                 <button className="small" aria-expanded={noteFor === i.versionId} onClick={() => setNoteFor(noteFor === i.versionId ? null : i.versionId)}>{noteFor === i.versionId ? 'Cancel note' : 'Add note'}</button>
-                {!i.fixedAt && <button className={`small${fixing === i.versionId ? '' : ' primary'}`} aria-expanded={fixing === i.versionId} onClick={() => setFixing(fixing === i.versionId ? null : i.versionId)}>{fixing === i.versionId ? 'Close' : 'Fix it'}</button>}
+                {!i.fixedAt && !i.setAsideAt && <button className={`small${fixing === i.versionId ? '' : ' primary'}`} aria-expanded={fixing === i.versionId} onClick={() => setFixing(fixing === i.versionId ? null : i.versionId)}>{fixing === i.versionId ? 'Close' : 'Fix it'}</button>}
                 <PreviewButton open={preview.open === i.versionId} disabled={!i.thumb} onClick={() => preview.toggle(i.versionId)} />
                 <Link className="btn small" to={`/products/${i.productId}`}>Open</Link>
-                {i.fixedAt
+                {i.setAsideAt
+                  ? <ActionButton className="small" onClick={async () => { await api(`/versions/${i.versionId}/set-aside`, { method: 'DELETE' }); reload(); }} successText="Put back">Put back</ActionButton>
+                  : i.fixedAt
                   ? <ActionButton className="small" onClick={async () => { await api(`/rework/${i.versionId}/fixed`, { method: 'DELETE' }); reload(); }}>Put back</ActionButton>
-                  : <ActionButton className="small" onClick={async () => { await api(`/rework/${i.versionId}/fixed`, { body: {} }); reload(); }} successText="Marked fixed" title="Take it off this list by hand. It also happens by itself once a newer version of the product is approved.">Mark fixed</ActionButton>}
+                  : <>
+                    <ActionButton className="small" onClick={async () => { await api(`/rework/${i.versionId}/fixed`, { body: {} }); reload(); }} successText="Marked fixed" title="You fixed it: take it off this list. It also happens by itself once a newer version of the product is approved.">Mark fixed</ActionButton>
+                    <ActionButton className="small" onClick={async () => { await api(`/versions/${i.versionId}/set-aside`, { body: {} }); reload(); }} successText="Set aside" title="Not fixed, just stop showing it. No reason needed and nothing is checked. It isn't a rejection, the AI learns nothing from it, and Show done brings it back.">Set aside</ActionButton>
+                  </>}
               </>}>
               {(i.notes || i.error) && <div className="small" style={{ marginTop: 4 }}>{i.notes ? <>Your notes: “{i.notes}”</> : <span style={{ color: 'var(--bad)' }}>{i.error}</span>}</div>}
               <SavedBoxes boxes={i.boxes} />
               {i.myNotes.map((n) => <div key={n.id} className="small" style={{ marginTop: 2 }}>Note {ago(n.at)}: “{n.notes}”</div>)}
               {noteFor === i.versionId && <AddNote versionId={i.versionId} onSaved={() => { setNoteFor(null); reload(); }} />}
               {fixing === i.versionId && <Workbench item={i} onDone={() => { setFixing(null); reload(); }} />}
+              {i.setAsideAt && <div className="small muted">Set aside by hand {ago(i.setAsideAt)}</div>}
               {i.fixedAt && <div className="small muted">{i.fixedBy === 'auto' ? `Fixed by itself ${ago(i.fixedAt)}: a newer version was approved` : `Marked fixed ${ago(i.fixedAt)}`}</div>}
               {preview.open === i.versionId && <PreviewPane assets={[i.thumb]} alt={i.title} />}
             </CompactRow>

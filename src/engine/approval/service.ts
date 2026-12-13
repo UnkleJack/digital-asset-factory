@@ -17,8 +17,10 @@ import { completeTasksForVersion } from '../arcade/workspace.ts';
 import { attachBoxes, boxesText, boxesForDecision } from './reviewBoxes.ts';
 import { withProfit } from '../listing/service.ts';
 import { holdFor, clearHold } from './holds.ts';
+import { setAsideFor, endSetAside } from './setAside.ts';
 
 export { holdForResearch, releaseHold, listHolds } from './holds.ts';
+export { setAside, putBack, listSetAside } from './setAside.ts';
 
 export type Decision = 'approved' | 'rejected' | 'revision_requested' | 'regenerate_requested';
 
@@ -28,8 +30,9 @@ export function listBatches(app: AppContext, opts: { status?: string; open?: boo
   const args = opts.status ? [opts.status] : [];
   const total = app.db.value<number>(`SELECT count(*) FROM approval_batches b ${where}`, ...args) ?? 0;
   const rows = app.db.all<Record<string, unknown>>(`SELECT b.*, (SELECT count(*) FROM approval_items i WHERE i.batch_id = b.id) AS items,
-      (SELECT count(*) FROM approval_items i JOIN product_versions v ON v.id = i.version_id WHERE i.batch_id = b.id AND v.status = 'ready' AND NOT EXISTS (SELECT 1 FROM research_holds h WHERE h.version_id = v.id)) AS awaiting,
-      (SELECT count(*) FROM approval_items i JOIN product_versions v ON v.id = i.version_id WHERE i.batch_id = b.id AND v.status = 'ready' AND EXISTS (SELECT 1 FROM research_holds h WHERE h.version_id = v.id)) AS held
+      (SELECT count(*) FROM approval_items i JOIN product_versions v ON v.id = i.version_id WHERE i.batch_id = b.id AND v.status = 'ready' AND NOT EXISTS (SELECT 1 FROM research_holds h WHERE h.version_id = v.id) AND NOT EXISTS (SELECT 1 FROM set_aside s WHERE s.version_id = v.id)) AS awaiting,
+      (SELECT count(*) FROM approval_items i JOIN product_versions v ON v.id = i.version_id WHERE i.batch_id = b.id AND v.status = 'ready' AND EXISTS (SELECT 1 FROM research_holds h WHERE h.version_id = v.id) AND NOT EXISTS (SELECT 1 FROM set_aside s WHERE s.version_id = v.id)) AS held,
+      (SELECT count(*) FROM approval_items i WHERE i.batch_id = b.id AND EXISTS (SELECT 1 FROM set_aside s WHERE s.version_id = i.version_id)) AS aside
     FROM approval_batches b ${where} ORDER BY b.created_at DESC LIMIT ?`, ...args, opts.limit ?? 200);
   return { rows, total };
 }
@@ -65,6 +68,7 @@ export function itemDetail(app: AppContext, itemId: string) {
     provenance: version.content_provenance,
     listings,
     hold: holdFor(app, version.id),
+    setAside: setAsideFor(app, version.id),
     decisions,
     warningsCleared: warningsCleared(app, version.id),
     acceptedWarnings: app.db.all<{ at: string; details: string }>("SELECT at, details FROM audit_events WHERE action = 'approval.warnings_accepted' AND entity_id = ? ORDER BY at DESC", version.id)
@@ -82,11 +86,13 @@ export function batchDetail(app: AppContext, batchId: string) {
 
 type DecideInput = { decision: Decision; marketplaces?: string[]; notes?: string; acceptWarnings?: boolean; warningNote?: string; boxIds?: string[] };
 
-/** Any decision ends a "Hold for research" on the item. If the decision is refused, the hold stays. */
+/** Any decision ends a "Hold for research" or a "Set aside" on the item. If the decision is refused, both stay. */
 export function decide(app: AppContext, itemId: string, input: DecideInput, actor: AuditActor = 'user'): { decisionIds: string[]; newVersionId?: string } {
   const result = decideNow(app, itemId, input, actor);
   const versionId = app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', itemId);
   if (versionId) clearHold(app, versionId, actor, 'decided');
+  // Deciding a set-aside item (opened from the Set aside list) brings it back under the normal rules.
+  if (versionId) endSetAside(app, versionId);
   // A newer version passed QA and is approved: its older versions leave the Rework page by themselves.
   if (versionId && input.decision === 'approved') fixEarlierVersions(app, versionId);
   return result;
