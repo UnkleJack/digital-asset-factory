@@ -657,3 +657,15 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .bmo-ask { display: grid; gap: 8px; }
 .bmo-ask textarea { min-height: 56px; }
 .bad-text { color: var(--bad); }
+
+/* Log off (bottom of the left menu) and the "it's off" screen. */
+/* Sticky, so it stays in view at the bottom even when the menu is taller than the window and scrolls. */
+.nav-bottom { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); position: sticky; bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; background: var(--sidebar); z-index: 1; }
+.logoff-btn { display: flex; align-items: center; gap: 10px; width: 100%; background: transparent; border: 1px solid transparent; color: var(--sidebar-text); padding: 9px 12px; border-radius: 8px; font-size: calc(14.5px * var(--text-scale)); cursor: pointer; text-align: left; }
+.logoff-btn:hover { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+.logoff-btn .ico { width: 1.4em; text-align: center; flex-shrink: 0; }
+.logoff-btn .lbl { flex: 1; }
+.sidebar.collapsed .logoff-btn { justify-content: center; padding: 9px 0; }
+.power-screen { position: fixed; inset: 0; z-index: 1000; background: var(--bg, #000); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.power-card { max-width: 560px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px 32px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
+.power-card h1 { margin-top: 0; display: flex; align-items: center; gap: 10px; }

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { resolvePaths } from '../src/config/paths.ts';
 import { resolveChromePath } from '../src/config/chrome.ts';
 import { SUITE_NAME } from '../src/core/brand.ts';
+import { serviceInstalled, startService } from '../src/ops/macService.ts';
 
 const port = Number(process.env.DAF_PORT ?? 4317);
 const url = `http://127.0.0.1:${port}`;
@@ -28,9 +29,15 @@ if (!(await healthy())) {
     console.error('The web interface is not built yet. Run "npm start" once (it builds the UI), then use "npm run app".');
     process.exit(1);
   }
-  const log = openSync(join(paths.logsDir, 'server-stdout.log'), 'a');
-  const child = spawn(process.execPath, [join(root, 'src', 'main.ts')], { cwd: root, detached: true, stdio: ['ignore', log, log], env: process.env });
-  child.unref();
+  // On a Mac with the background service installed (npm run install:macos), start the service, so the server
+  // keeps restarting itself as before; after Log off it is unloaded and this loads it again. Otherwise, or if
+  // launchd won't start it, run a copy of the server in the background.
+  if (!(serviceInstalled() && startService())) {
+    mkdirSync(paths.logsDir, { recursive: true });
+    const log = openSync(join(paths.logsDir, 'server-stdout.log'), 'a');
+    const child = spawn(process.execPath, [join(root, 'src', 'main.ts')], { cwd: root, detached: true, stdio: ['ignore', log, log], env: process.env });
+    child.unref();
+  }
   for (let i = 0; i < 60 && !(await healthy()); i++) await new Promise((r) => setTimeout(r, 500));
   if (!(await healthy())) {
     console.error(`The app did not start. See ${join(paths.logsDir, 'server-stdout.log')}.`);
@@ -48,7 +55,8 @@ if (chrome && existsSync(chrome)) {
 } else {
   const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', pageUrl]] : process.platform === 'darwin' ? ['open', [pageUrl]] : ['xdg-open', [pageUrl]];
   try {
-    spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
+    // A missing opener (xdg-open on a bare Linux box) arrives as an 'error' event, not a throw.
+    spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref();
   } catch {
     // Opening a browser is a convenience; the address below always works.
   }

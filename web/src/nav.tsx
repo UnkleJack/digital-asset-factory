@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { useApi } from './api.ts';
 import { ARCADE_GAME_NAME, SUITE_NAME } from '../../src/core/brand.ts';
+import { LogOffButton } from './logOff.tsx';
 
 /**
  * One list of every back-office screen, in five groups (owner, 2026-12-05: "a panel of buttons instead of the
@@ -113,6 +114,8 @@ export function Nav() {
           {g.items.map(link)}
         </div>
       ))}
+      {/* Bottom of the left menu (owner, 2026-12-13). */}
+      <div className="nav-bottom"><LogOffButton wide={wide} /></div>
     </nav>
   );
 }

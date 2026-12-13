@@ -13,6 +13,8 @@ import { SUITE_NAME } from './core/brand.ts';
 import { verificationRoot, verificationCleanupDue, planVerificationCleanup, applyVerificationCleanup } from './ops/cleanVerification.ts';
 import { processReasonQueue, RETRY_SECONDS } from './engine/approval/reasonQueue.ts';
 import { processBoxQueue } from './engine/approval/reviewBoxes.ts';
+import { spawn } from 'node:child_process';
+import { serviceStatus, serviceTarget } from './ops/macService.ts';
 
 const port = Number(process.env.DAF_PORT ?? 4317);
 const paths = resolvePaths();
@@ -44,7 +46,35 @@ const worker = createWorker(app, {
 });
 const scheduler = new Scheduler(app);
 const devOrigins = process.env.DAF_DEV ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : [];
-const server = await buildServer({ app, worker, scheduler, port, startedAt: new Date(), devOrigins });
+const server = await buildServer({ app, worker, scheduler, port, startedAt: new Date(), devOrigins, logOff });
+
+/**
+ * The Log off button. On a Mac with the background service loaded, the service is unloaded: launchd then sends
+ * this copy the normal stop signal and does not restart it (it loads again at the next login, or when the
+ * Asset Foundry app is opened). Anywhere else, this copy just shuts down as if Ctrl+C was pressed.
+ */
+function logOff() {
+  const svc = serviceStatus();
+  if (svc.loaded) {
+    // launchd stops its own copy. A copy started some other way (start.sh) stops itself once the service is
+    // unloaded, so launchd can't start a new copy the moment this one lets go of the port.
+    const self = svc.pid === process.pid;
+    let finished = false;
+    const done = (problem?: string) => {
+      if (finished) return;
+      finished = true;
+      if (problem) app.log.warn('Could not stop the background service', { problem });
+      if (!self) void shutdown('log off');
+    };
+    // Detached, so it carries on while this process stops.
+    const child = spawn('launchctl', ['bootout', serviceTarget()], { detached: true, stdio: 'ignore' });
+    child.on('exit', (code) => done(code ? `launchctl exit code ${code}` : undefined));
+    child.on('error', (err) => done(err.message));
+    child.unref();
+    return;
+  }
+  void shutdown('log off');
+}
 
 try {
   const remote = app.settings.get('remote');
