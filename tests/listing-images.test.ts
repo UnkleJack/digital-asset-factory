@@ -111,3 +111,30 @@ test('Re-check redraws missing images for stuck listings and puts the product ba
   assert.equal(v.status, 'ready', `version status ${v.status}: ${v.error}`);
   assert.notEqual(v.qa_status, 'failed');
 });
+
+test('Re-check also points a draft listing on the same product at the redrawn pictures, and changes nothing else about it', async () => {
+  // Redrawing deletes the version's old shop images. A draft listing next to the invalid one must not be left pointing at them.
+  app.settings.update('marketplaces', { listingImageCount: 3 });
+  const { version } = createProduct(app, { productType: 'cleaning-schedule' });
+  startPipeline(app, version.id, { marketplaces: ['etsy', 'gumroad'] });
+  await idle(app);
+  assert.equal(getVersion(app.db, version.id).status, 'ready', `version status: ${getVersion(app.db, version.id).error}`);
+  const all = listingsForVersion(app.db, version.id);
+  const gumroad = all.find((l) => l.marketplace === 'gumroad')!;
+  const etsy = all.find((l) => l.marketplace === 'etsy')!;
+  assert.equal(etsy.image_asset_ids.length, 3);
+  app.db.update('listings', gumroad.id, { status: 'invalid', validation: JSON.stringify({ issues: [{ field: 'images', message: 'needs 15-99 images (now 3)' }], notes: [] }) });
+  app.db.update('listings', etsy.id, { status: 'draft' });
+  app.settings.update('marketplaces', { listingImageCount: 8 });
+  const draftBefore = listingsForVersion(app.db, version.id).find((l) => l.id === etsy.id)!;
+
+  const r = await recheckInvalidListings(app);
+  assert.equal(r.checked, 1, 'only the invalid listing counts as checked');
+  assert.equal(r.imagesRebuilt, 1);
+  const draft = listingsForVersion(app.db, version.id).find((l) => l.id === etsy.id)!;
+  const live = app.assets.forVersion(version.id, 'listing_image').map((a) => a.id);
+  assert.equal(draft.image_asset_ids.length, 8, 'the draft now has the 8 redrawn pictures');
+  assert.ok(draft.image_asset_ids.every((id) => live.includes(id)), 'every picture the draft points at still exists');
+  assert.equal(draft.status, 'draft', 'its status is not changed');
+  assert.deepEqual({ title: draft.title, description: draft.description, tags: draft.tags, validation: draft.validation }, { title: draftBefore.title, description: draftBefore.description, tags: draftBefore.tags, validation: draftBefore.validation }, 'words and checks are not touched');
+});

@@ -55,7 +55,16 @@ export async function recheckInvalidListings(app: AppContext, actor: AuditActor 
     let touched = false;
     const images = app.assets.forVersion(versionId, 'listing_image').sort((a, b) => (a.page_index ?? 0) - (b.page_index ?? 0));
     for (const l of listingsForVersion(app.db, versionId)) {
-      if (l.status !== 'invalid' && !(l.status === 'ready' && !locked)) continue;
+      if (l.status !== 'invalid' && !(l.status === 'ready' && !locked)) {
+        // A draft or failed listing is not re-checked, but redrawing the version's images deleted the ones it pointed at.
+        // Aim it at the new pictures (nothing else about it changes: status, words and checks stay as they were).
+        if (!locked && isMarketplace(l.marketplace) && images.length && l.image_asset_ids.some((id) => !app.db.get('SELECT 1 FROM assets WHERE id = ?', id))) {
+          const ids = images.slice(0, rulesFor(app, l.marketplace).imagesMax).map((a) => a.id);
+          const hash = listingHashOf({ title: l.title, description: l.description, tags: l.tags, price_cents: l.price_cents, image_asset_ids: ids, file_asset_ids: l.file_asset_ids, currency: l.currency, attributes: l.attributes });
+          app.db.update('listings', l.id, { image_asset_ids: JSON.stringify(ids), listing_hash: hash, updated_at: new Date().toISOString() });
+        }
+        continue;
+      }
       if (!isMarketplace(l.marketplace)) continue;
       const rules = rulesFor(app, l.marketplace);
       // Keep the old picture list when this version's images could not be redrawn (it may still point at the right files).
