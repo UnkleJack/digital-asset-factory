@@ -21,6 +21,7 @@ import { setAsideFor, endSetAside } from './setAside.ts';
 
 export { holdForResearch, releaseHold, listHolds } from './holds.ts';
 export { setAside, putBack, listSetAside } from './setAside.ts';
+export { startOver, startFresh, failureHistory } from './startOver.ts';
 
 export type Decision = 'approved' | 'rejected' | 'revision_requested' | 'regenerate_requested';
 
@@ -50,7 +51,7 @@ export function itemDetail(app: AppContext, itemId: string) {
   const score = product.opportunity_id ? app.db.get<Record<string, unknown>>('SELECT score, confidence, outcome, factors, created_at FROM opportunity_scores WHERE opportunity_id = ? ORDER BY created_at DESC LIMIT 1', product.opportunity_id) : undefined;
   const cost = app.db.get<{ total: number | null; unknown: number; runs: number }>("SELECT sum(cost_usd) AS total, sum(CASE WHEN cost_basis = 'unknown' AND status = 'succeeded' THEN 1 ELSE 0 END) AS unknown, count(*) AS runs FROM generation_runs WHERE version_id = ?", version.id)!;
   const listings = listingsForVersion(app.db, version.id).map((l) => ({ ...withProfit(app, l), approval: activeApproval(app, l), fingerprint: fingerprintFor(version.deliverable_hash, l) }));
-  const decisions = app.db.all<{ id: string; decision: string; marketplace: string | null; listing_id: string | null; notes: string; decided_by: string; decided_at: string; invalidated_at: string | null; invalidated_reason: string | null }>('SELECT id, decision, marketplace, listing_id, notes, decided_by, decided_at, invalidated_at, invalidated_reason FROM approval_decisions WHERE version_id = ? ORDER BY decided_at DESC', version.id)
+  const decisions = app.db.all<{ id: string; decision: string; marketplace: string | null; listing_id: string | null; notes: string; started_over: number; decided_by: string; decided_at: string; invalidated_at: string | null; invalidated_reason: string | null }>('SELECT id, decision, marketplace, listing_id, notes, started_over, decided_by, decided_at, invalidated_at, invalidated_reason FROM approval_decisions WHERE version_id = ? ORDER BY decided_at DESC', version.id)
     .map((d) => ({ ...d, boxes: boxesForDecision(app, d.id) }));
   const members = product.product_type === 'bundle' ? (json<{ members?: unknown[] }>(app.db.value<string>('SELECT params FROM product_specs WHERE id = ?', version.spec_id), {}).members ?? []) : [];
   return {

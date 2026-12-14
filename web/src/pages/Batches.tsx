@@ -9,6 +9,7 @@ import { WaitingNotes, sentText } from '../waitingNotes.tsx';
 import { ReasonPicks } from '../reasons.tsx';
 import { ago, bytes, fmtDate, generatorLabel, label, money, pct, usd } from '../format.ts';
 import { ProfitLine } from '../profit.tsx';
+import { StartOverWindow } from '../startOver.tsx';
 
 export function Batches() {
   const [status, setStatus] = useState('');
@@ -132,7 +133,7 @@ function BatchItems({ items, reload }: { items: any[]; reload: () => void }) {
         return (
           <CompactRow key={it.item.id} className={isOpen ? 'on' : ''}
             main={<><Link to={`/products/${it.product.id}`}><b>{it.product.title}</b></Link> <span className="muted small">v{it.version.version_no}</span></>}
-            sub={<>{label(it.product.product_type)}{it.product.category ? ` · ${it.product.category}` : ''}{decided ? ` · ${label(decided.decision)} ${ago(decided.decided_at)}` : ''}{it.setAside ? ` · Set aside ${ago(it.setAside.setAt)}` : ''}</>}
+            sub={<>{label(it.product.product_type)}{it.product.category ? ` · ${it.product.category}` : ''}{decided ? ` · ${decided.started_over ? 'Started over' : label(decided.decision)} ${ago(decided.decided_at)}` : ''}{it.setAside ? ` · Set aside ${ago(it.setAside.setAt)}` : ''}</>}
             actions={<><Pill value={it.version.status} /><Pill value={it.qa.status} text={`QA ${label(it.qa.status)}`} /><button className={`small${isOpen ? '' : ' primary'}`} aria-expanded={isOpen} onClick={() => toggle(it.item.id)}>{isOpen ? 'Close' : 'Review'}</button></>}>
             {isOpen && <div style={{ marginTop: 8 }}><ItemCard it={it} reload={reload} /></div>}
           </CompactRow>
@@ -238,6 +239,17 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
   const release = async () => { await api(`/batch-items/${it.item.id}/hold`, { method: 'DELETE' }); toast('Taken off hold'); reload(); };
   // The manual override: off the list now, no reason, no AI check, not a rejection. Put back undoes it.
   const setAside = async () => { await api(`/versions/${v.id}/set-aside`, { body: {} }); toast('Set aside. It is in the "set aside" list on Batch approval if you want it back.'); reload(); };
+  // "Start over" (owner, 2026-12-14): rejects with no reason and no AI check, then opens the Start over window (why it
+  // kept failing, design and paper, Start fresh). Whatever is in the reason box is kept as a note for you only.
+  const [startingOver, setStartingOver] = useState<string | null>(null);
+  const startOver = async () => {
+    const r = await api<{ versionId: string }>(`/batch-items/${it.item.id}/start-over`, { body: { note: notes } });
+    setModal(null);
+    setNotes('');
+    setBoxes([]);
+    setStartingOver(r.versionId);
+    reload();
+  };
   const putBack = async () => { await api(`/versions/${v.id}/set-aside`, { method: 'DELETE' }); toast('Put back'); reload(); };
   return (
     <Card title={<><Link to={`/products/${it.product.id}`}>{it.product.title}</Link> <span className="muted small">v{v.version_no}</span></>} actions={<><Pill value={v.status} /><Pill value={it.qa.status} text={`QA ${label(it.qa.status)}`} /></>}>
@@ -284,7 +296,7 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
             ))}
           </div>
 
-          {decided && <div className="small">Decision: <Pill value={decided.decision} /> by {decided.decided_by} {ago(decided.decided_at)}{decided.notes ? ` — “${decided.notes}”` : ''}<SavedBoxes boxes={decided.boxes} /></div>}
+          {decided && <div className="small">Decision: <Pill value={decided.decision} />{decided.started_over ? ' Started over (a fresh version was made; the AI learns nothing from this)' : ''} by {decided.decided_by} {ago(decided.decided_at)}{decided.notes ? ` — “${decided.notes}”` : ''}<SavedBoxes boxes={decided.boxes} /></div>}
           {it.decisions.some((x: any) => x.invalidated_at) && <div className="small muted">Earlier approvals were withdrawn: {it.decisions.filter((x: any) => x.invalidated_at).map((x: any) => x.invalidated_reason).join('; ')}</div>}
 
           <div className="row">
@@ -307,15 +319,17 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
         </Modal>
       )}
       {modal && modal !== 'hold' && (
-        <Modal title={modal === 'revise' ? 'Return for revision' : modal === 'regen' ? 'Regenerate' : 'Reject'} onClose={() => setModal(null)} footer={<><button onClick={() => setModal(null)}>Cancel</button>{modal === 'reject' && !it.setAside && <ActionButton onClick={async () => { await setAside(); setModal(null); setNotes(''); setBoxes([]); }} title="Can't get a reason past the check? Take it off the list instead. No reason needed, and it isn't a rejection.">Set aside instead</ActionButton>}<ActionButton className={modal === 'reject' ? 'danger' : 'primary'} disabled={modal !== 'regen' && notes.trim().length < 3} title={modal !== 'regen' && notes.trim().length < 3 ? 'Write a reason first' : ''} onClick={() => decide(modal === 'revise' ? 'revision_requested' : modal === 'regen' ? 'regenerate_requested' : 'rejected', { notes, ...(boxes.length && { boxes: boxes.map(({ previewId, x, y, w, h }) => ({ previewId, x, y, w, h })) }) })}>{modal === 'revise' ? 'Send back with notes' : modal === 'regen' ? 'Regenerate' : 'Reject version'}</ActionButton></>}>
+        <Modal title={modal === 'revise' ? 'Return for revision' : modal === 'regen' ? 'Regenerate' : 'Reject'} onClose={() => setModal(null)} footer={<><button onClick={() => setModal(null)}>Cancel</button>{modal === 'reject' && !it.setAside && <ActionButton onClick={async () => { await setAside(); setModal(null); setNotes(''); setBoxes([]); }} title="Can't get a reason past the check? Take it off the list instead. No reason needed, and it isn't a rejection.">Set aside instead</ActionButton>}{modal === 'reject' && it.current && !busy && <ActionButton onClick={startOver} title="Keeps failing? Reject this version, see why it kept failing, and start fresh with new settings if you like. No reason needed and nothing is checked. It counts as a rejection, but the AI learns nothing from it.">Start over</ActionButton>}<ActionButton className={modal === 'reject' ? 'danger' : 'primary'} disabled={modal !== 'regen' && notes.trim().length < 3} title={modal !== 'regen' && notes.trim().length < 3 ? 'Write a reason first' : ''} onClick={() => decide(modal === 'revise' ? 'revision_requested' : modal === 'regen' ? 'regenerate_requested' : 'rejected', { notes, ...(boxes.length && { boxes: boxes.map(({ previewId, x, y, w, h }) => ({ previewId, x, y, w, h })) }) })}>{modal === 'revise' ? 'Send back with notes' : modal === 'regen' ? 'Regenerate' : 'Reject version'}</ActionButton></>}>
           <p className="small muted" style={{ marginTop: 0 }}>{modal === 'revise' ? 'Your notes are given to the generator for the next version.' : modal === 'regen' ? 'A fresh version is produced with a new random seed.' : 'The version is marked rejected and can never be published.'}</p>
           {checking && <p className="small" role="status"><span className="spinner" /> Checking your note with the AI. This usually takes 15 to 30 seconds. If the AI is slow, your note goes into the waiting line instead and nothing changes until it passes.</p>}
           <BoxDrawer previews={it.previews} boxes={boxes} setBoxes={setBoxes} />
+          {modal === 'reject' && it.current && !busy && <p className="small" style={{ marginTop: 0 }}><b>Keeps failing?</b> Press <b>Start over</b> instead. It rejects this version with no reason needed and no check, then shows you why every version so far failed, so you can change the design or paper and start fresh. Anything you wrote below is kept as a note for you only. It counts as a rejection, but the AI doesn't learn from it.</p>}
           {modal !== 'regen' && <ReasonPicks notes={notes} setNotes={setNotes} />}
           <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={modal === 'revise' ? 'What should change? Say which part and what, e.g. "make the title on the cover bigger"' : modal === 'reject' ? 'Why are you rejecting it? Say which part and what is wrong, e.g. "the title on the cover is too small to read"' : 'Notes (optional)'} />
           <p className="small muted" style={{ marginBottom: 0 }}>{modal === 'regen' ? 'Anything you write here is checked first:' : 'Pick a common reason to start, then finish it in your own words. It is checked first:'} it has to say which part is wrong and what is wrong with it, not just “too blurry”. A box you draw counts as the which part, so “too blurry” with a box around the blurry lines is fine. Vague notes and keyboard-mash get sent back and nothing changes.</p>
         </Modal>
       )}
+      {startingOver && <StartOverWindow versionId={startingOver} onClose={() => setStartingOver(null)} onDone={() => { setStartingOver(null); reload(); }} />}
     </Card>
   );
 }

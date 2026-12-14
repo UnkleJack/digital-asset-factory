@@ -9,10 +9,11 @@ import { WaitingNotes, sentText } from '../waitingNotes.tsx';
 import { SavedBoxes, type SavedBox } from '../reviewBoxes.tsx';
 import { useToast } from '../ui.tsx';
 import { REWORK_REASON as REASON, regenerateLabel, regenerateReworkItem } from '../regenerate.ts';
+import { StartOverWindow } from '../startOver.tsx';
 
 type Item = {
   versionId: string; productId: string; title: string; productType: string; category: string | null; versionNo: number; versions: number; current: boolean;
-  status: string; reason: string; at: string; notes: string; marketplaces: string[]; checks: string[]; severity: 'hard' | 'warning' | null; error: string | null; thumb: string | null; fixedAt: string | null;
+  status: string; reason: string; startedOver?: boolean; at: string; notes: string; marketplaces: string[]; checks: string[]; severity: 'hard' | 'warning' | null; error: string | null; thumb: string | null; fixedAt: string | null;
   fixedBy: string | null; setAsideAt: string | null; pages: string[]; latest: { versionNo: number; status: string } | null;
   myNotes: { id: string; notes: string; at: string }[];
   boxes: SavedBox[];
@@ -70,6 +71,8 @@ function Section({ title, help, items, reload, empty }: { title: string; help: s
   const preview = usePreview();
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [fixing, setFixing] = useState<string | null>(null);
+  // Started over on Batch approval and closed before Start fresh: the Start over window opens again from here.
+  const [startingOver, setStartingOver] = useState<string | null>(null);
   return (
     <Card className="rework-section" title={<>{title} <span className="small muted">({items.length})</span></>} actions={<select value={by} onChange={(e) => setBy(e.target.value)} aria-label={`Sort ${title}`}>{SORTS.map((s) => <option key={s.id} value={s.id}>{s.text}</option>)}</select>}>
       <p className="small muted" style={{ marginTop: 0 }}>{help}</p>
@@ -78,10 +81,11 @@ function Section({ title, help, items, reload, empty }: { title: string; help: s
           {list.slice(0, shown).map((i) => (
             <CompactRow key={i.versionId} className={i.fixedAt || i.setAsideAt ? 'done' : ''}
               main={<><Link to={`/products/${i.productId}`}><b>{i.title}</b></Link> <span className="small muted">v{i.versionNo} of {i.versions}{i.current ? '' : ' (older version)'}</span></>}
-              sub={[REASON[i.reason] ?? label(i.reason), ago(i.at), label(i.productType), i.category, i.marketplaces.map(label).join(', '), i.checks.length ? `QA: ${i.checks.map(label).join(', ')}` : null].filter(Boolean).join(' · ')}
+              sub={[i.startedOver ? 'Started over' : REASON[i.reason] ?? label(i.reason), ago(i.at), label(i.productType), i.category, i.marketplaces.map(label).join(', '), i.checks.length ? `QA: ${i.checks.map(label).join(', ')}` : null].filter(Boolean).join(' · ')}
               actions={<>
                 {i.severity && <Pill value={i.severity === 'hard' ? 'failed' : 'passed_with_warnings'} text={i.severity === 'hard' ? 'Hard failure' : 'Warnings'} />}
                 <button className="small" aria-expanded={noteFor === i.versionId} onClick={() => setNoteFor(noteFor === i.versionId ? null : i.versionId)}>{noteFor === i.versionId ? 'Cancel note' : 'Add note'}</button>
+                {i.startedOver && i.current && !i.fixedAt && !i.setAsideAt && <button className="small primary" onClick={() => setStartingOver(i.versionId)} title="See why it kept failing, then start fresh with the same or new design and paper.">Start fresh…</button>}
                 {!i.fixedAt && !i.setAsideAt && <button className={`small${fixing === i.versionId ? '' : ' primary'}`} aria-expanded={fixing === i.versionId} onClick={() => setFixing(fixing === i.versionId ? null : i.versionId)}>{fixing === i.versionId ? 'Close' : 'Fix it'}</button>}
                 <PreviewButton open={preview.open === i.versionId} disabled={!i.thumb} onClick={() => preview.toggle(i.versionId)} />
                 <Link className="btn small" to={`/products/${i.productId}`}>Open</Link>
@@ -94,7 +98,7 @@ function Section({ title, help, items, reload, empty }: { title: string; help: s
                     <ActionButton className="small" onClick={async () => { await api(`/versions/${i.versionId}/set-aside`, { body: {} }); reload(); }} successText="Set aside" title="Not fixed, just stop showing it. No reason needed and nothing is checked. It isn't a rejection, the AI learns nothing from it, and Show done brings it back.">Set aside</ActionButton>
                   </>}
               </>}>
-              {(i.notes || i.error) && <div className="small" style={{ marginTop: 4 }}>{i.notes ? <>Your notes: “{i.notes}”</> : <span style={{ color: 'var(--bad)' }}>{i.error}</span>}</div>}
+              {(i.notes || i.error) && <div className="small" style={{ marginTop: 4 }}>{i.notes ? <>{i.startedOver ? 'Your note (only for you, the AI never sees it)' : 'Your notes'}: “{i.notes}”</> : <span style={{ color: 'var(--bad)' }}>{i.error}</span>}</div>}
               <SavedBoxes boxes={i.boxes} />
               {i.myNotes.map((n) => <div key={n.id} className="small" style={{ marginTop: 2 }}>Note {ago(n.at)}: “{n.notes}”</div>)}
               {noteFor === i.versionId && <AddNote versionId={i.versionId} onSaved={() => { setNoteFor(null); reload(); }} />}
@@ -106,6 +110,7 @@ function Section({ title, help, items, reload, empty }: { title: string; help: s
           ))}
         </CompactList>
       )}
+      {startingOver && <StartOverWindow versionId={startingOver} onClose={() => setStartingOver(null)} onDone={() => { setStartingOver(null); reload(); }} />}
     </Card>
   );
 }
