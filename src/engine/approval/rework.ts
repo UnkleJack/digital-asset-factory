@@ -40,6 +40,8 @@ export type ReworkItem = {
   myNotes: { id: string; notes: string; at: string }[];
   /** Boxes drawn on the page previews with your reject or revise notes. */
   boxes: ReviewBox[];
+  /** Rejected with Start over (owner, 2026-12-14): a fresh version was started straight away; the note is yours only. */
+  startedOver: boolean;
 };
 
 const YOUR_DECISIONS = "'rejected','revision_requested','regenerate_requested'";
@@ -75,12 +77,12 @@ export function reworkList(app: AppContext, opts: { showFixed?: boolean; product
   type Row = { version_id: string; product_id: string; version_no: number; status: string; error: string | null; updated_at: string; title: string; product_type: string; current_version_id: string | null; category: string | null; versions: number; thumb: string | null; marked_at: string | null; marked_by: string | null; aside_at: string | null };
   const shape = (r: Row, reason: string, at: string, notes: string, marketplaces: string[]): ReworkItem => ({
     versionId: r.version_id, productId: r.product_id, title: r.title, productType: r.product_type, category: r.category, versionNo: r.version_no, versions: r.versions,
-    current: r.current_version_id === r.version_id, status: r.status, reason, at, notes, marketplaces, ...qaFlags(app, r.version_id), error: r.error, thumb: r.thumb, fixedAt: r.marked_at, fixedBy: r.marked_by, setAsideAt: r.aside_at, pages: app.db.all<{ id: string }>("SELECT id FROM assets WHERE version_id = ? AND role = 'preview' ORDER BY page_index LIMIT 6", r.version_id).map((a) => a.id), latest: app.db.get<{ versionNo: number; status: string }>('SELECT version_no AS versionNo, status FROM product_versions WHERE id = ?', r.current_version_id ?? '') ?? null, myNotes: reviewNotesFor(app, r.version_id), boxes: boxesFor(app, r.version_id),
+    current: r.current_version_id === r.version_id, status: r.status, reason, at, notes, marketplaces, ...qaFlags(app, r.version_id), error: r.error, thumb: r.thumb, fixedAt: r.marked_at, fixedBy: r.marked_by, setAsideAt: r.aside_at, pages: app.db.all<{ id: string }>("SELECT id FROM assets WHERE version_id = ? AND role = 'preview' ORDER BY page_index LIMIT 6", r.version_id).map((a) => a.id), latest: app.db.get<{ versionNo: number; status: string }>('SELECT version_no AS versionNo, status FROM product_versions WHERE id = ?', r.current_version_id ?? '') ?? null, myNotes: reviewNotesFor(app, r.version_id), boxes: boxesFor(app, r.version_id), startedOver: false,
   });
 
-  const yours = app.db.all<Row & { decision: string; decided_at: string; notes: string; markets: string | null }>(
-    `${base('d.decision, d.decided_at, d.notes, d.markets, ')} JOIN (
-        SELECT d.version_id, d.decision, d.decided_at, d.notes,
+  const yours = app.db.all<Row & { decision: string; decided_at: string; notes: string; markets: string | null; started_over: number }>(
+    `${base('d.decision, d.decided_at, d.notes, d.markets, d.started_over, ')} JOIN (
+        SELECT d.version_id, d.decision, d.decided_at, d.notes, d.started_over,
           (SELECT group_concat(DISTINCT d2.marketplace) FROM approval_decisions d2 WHERE d2.version_id = d.version_id AND d2.marketplace IS NOT NULL) AS markets
         FROM approval_decisions d
         WHERE d.decision IN (${YOUR_DECISIONS}) AND d.decided_at = (SELECT max(d3.decided_at) FROM approval_decisions d3 WHERE d3.version_id = d.version_id AND d3.decision IN (${YOUR_DECISIONS}))
@@ -88,7 +90,7 @@ export function reworkList(app: AppContext, opts: { showFixed?: boolean; product
       ) d ON d.version_id = v.id
       WHERE 1 = 1 ${fixedFilter} ${productFilter} ORDER BY d.decided_at DESC`,
     ...productArgs,
-  ).map((r) => shape(r, r.decision, r.decided_at, r.notes, r.markets ? r.markets.split(',') : []));
+  ).map((r) => ({ ...shape(r, r.decision, r.decided_at, r.notes, r.markets ? r.markets.split(',') : []), startedOver: r.started_over === 1 }));
 
   const machine = app.db.all<Row>(
     `${base()} WHERE v.status IN ('failed','qa_failed')

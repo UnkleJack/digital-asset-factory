@@ -190,7 +190,7 @@ export function shopsForThisRun<T>(shops: T[], digestsSent: number): T[] {
 /** What the operator has approved and rejected lately, with their reasons — fed to the idea passes. */
 function reviewHistory(app: AppContext): string {
   const rows = app.db.all<{ decision: string; notes: string; product_type: string; title: string }>(`SELECT d.decision, d.notes, p.product_type, p.title FROM approval_decisions d JOIN product_versions v ON v.id = d.version_id JOIN products p ON p.id = v.product_id
-    WHERE d.decision IN ('approved','rejected','revision_requested') GROUP BY d.version_id, d.decision ORDER BY d.decided_at DESC LIMIT 40`);
+    WHERE d.decision IN ('approved','rejected','revision_requested') AND d.started_over = 0 GROUP BY d.version_id, d.decision ORDER BY d.decided_at DESC LIMIT 40`);
   if (!rows.length) return 'No review decisions yet.';
   return rows.map((r) => `- ${r.decision.toUpperCase()}: ${r.title} (${r.product_type})${r.notes ? ` — "${r.notes.slice(0, 200)}"` : ''}`).join('\n');
 }

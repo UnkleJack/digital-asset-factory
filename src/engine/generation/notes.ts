@@ -39,8 +39,9 @@ export function allNotes(app: AppContext, opts: { kind?: string; since?: string;
   const shape = (r: Row, kind: NoteKind, warnings?: string[]): ReviewNote => ({ id: r.id, kind, notes: r.notes, at: r.at, versionId: r.version_id, productId: r.product_id, title: r.title, productType: r.product_type, versionNo: r.version_no, ...(warnings && { warnings }) });
 
   // Decision notes. An approval for several marketplaces writes one row per marketplace; count it once.
+  // A Start over note (owner, 2026-12-14) is a record for the owner only and never reaches the AI.
   for (const r of app.db.all<Row>(`SELECT min(x.id) AS id, x.decision AS kind, x.notes, max(x.decided_at) AS at, ${cols}
-      FROM approval_decisions x ${join} WHERE x.notes <> '' AND x.decided_at > ? GROUP BY x.version_id, x.decision, x.notes`, since)) {
+      FROM approval_decisions x ${join} WHERE x.notes <> '' AND x.started_over = 0 AND x.decided_at > ? GROUP BY x.version_id, x.decision, x.notes`, since)) {
     if (want(r.kind as NoteKind)) out.push(shape(r, r.kind as NoteKind));
   }
   if (want('warnings_accepted')) {

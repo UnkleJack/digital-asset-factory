@@ -26,6 +26,20 @@ export function setAsideFor(app: AppContext, versionId: string): SetAsideInfo | 
   return r ? { note: r.note, setBy: r.set_by, setAt: r.set_at } : null;
 }
 
+/**
+ * Drops the notes still waiting for, or refused by, the reason check for one version (decisions are queued against
+ * its batch items; notes and Rework regenerates against the version), so they don't go through later. Used by Set
+ * aside and Start over. Returns how many were dropped.
+ */
+export function dropOpenNotes(app: AppContext, versionId: string, reason: string, now = new Date().toISOString()): number {
+  return app.db.run(
+    `UPDATE reason_queue SET status = 'dismissed', drop_reason = ?, finished_at = ?
+      WHERE status IN ('waiting','refused') AND kind NOT IN ('lesson','dismiss','variation')
+        AND (target = ? OR target IN (SELECT id FROM approval_items WHERE version_id = ?))`,
+    reason, now, versionId, versionId,
+  ).changes;
+}
+
 /** Takes a version off Batch approval and Rework. The optional note is only a reminder for you: never checked, never sent to the AI. */
 export function setAside(app: AppContext, versionId: string, noteRaw = '', actor: AuditActor = 'user'): SetAsideInfo & { droppedNotes: number } {
   if (!app.db.value('SELECT 1 FROM product_versions WHERE id = ?', versionId)) throw notFound('Version', versionId);
@@ -34,13 +48,7 @@ export function setAside(app: AppContext, versionId: string, noteRaw = '', actor
   let droppedNotes = 0;
   app.db.tx(() => {
     app.db.run('INSERT INTO set_aside (version_id, note, set_by, set_at) VALUES (?, ?, ?, ?) ON CONFLICT(version_id) DO UPDATE SET note = excluded.note, set_by = excluded.set_by, set_at = excluded.set_at', versionId, note, actor, now);
-    // Decisions are queued against the batch item; notes and Rework regenerates against the version.
-    droppedNotes = app.db.run(
-      `UPDATE reason_queue SET status = 'dismissed', drop_reason = ?, finished_at = ?
-        WHERE status IN ('waiting','refused') AND kind NOT IN ('lesson','dismiss','variation')
-          AND (target = ? OR target IN (SELECT id FROM approval_items WHERE version_id = ?))`,
-      DROP_REASON, now, versionId, versionId,
-    ).changes;
+    droppedNotes = dropOpenNotes(app, versionId, DROP_REASON, now);
     audit(app.db, actor, 'approval.set_aside', 'version', versionId, { note, droppedNotes });
   });
   clearHold(app, versionId, actor, 'released');

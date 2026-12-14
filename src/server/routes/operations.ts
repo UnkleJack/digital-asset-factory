@@ -3,7 +3,7 @@ import { reworkRegenerate, reworkDiscard } from '../../engine/approval/workbench
 import type { FastifyInstance } from 'fastify';
 import type { ServerDeps } from '../app.ts';
 import { getJob, retryJob, cancelJob, mapJob, JOB_CATEGORY, type JobType } from '../../jobs/queue.ts';
-import { listBatches, batchDetail, decide, itemDetail, holdForResearch, releaseHold, listHolds, setAside, putBack, listSetAside } from '../../engine/approval/service.ts';
+import { listBatches, batchDetail, decide, itemDetail, holdForResearch, releaseHold, listHolds, setAside, putBack, listSetAside, startOver } from '../../engine/approval/service.ts';
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
 import { reworkList, reworkCount, markFixed } from '../../engine/approval/rework.ts';
 import { warningHelp } from '../../engine/approval/warningHelp.ts';
@@ -220,6 +220,12 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     return setAside(app, (req.params as P).id, b.note ?? '');
   });
   s.delete('/api/versions/:id/set-aside', async (req) => ({ putBack: putBack(app, (req.params as P).id) }));
+  // "Start over" (owner, 2026-12-14): rejects the version and starts a fresh one from the same brief, in one click.
+  // No reason needed and no AI check; the optional note is a record for you only. It counts as a rejection but the AI never learns from it.
+  s.post('/api/batch-items/:id/start-over', async (req) => {
+    const b = parse(z.object({ note: z.string().max(2000).optional() }), req.body ?? {}, 'start over');
+    return startOver(app, (req.params as P).id, b.note ?? '');
+  });
   s.post('/api/batch-items/:id/decision', async (req) => {
     const b = parse(z.object({ decision: z.enum(['approved', 'rejected', 'revision_requested', 'regenerate_requested']), marketplaces: z.array(z.string()).optional(), notes: z.string().max(4000).optional(), acceptWarnings: z.boolean().optional(), warningNote: z.string().max(2000).optional(), boxes: z.array(BoxSchema).max(MAX_BOXES).optional() }), req.body, 'decision');
     const itemId = (req.params as P).id;

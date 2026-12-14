@@ -80,7 +80,7 @@ function recentNotesBrief(app: AppContext): string {
      FROM approval_decisions d
      JOIN product_versions v ON v.id = d.version_id
      JOIN products p ON p.id = v.product_id
-     WHERE d.notes <> '' AND (d.decision <> 'approved' OR d.invalidated_at IS NULL)
+     WHERE d.notes <> '' AND d.started_over = 0 AND (d.decision <> 'approved' OR d.invalidated_at IS NULL)
      GROUP BY d.version_id, d.decision, d.notes
      ORDER BY MAX(d.decided_at) DESC
      LIMIT ${MAX_ITEMS}`,
