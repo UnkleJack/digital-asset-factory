@@ -318,7 +318,8 @@ export const SettingsSchema = z.object({
     cloudflare: z.object({
       // The 32-character account ID from the Cloudflare dashboard (not secret). The API token is saved with the keys.
       accountId: z.string().trim().regex(/^([0-9a-f]{32})?$/i, 'A Cloudflare account ID is 32 letters and digits (0-9, a-f).').default(''),
-      // Diffusion steps, 1 to 8. Each step costs 9.6 Neurons on top of 4.8 per 512x512 tile (pricing page, 2026-12-11).
+      // Diffusion steps, 1 to 8. Cost is per 512x512 tile: 4.8 + 9.6 per step. A 1024x1024 picture (4 tiles) cost
+      // 172.8 Neurons at 4 steps (about 57 a day free) and 96 at 2 steps, by Cloudflare's own count (2026-12-13).
       steps: z.number().int().min(1).max(8).default(4),
       // 'wait': when the day's free Neurons run out, jobs wait for 00:00 UTC instead of moving to the backups.
       atDailyCap: z.enum(['wait', 'use_backups']).default('wait'),

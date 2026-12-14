@@ -49,18 +49,20 @@ function imageProviderOf(app: App, id: FreeImageAi): ImageProvider | undefined {
 }
 
 /**
- * What one Cloudflare picture of this size costs from the free 10,000 Neurons a day, by the published rate
- * (4.8 Neurons per 512x512 tile, 9.6 per step; pricing page read 2026-12-11). An estimate from the price table,
- * not Cloudflare's own count, which only its dashboard shows.
+ * What one Cloudflare picture of this size costs from the free 10,000 Neurons a day. The price page lists
+ * "4.8 per 512x512 tile, 9.6 per step", but the step price is charged per tile too: the live replies on
+ * 2026-12-13 said 172.80 Neurons for a 1024x1024 picture at 4 steps and 96.00 at 2 steps, which is
+ * tiles x (4.8 + 9.6 x steps). Used only when Cloudflare's own count (the cf-ai-neurons header) is missing.
  */
 export function cloudflareNeurons(width: number, height: number, steps: number): number {
   const tiles = Math.ceil(width / 512) * Math.ceil(height / 512);
-  return Math.round((tiles * 4.8 + steps * 9.6) * 10) / 10;
+  return Math.round(tiles * (4.8 + 9.6 * steps) * 10) / 10;
 }
 
-function cloudflareCostNote(width: number, height: number, steps: number): string {
-  const n = cloudflareNeurons(width, height, steps);
-  return `by Cloudflare's price list that is about ${n} Neurons at ${steps} steps, so about ${Math.floor(10_000 / n)} pictures a day on the free plan (check the real count in the Cloudflare dashboard)`;
+function cloudflareCostNote(width: number, height: number, steps: number, charged?: number): string {
+  const n = charged ?? cloudflareNeurons(width, height, steps);
+  const source = charged ? `Cloudflare charged ${n} Neurons for it` : `by the rate seen on 2026-12-13 that is about ${n} Neurons`;
+  return `${source} at ${steps} steps, so about ${Math.floor(10_000 / n)} pictures a day on the free plan`;
 }
 
 function withLimit<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -90,7 +92,7 @@ async function checkImage(app: App, id: FreeImageAi): Promise<Omit<AiCheckRow, '
     const an = await app.renderer.analyzePng(r.png).catch(() => null);
     const blank = an ? an.lightRatio > 0.995 || an.darkRatio > 0.995 : false;
     const notes = [`${dims.width} × ${dims.height} px in ${(ms / 1000).toFixed(1)} s`];
-    if (id === 'cloudflare') notes.push(cloudflareCostNote(dims.width, dims.height, app.settings.get('generation').cloudflare.steps));
+    if (id === 'cloudflare') notes.push(cloudflareCostNote(dims.width, dims.height, app.settings.get('generation').cloudflare.steps, r.neurons));
     if (id === 'pollinations') notes.push('without a Pollinations key its pictures carry a "pollinations.ai" mark, so they are not fit to sell');
     return blank
       ? { kind: 'image', provider: id, model: r.model, ok: false, outcome: 'failed', ms, detail: 'The picture came back blank.', width: dims.width, height: dims.height, bytes: r.png.length }

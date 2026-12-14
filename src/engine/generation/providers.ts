@@ -78,6 +78,8 @@ export interface ImageResult {
   model: string;
   provider?: string;
   servedByFallback?: boolean;
+  /** Cloudflare only: the Neurons it charged for this picture, from its `cf-ai-neurons` reply header. */
+  neurons?: number;
 }
 
 export interface ImageProvider {
@@ -1453,7 +1455,9 @@ export class CloudflareImageProvider implements ImageProvider {
     const buf = Buffer.from(b64, 'base64');
     const measured = imageSize(buf);
     if (!measured) throw new ProviderError('cloudflare', 'invalid_output', 'The returned image format is not valid.');
-    return { png: buf, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: CLOUDFLARE_IMAGE_MODEL };
+    // Cloudflare's own count of what this picture cost. Seen live 2026-12-13: 172.80 at 4 steps, 96.00 at 2 steps.
+    const neurons = Number(res.headers.get('cf-ai-neurons'));
+    return { png: buf, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: CLOUDFLARE_IMAGE_MODEL, ...(Number.isFinite(neurons) && neurons > 0 && { neurons }) };
   }
 }
 

@@ -349,7 +349,7 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 - The Unity files (sprite `.meta` and `.unitypackage`, model `.unitypackage`) follow Unity's published formats and are checked by reading them back, but have not been opened in Unity.
 - AI providers, as of the live check on 2026-12-06 (Settings → AI → Check the free AIs repeats it):
   - Working: NVIDIA text (since 2026-11-05); NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b` reading pictures; Pollinations pictures, which carry its mark without a key.
-  - Cloudflare Workers AI pictures (`@cf/black-forest-labs/flux-1-schnell`, added 2026-12-11): built and tested only against a stand-in server; no real call made yet. Free plan 10,000 Neurons a day, reset 00:00 UTC; with **At daily cap** on Wait (the default) a used-up day pauses picture jobs until the reset instead of using the backups. The picture size and the real Neurons per picture are not measured yet.
+  - Cloudflare Workers AI pictures (`@cf/black-forest-labs/flux-1-schnell`, added 2026-12-11): first real calls 2026-12-13 with the owner's key: 1024 × 1024 JPEG line art, no watermark, about 2 seconds, 172.8 Neurons at 4 steps (96 at 2 steps), so about 57 pictures a day on the free 10,000 Neurons (reset 00:00 UTC). The price page's "9.6 per step" is charged per 512 × 512 tile. With **At daily cap** on Wait (the default) a used-up day pauses picture jobs until the reset instead of using the backups.
   - No key saved in the app: Gemini and Together (Together is the chosen first image AI, so pictures fall back).
   - The saved OpenRouter key is not an OpenRouter key (they start `sk-or-`).
   - Hugging Face: pictures need prepaid credits. OpenAI images: out of credits (2026-11-04).
