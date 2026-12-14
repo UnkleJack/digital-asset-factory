@@ -128,10 +128,10 @@ export function metrics(app: AppContext) {
   return { production, listings, sales, series: weeklySeries(app), note: 'Sales figures are grouped by source (marketplace API, CSV import, manual entry, estimate) and are never combined.' };
 }
 
-const WEEKS = 12;
+export const WEEKS = 12;
 
 /** Monday 00:00 UTC of the week holding `d`. */
-function weekStart(d: Date): Date {
+export function weekStart(d: Date): Date {
   const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
   return x;

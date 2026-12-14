@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { bootstrap, type App } from '../src/app/bootstrap.ts';
 import { MemorySecretStore } from '../src/config/secrets.ts';
 import { createProduct } from '../src/engine/specification/service.ts';
-import { salesFacts, salesGroups } from '../src/engine/arcade/bmoSales.ts';
+import { salesFacts, salesGroups, weeklyFacts } from '../src/engine/arcade/bmoSales.ts';
 import { newId } from '../src/core/ids.ts';
 import { tempDir } from './helpers.ts';
 
@@ -70,4 +70,16 @@ test('a listing priced in another currency gets its own line', () => {
   observe(eur, 'revenue_cents', 700);
   const text = salesFacts(app).join('\n');
   assert.match(text, /"Euro Tracker" \(habit-tracker\) \| Etsy \| from a CSV import \| EUR\. All time: orders not recorded, units not recorded, revenue 7\.00 EUR/);
+});
+
+test('week by week: per shop, source and currency, a week with nothing recorded is "-" and never a 0', () => {
+  const lines = weeklyFacts(app);
+  const etsyCsv = lines.find((l) => l.startsWith('- Etsy | from a CSV import | USD'));
+  assert.ok(etsyCsv, lines.join('\n'));
+  // 3 orders and $15.00 this week; the row from 90 days ago falls outside the 12 weeks.
+  assert.match(etsyCsv!, /Orders: (-, ){11}3\./);
+  assert.match(etsyCsv!, /Revenue: (-, ){11}\$15\.00\./);
+  assert.ok(lines.some((l) => l.startsWith('- Etsy | ESTIMATE, not real sales | USD')), 'the estimate keeps its own line');
+  assert.ok(lines.some((l) => l.startsWith('- Gumroad | typed in by hand | USD')));
+  assert.ok(lines.some((l) => l.startsWith('- Etsy | from a CSV import | EUR')), 'another currency is its own line');
 });

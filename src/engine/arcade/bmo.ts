@@ -13,7 +13,7 @@ import { factorySummary, requireAi } from './suggest.ts';
 import { CUSTOM_TASK_TYPE, DIFFICULTIES, addTask, createWorld } from './worlds.ts';
 import { creditState, canStartWork } from './credits.ts';
 import { packsView } from './packs.ts';
-import { salesFacts } from './bmoSales.ts';
+import { salesFacts, weeklyFacts } from './bmoSales.ts';
 
 // B.M.O., the AI CHATBOT character: an advisor that can act (owner's choice, 2026-11-10).
 // - B.M.O. answers from a snapshot of real rows only (worlds, tasks, products, QA, packs, sales by source,
@@ -86,6 +86,9 @@ function snapshot(app: AppContext, credits: Awaited<ReturnType<typeof creditStat
     '',
     'SALES (the Analytics page numbers):',
     ...salesFacts(app),
+    '',
+    'SALES WEEK BY WEEK (the Analytics charts):',
+    ...weeklyFacts(app),
   ].join('\n');
 }
 

@@ -1,5 +1,6 @@
 import type { AppContext } from '../../app/context.ts';
 import { MARKETPLACE_LABELS, isMarketplace } from '../../core/marketplaces.ts';
+import { WEEKS, weekStart } from '../analytics/service.ts';
 
 /*
  * The Analytics sales numbers, written out for B.M.O. (owner, 2026-12-14: "teach B.M.O. my Analytics numbers").
@@ -100,5 +101,44 @@ export function salesFacts(app: AppContext, extra?: (g: SalesGroup) => string | 
     lines.push(`- "${g.title}" (${g.productType}) | ${shopLabel(g.marketplace)} | ${SOURCE_LABELS[g.sourceKind] ?? g.sourceKind} | ${g.currency}. All time: ${metricText(g.all, g.currency)}. Last 30 days: ${recent}.${more ? ` ${more}` : ''}`);
   }
   if (groups.length > MAX_LINES) lines.push(`(${groups.length - MAX_LINES} more product lines are not shown here. Say so if asked about a product that is not listed, and point the owner to the Analytics page.)`);
+  return lines;
+}
+
+/**
+ * Week by week, the last 12 weeks (owner, 2026-12-14: "add the week to week"), the same weeks as the Analytics
+ * charts: Monday to Sunday, and a row counts in the week its period ends. Orders and revenue only, like the charts.
+ * One line per shop, source and currency, never added together. A week with no rows shows "-", because nothing
+ * recorded is not the same as no sales.
+ */
+export function weeklyFacts(app: AppContext): string[] {
+  const fallbackCurrency = app.settings.get('general').currency.toUpperCase();
+  const first = weekStart(app.clock.now());
+  first.setUTCDate(first.getUTCDate() - 7 * (WEEKS - 1));
+  const weeks = Array.from({ length: WEEKS }, (_, i) => new Date(first.getTime() + i * 7 * 86_400_000).toISOString().slice(0, 10));
+  const rows = app.db.all<{ marketplace: string | null; source_kind: string; currency: string | null; metric: 'orders' | 'revenue_cents'; at: string; n: number }>(
+    `SELECT coalesce(o.marketplace, l.marketplace) AS marketplace, o.source_kind, l.currency, o.metric, o.period_end AS at, o.value AS n
+      FROM performance_observations o LEFT JOIN listings l ON l.id = o.listing_id WHERE o.metric IN ('orders','revenue_cents') AND o.period_end >= ?`,
+    weeks[0],
+  );
+  if (!rows.length) return [`No orders or revenue recorded in the ${WEEKS} weeks starting ${weeks[0]}.`];
+  const series = new Map<string, { label: string; currency: string; orders: (number | null)[]; revenue: (number | null)[]; estimate: boolean }>();
+  for (const r of rows) {
+    const i = Math.floor((Date.parse(`${r.at.slice(0, 10)}T12:00:00.000Z`) - first.getTime()) / (7 * 86_400_000));
+    if (i < 0 || i >= WEEKS) continue;
+    const currency = (r.currency ?? fallbackCurrency).toUpperCase();
+    const key = [r.marketplace ?? '', r.source_kind, currency].join('|');
+    let s = series.get(key);
+    if (!s) {
+      s = { label: `${shopLabel(r.marketplace)} | ${SOURCE_LABELS[r.source_kind] ?? r.source_kind} | ${currency}`, currency, orders: new Array(WEEKS).fill(null), revenue: new Array(WEEKS).fill(null), estimate: r.source_kind === 'estimate' };
+      series.set(key, s);
+    }
+    const arr = r.metric === 'orders' ? s.orders : s.revenue;
+    arr[i] = (arr[i] ?? 0) + r.n;
+  }
+  const show = (v: (number | null)[], cur?: string) => v.map((x) => (x === null ? '-' : cur ? money(x, cur) : String(x))).join(', ');
+  const lines = [`Weeks (each starts on the Monday shown): ${weeks.join(', ')}. "-" means nothing was recorded that week.`];
+  for (const s of [...series.values()].sort((a, b) => Number(a.estimate) - Number(b.estimate) || a.label.localeCompare(b.label))) {
+    lines.push(`- ${s.label}. Orders: ${show(s.orders)}. Revenue: ${show(s.revenue, s.currency)}.`);
+  }
   return lines;
 }
