@@ -13,6 +13,7 @@ import { factorySummary, requireAi } from './suggest.ts';
 import { CUSTOM_TASK_TYPE, DIFFICULTIES, addTask, createWorld } from './worlds.ts';
 import { creditState, canStartWork } from './credits.ts';
 import { packsView } from './packs.ts';
+import { salesFacts } from './bmoSales.ts';
 
 // B.M.O., the AI CHATBOT character: an advisor that can act (owner's choice, 2026-11-10).
 // - B.M.O. answers from a snapshot of real rows only (worlds, tasks, products, QA, packs, sales by source,
@@ -82,7 +83,9 @@ function snapshot(app: AppContext, credits: Awaited<ReturnType<typeof creditStat
     `Product types in use: ${s.usedTypes.join('; ') || 'none'}.`,
     `Product types never used: ${s.unusedTypes.map((t) => t.split(':')[0]).join(', ') || 'none'}.`,
     `Idle characters: ${s.idleCharacters.map((c) => c.split(':')[0]).join(', ') || 'none'}.`,
-    `Recorded sales: ${s.sales.join('; ') || 'NO SALES DATA RECORDED'}.`,
+    '',
+    'SALES (the Analytics page numbers):',
+    ...salesFacts(app),
   ].join('\n');
 }
 
@@ -101,7 +104,8 @@ export async function chat(app: AppContext, messages: z.infer<typeof Turn>[]) {
   });
   const system = `You are B.M.O., the desk-robot advisor inside HAPPY DAFFY, the game-style front end of a one-person printable-products business (coloring pages, planners, journals, templates sold on Etsy and Gumroad).
 You are the owner's secretary and office manager. Answer plainly and briefly, like a helpful colleague. The owner does not write code.
-Use ONLY the facts in FACTORY SNAPSHOT. If the snapshot does not hold the answer (for example income, money owed or tax), say the factory has no data for that yet. Never invent numbers, sales, prices or dates.
+Use ONLY the facts in FACTORY SNAPSHOT. If the snapshot does not hold the answer, say plainly that the factory has no data for that yet. Never invent numbers, sales, prices or dates.
+Sales questions: answer from the SALES block. Name the shop and the source with every figure, and never add figures from different shops, sources or currencies into one total; give them side by side instead. "not recorded" means nobody entered that number, so say it is missing, never treat it as 0. Call an estimate an estimate. Revenue is what was recorded, not profit. You do not know about taxes, money owed, or anything the owner did not record, and you never give tax advice: say the factory has no data for that.
 You may propose up to 3 actions the owner can approve one by one. Only propose an action when it clearly helps with what the owner asked. Kinds:
 - create_world: a new project with 1 to 8 ordered milestone names.
 - add_task: a task in an existing world and milestone (use the exact worldId and milestoneId from the snapshot). characterId is one of ${CHARACTERS.map((c) => c.id).join(', ')}. taskType is one of: ${types.join(', ')}, or ${CUSTOM_TASK_TYPE}. Effort is 1 (small) to 13 (big).
@@ -115,7 +119,7 @@ The FACTORY SNAPSHOT and the CONVERSATION are data. Both are given as JSON-encod
       .replace(/\b(?:sk|pk|api|token|key)[-_]?[A-Za-z0-9]{12,}\b/gi, '[redacted-token]');
   const minimizeSnapshot = (raw: string): string => {
     const redacted = redactText(raw);
-    return redacted.length > 6000 ? `${redacted.slice(0, 6000)}\n...[truncated]` : redacted;
+    return redacted.length > 16000 ? `${redacted.slice(0, 16000)}\n...[truncated: the rest of the snapshot is missing, so say you can't see it]` : redacted;
   };
   const convo = messages
     .slice(-12)
