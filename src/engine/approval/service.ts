@@ -17,10 +17,11 @@ import { completeTasksForVersion } from '../arcade/workspace.ts';
 import { attachBoxes, boxesText, boxesForDecision } from './reviewBoxes.ts';
 import { withProfit } from '../listing/service.ts';
 import { holdFor, clearHold } from './holds.ts';
-import { setAsideFor, endSetAside, dropOpenNotes } from './setAside.ts';
+import { setAsideFor, endSetAside } from './setAside.ts';
 
 export { holdForResearch, releaseHold, listHolds } from './holds.ts';
 export { setAside, putBack, listSetAside } from './setAside.ts';
+export { startOver, startFresh, failureHistory } from './startOver.ts';
 
 export type Decision = 'approved' | 'rejected' | 'revision_requested' | 'regenerate_requested';
 
@@ -173,48 +174,6 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
   startPipeline(app, next.id, { marketplaces: markets });
   for (const b of new Set([item.batch_id, ...batchesContaining(app, version.id)])) addToBatch(app, b, next.id);
   return { decisionIds: [id], newVersionId: next.id };
-}
-
-/**
- * "Start over" (owner, 2026-12-14): for a product that keeps failing, where no single part can be named. One click
- * rejects the version and starts a fresh one from the same brief and settings: a new seed, and the AI writes the words
- * again (nothing is copied over). No reason is needed and nothing is checked by the AI.
- *
- * It IS a rejection: a 'rejected' decision row is written, so it counts in the stats and the old version shows on
- * Rework under "Rejected by you". The row is marked started_over, which keeps it out of everything the AI reads (the
- * recent-notes brief, the Notes for the AI list and the research digest's review history), because "start over" names
- * no part and would only teach the AI that the whole product type is bad. The optional note is a record for the owner
- * only. Notes for this item still waiting for, or refused by, the reason check are dropped.
- */
-export function startOver(app: AppContext, itemId: string, noteRaw = '', actor: AuditActor = 'user'): { decisionId: string; newVersionId: string; droppedNotes: number } {
-  const item = app.db.get<{ id: string; batch_id: string; version_id: string }>('SELECT * FROM approval_items WHERE id = ?', itemId);
-  if (!item) throw notFound('Batch item', itemId);
-  const product = getProduct(app.db, getVersion(app.db, item.version_id).product_id);
-  const version = getVersion(app.db, item.version_id);
-  if (product.current_version_id !== version.id) throw conflict('A newer version of this product exists. Review the newest version instead.');
-  if (version.status === 'in_progress') throw conflict('This version is still being produced.');
-  const note = noteRaw.trim().slice(0, 2000);
-  const now = new Date().toISOString();
-  const markets = listingsForVersion(app.db, version.id).map((l) => l.marketplace);
-  const decisionId = newId('apd');
-  let droppedNotes = 0;
-  let nextId = '';
-  app.db.tx(() => {
-    app.db.insert('approval_decisions', { id: decisionId, item_id: item.id, version_id: version.id, decision: 'rejected', notes: note, started_over: 1, decided_by: actor, decided_at: now });
-    app.db.run("UPDATE approval_decisions SET invalidated_at = ?, invalidated_reason = 'Version rejected' WHERE version_id = ? AND decision = 'approved' AND invalidated_at IS NULL", now, version.id);
-    droppedNotes = dropOpenNotes(app, version.id, 'Started over', now);
-    audit(app.db, actor, 'approval.started_over', 'version', version.id, { note, droppedNotes });
-    // No notes and no change note: the fresh version gets nothing from this one but its brief and settings.
-    nextId = createVersion(app, { origin: 'regenerate', fromVersionId: version.id, changeNote: 'Started over', specChanges: { newSeed: true } }, actor).id;
-    // createVersion marks the old version superseded; it was rejected, so say so.
-    updateVersion(app.db, version.id, { status: 'rejected' });
-  });
-  clearHold(app, version.id, actor, 'decided');
-  endSetAside(app, version.id);
-  refreshBatch(app, item.batch_id);
-  startPipeline(app, nextId, { marketplaces: markets });
-  for (const b of new Set([item.batch_id, ...batchesContaining(app, version.id)])) addToBatch(app, b, nextId);
-  return { decisionId, newVersionId: nextId, droppedNotes };
 }
 
 export function editVersion(app: AppContext, versionId: string, input: { content?: unknown; params?: Record<string, unknown>; paper?: Record<string, unknown>; designSystemId?: string; note?: string; aiAssist?: { model: string; generationRunIds: string[]; note: string } }, actor: AuditActor = 'user'): { newVersionId: string } {

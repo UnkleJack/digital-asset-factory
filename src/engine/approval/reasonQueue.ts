@@ -6,6 +6,7 @@ import type { AppContext } from '../../app/context.ts';
 import { json } from '../../db/sqlite.ts';
 import { newId } from '../../core/ids.ts';
 import { validation, conflict, notFound, errorMessage } from '../../core/errors.ts';
+import { audit } from '../../logging/logger.ts';
 import { quickCheckMode } from '../generation/service.ts';
 import { addReviewNote, addLesson, updateLesson, maybeDigest } from '../generation/notes.ts';
 import { decide, type Decision } from './service.ts';
@@ -114,7 +115,12 @@ export async function submitWithReason<T = unknown>(app: AppContext, a: ReasonAc
   }
   const ctx = contextOf(app, a);
   const v = await checkReason(app, textOf(a), kindOf(a), ctx);
-  if (v.status === 'refused') throw validation(v.message, [{ field: 'notes', message: v.message }]);
+  if (v.status === 'refused') {
+    // Kept so Start over's "why it kept failing" list can show it (owner, 2026-12-14). Nothing else reads it.
+    const versionId = a.action === 'decision' ? app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', a.itemId) : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : null;
+    if (versionId) audit(app.db, 'user', 'reason.refused', 'version', versionId, { kind: kindOf(a), text: textOf(a).trim().slice(0, 2000), message: v.message });
+    throw validation(v.message, [{ field: 'notes', message: v.message }]);
+  }
   if (v.status === 'ok') return { queued: false, result: apply(app, a) as T };
   const id = newId('rsq');
   const now = new Date();
