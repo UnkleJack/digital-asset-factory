@@ -669,3 +669,13 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .power-screen { position: fixed; inset: 0; z-index: 1000; background: var(--bg, #000); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .power-card { max-width: 560px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px 32px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
 .power-card h1 { margin-top: 0; display: flex; align-items: center; gap: 10px; }
+
+/* Brief for the AI as options A to D on the New product form (NotePicks) */
+.bo-picks .note-picks { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+.bo-picks .note-picks legend { padding: 0 4px; font-size: calc(13px * var(--text-scale)); color: var(--muted, inherit); }
+.bo-picks .note-picks .stat-pick { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 6px 10px; text-align: left; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.bo-picks .note-picks .stat-pick.on { border-color: var(--primary); background: var(--primary-soft); }
+.bo-picks .note-picks .pick-box { font-weight: 700; color: var(--primary); min-width: 1.2em; }
+.bo-picks .note-picks .arc-btn.small { align-self: flex-start; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.bo-picks .note-picks label { display: flex; flex-direction: column; gap: 4px; }
+.bo-picks .form-error { margin: 0; color: var(--bad); }
