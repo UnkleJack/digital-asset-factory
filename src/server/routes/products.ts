@@ -13,7 +13,8 @@ import { reworkForProduct } from '../../engine/approval/rework.ts';
 import { variationForReview, type VariationRequest } from '../../engine/approval/workbench.ts';
 import { submitWithReason } from '../../engine/approval/reasonQueue.ts';
 import { createBundle, checkBundleMembers, suggestBundleCopy, relatedProducts, setProductStatus } from '../../engine/bundling/service.ts';
-import { productTypes, describeType, productType } from '../../engine/producttypes/registry.ts';
+import { productTypes, describeType, productType, hasProductType } from '../../engine/producttypes/registry.ts';
+import { suggestPicks } from '../../engine/arcade/makeHelp.ts';
 import { DesignTokensSchema, AudienceProfileSchema, BUILTIN_DESIGN_SYSTEMS, PaperSchema, FONTS, FONT_IDS, FONT_PAIRINGS, type FontId } from '../../engine/templates/library.ts';
 import { FontChoiceSchema } from '../../engine/templates/designSystems.ts';
 import { renderProduct } from '../../engine/rendering/renderProduct.ts';
@@ -147,6 +148,13 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     return sampleProduct(app, b, pages === true);
   });
 
+  // New product form: ideas A to C for the Brief for the AI (owner, 2026-12-15). Suggestions only, nothing is saved.
+  s.post('/api/products/picks', async (req) => {
+    const b = parse(z.object({ productType: z.string().min(1).max(80), title: z.string().max(120).optional(), designSystemId: z.string().max(60).optional(), avoid: z.array(z.string().max(300)).max(12).optional() }), req.body ?? {}, 'picks');
+    if (!hasProductType(b.productType)) throw validation('Pick a product type first.');
+    const designName = b.designSystemId ? app.db.value<string>('SELECT name FROM design_systems WHERE id = ?', b.designSystemId) ?? null : null;
+    return suggestPicks(app, { productTypeId: b.productType, taskTitle: '', taskDescription: '', workingTitle: b.title?.trim() || undefined, designName, avoid: b.avoid });
+  });
   s.post('/api/products', async (req) => {
     const b = parse(CreateBody, req.body, 'product');
     const { product, version } = createProduct(app, b);

@@ -9,7 +9,7 @@ import { audit } from '../../logging/logger.ts';
 import { CUSTOM_TASK_TYPE, updateTask, type TaskRow, type TaskStatus } from './worlds.ts';
 import { creditState, canStartWork } from './credits.ts';
 import { recordTaskXp } from './codex.ts';
-import { suggestPicks, type Picks } from './makeHelp.ts';
+import { suggestPicks, suggestTitle, type Picks, type TitleIdea } from './makeHelp.ts';
 
 // HAPPY DAFFY milestone 3: the Task Workspace, the screen behind OPEN TASK (spec B7).
 // - The work surface comes from the task's module. A product-type task makes its asset with the factory's
@@ -95,9 +95,11 @@ export async function makeTaskAsset(app: AppContext, taskId: string, characterId
   // Spec H18 option 2 (owner, 2026-11-10): at zero credits no new AI work starts; work already made is kept.
   const credits = await creditState(app);
   if (!canStartWork(credits)) throw new AppError('no_credits', 'NO CREDITS LEFT: new production waits until the AI has room again. What you already made is safe.', { httpStatus: 409 });
-  const title = (input.title ?? '').trim() || t.title;
+  // The task's title is a work instruction, not a product name (owner, 2026-12-15): it is never the product's title, so
+  // it never reaches the cover or the listing. An empty Title box gets the product type's own default title.
+  const title = (input.title ?? '').trim().slice(0, 120) || undefined;
   const brief = (input.brief ?? '').trim() || t.description.trim() || undefined;
-  const { product, version } = createProduct(app, { productType: def.id, title: title.slice(0, 120), designSystemId: input.designSystemId, brief: brief?.slice(0, BRIEF_MAX) });
+  const { product, version } = createProduct(app, { productType: def.id, title, designSystemId: input.designSystemId, brief: brief?.slice(0, BRIEF_MAX) });
   const now = new Date().toISOString();
   app.db.insert('task_products', { task_id: t.id, product_id: product.id, created_at: now });
   const batchId = createBatch(app, `Arcade — ${t.title}`.slice(0, 120), 'manual');
@@ -114,6 +116,14 @@ export async function taskPicks(app: AppContext, taskId: string, characterId: st
   if (t.task_type === CUSTOM_TASK_TYPE || !hasProductType(t.task_type)) throw validation('A custom task has no Make it panel.');
   const designName = input.designSystemId ? app.db.value<string>('SELECT name FROM design_systems WHERE id = ?', input.designSystemId) ?? null : null;
   return suggestPicks(app, { productTypeId: t.task_type, taskTitle: t.title, taskDescription: t.description, designName, avoid: input.avoid });
+}
+
+/** A sellable title for what this task makes. Never the task's own title. Suggestion only: nothing is saved. */
+export async function taskTitleIdea(app: AppContext, taskId: string, characterId: string, input: { designSystemId?: string; brief?: string; avoid?: string[] }): Promise<TitleIdea> {
+  const t = taskFor(app, taskId, characterId);
+  if (t.task_type === CUSTOM_TASK_TYPE || !hasProductType(t.task_type)) throw validation('A custom task has no Make it panel.');
+  const designName = input.designSystemId ? app.db.value<string>('SELECT name FROM design_systems WHERE id = ?', input.designSystemId) ?? null : null;
+  return suggestTitle(app, { productTypeId: t.task_type, designName, brief: input.brief ?? '', avoid: input.avoid });
 }
 
 /** A custom task's work surface: move it along by hand. */

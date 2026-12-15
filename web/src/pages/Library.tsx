@@ -12,6 +12,7 @@ import { ago, label } from '../format.ts';
 import { PackBuilder } from './PackBuilder.tsx';
 import { resumeDraftFor, usePackResume } from '../packDraft.tsx';
 import { SamplePanel, newSeed } from './SamplePanel.tsx';
+import { NotePicks } from '../NotePicks.tsx';
 
 export function Library() {
   const [sp, setSp] = useSearchParams();
@@ -231,6 +232,7 @@ function NewProductModal({ onClose, startPreset = '', startType = '', startCateg
   // Opened from Templates → Your product types → Make one: that type, in its category.
   useEffect(() => { const t = startType && types.data?.find((x) => x.id === startType); if (t) setCategory(t.category); }, [types.data, startType]);
   const [params, setParams] = useState<Record<string, any>>({});
+  const [briefAll, setBriefAll] = useState('');
   const [f, setF] = useState({ title: '', designSystemId: '', audienceId: '', themeId: '', size: 'letter', orientation: 'portrait', grayscale: false, marketplaces: ['etsy'] as string[], brief: '', customer: '', problem: '', differentiation: '', licenseTier: 'personal' });
   // Start from the defaults in Settings → General → New product defaults (owner, 2026-12-05), once, before any choice is made.
   const [defaultsApplied, setDefaultsApplied] = useState(false);
@@ -309,7 +311,7 @@ function NewProductModal({ onClose, startPreset = '', startType = '', startCateg
     setBusy(true);
     setErr(null);
     try {
-      const r = await api('/products', { body: { productType: typeId, title: f.title || undefined, params, designSystemId: f.designSystemId || undefined, audienceId: f.audienceId || null, themeId: f.themeId || null, paper: { size: f.size, orientation: f.orientation, grayscale: f.grayscale }, marketplaces: f.marketplaces, ...(f.brief.trim() && { brief: f.brief.trim() }), ...((f.customer.trim() || f.problem.trim() || f.differentiation.trim()) && { briefFields: { customer: f.customer.trim() || undefined, problem: f.problem.trim() || undefined, differentiation: f.differentiation.trim() || undefined } }), licenseTier: f.licenseTier, ...(fonts && { fonts }), seed } });
+      const r = await api('/products', { body: { productType: typeId, title: f.title || undefined, params, designSystemId: f.designSystemId || undefined, audienceId: f.audienceId || null, themeId: f.themeId || null, paper: { size: f.size, orientation: f.orientation, grayscale: f.grayscale }, marketplaces: f.marketplaces, ...(briefAll.trim() && { brief: briefAll.trim() }), ...((f.customer.trim() || f.problem.trim() || f.differentiation.trim()) && { briefFields: { customer: f.customer.trim() || undefined, problem: f.problem.trim() || undefined, differentiation: f.differentiation.trim() || undefined } }), licenseTier: f.licenseTier, ...(fonts && { fonts }), seed } });
       const bodies = axis === 'seed' ? Array.from({ length: extraCount }, () => ({ newSeed: true })) : chosen.map((v) => v.body);
       // The product is saved and queued: go to it now. Variations are asked for in the background, so the form never
       // holds you up while they are sent (owner, 2026-12-05: "don't lose ideas or steam").
@@ -410,7 +412,7 @@ function NewProductModal({ onClose, startPreset = '', startType = '', startCateg
                 <label className="f">Who it is for (optional)<input maxLength={200} value={f.customer} placeholder="e.g. College students juggling four classes" onChange={(e) => setF({ ...f, customer: e.target.value })} /></label>
                 <label className="f">The problem it solves (optional)<input maxLength={200} value={f.problem} placeholder="e.g. Missed deadlines" onChange={(e) => setF({ ...f, problem: e.target.value })} /></label>
                 <label className="f">What makes it different (optional)<input maxLength={200} value={f.differentiation} placeholder="e.g. Shows which assignment to do first" onChange={(e) => setF({ ...f, differentiation: e.target.value })} /></label>
-                <label className="f" style={{ gridColumn: '1 / -1' }}>Brief for the AI (optional)<textarea rows={3} maxLength={600} value={f.brief} placeholder="e.g. Keep the habits countable and kind. Nothing about weight loss." onChange={(e) => setF({ ...f, brief: e.target.value })} /><span className="field-help">Wording instructions the AI follows when it writes the text on the pages and the shop listing. It does not change the layout. {f.brief.length}/600</span></label>
+                <div className="bo-picks" style={{ gridColumn: '1 / -1' }}><NotePicks ask={(avoid) => api('/products/picks', { body: { productType: typeId, title: f.title || undefined, designSystemId: f.designSystemId || undefined, avoid } })} resetKey={typeId} max={600} hint="e.g. Keep the habits countable and kind. Nothing about weight loss." own={f.brief} setOwn={(v) => setF((cur) => ({ ...cur, brief: v }))} onChange={setBriefAll} /><span className="field-help">Wording instructions the AI follows when it writes the text on the pages and the shop listing. It does not change the layout.</span></div>
                 <label className="check"><input type="checkbox" checked={f.grayscale} onChange={(e) => setF({ ...f, grayscale: e.target.checked })} />Ink-saver grayscale</label>
               </div>
               {shownFonts && <div className="font-sample">

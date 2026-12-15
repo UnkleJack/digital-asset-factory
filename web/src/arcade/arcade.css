@@ -774,3 +774,5 @@ a.arc-btn:hover { text-decoration: none; }
 .note-picks { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 10px; border: 1px solid #2f3a1a; border-radius: 4px; min-width: 0; }
 .note-picks legend { padding: 0 6px; font-family: var(--read); font-size: calc(12px * var(--arc-text)); color: var(--muted); }
 .note-picks .arc-btn.small { align-self: flex-start; }
+.title-box { display: flex; flex-direction: column; gap: 6px; }
+.title-box .arc-btn.small { align-self: flex-start; }
