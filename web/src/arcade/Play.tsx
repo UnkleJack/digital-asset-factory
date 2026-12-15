@@ -49,6 +49,58 @@ interface Workspace {
   credits: { state: string; value: number; live: boolean };
 }
 
+// Note for the AI as options (owner, 2026-12-14): A, B and C are ideas the AI writes fresh for this task (or a fixed list
+// when it can't), D is the owner's own box. Picks can be combined. Everything chosen is joined into the one note the factory
+// already takes, so nothing downstream changes.
+interface PicksResult { picks: string[]; source: 'ai' | 'fallback'; model: string | null; notice: string | null }
+const LETTERS = ['A', 'B', 'C'];
+
+function NotePicks({ taskPath, designId, max, hint, onChange }: { taskPath: string; designId: string; max: number; hint: string; onChange: (brief: string) => void }) {
+  const [res, setRes] = useState<PicksResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [own, setOwn] = useState('');
+  const ask = async (avoid: string[]) => {
+    setLoading(true);
+    setProblem(null);
+    try {
+      const r = await api<PicksResult>(taskPath.replace('?', '/picks?'), { body: { designSystemId: designId || undefined, avoid } });
+      setRes(r);
+      setChosen([]);
+    } catch (e) {
+      setProblem(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+  // Asked once when the panel opens (the page refreshes itself every 3 seconds, so this must not run again on its own).
+  useEffect(() => { void ask([]); }, [taskPath]); // eslint-disable-line react-hooks/exhaustive-deps
+  const text = useMemo(() => [...[...chosen].sort((a, b) => a - b).map((i) => res?.picks[i] ?? ''), own.trim()].map((x) => x.trim()).filter(Boolean).join(' '), [chosen, own, res]);
+  useEffect(() => { onChange(text); }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  const over = text.length > max;
+  return (
+    <fieldset className="note-picks">
+      <legend>Note for the AI (optional): pick any, and add your own</legend>
+      {loading ? <p className="hint-line blink-slow">THE AI IS WRITING IDEAS...</p> : null}
+      {problem ? <p className="form-error" role="alert">{problem}</p> : null}
+      {res?.notice ? <p className="fine">{res.notice}</p> : null}
+      {(res?.picks ?? []).map((p, i) => {
+        const on = chosen.includes(i);
+        return (
+          <button key={p} type="button" className={`stat-pick${on ? ' on' : ''}`} data-nav aria-pressed={on} onClick={() => setChosen(on ? chosen.filter((c) => c !== i) : [...chosen, i])}>
+            <span className="pick-box" aria-hidden="true">{LETTERS[i]}</span>
+            <span className="pick-text"><span className="task-title">{p}</span></span>
+          </button>
+        );
+      })}
+      <button type="button" className="arc-btn small" data-nav disabled={loading} onClick={() => void ask(res?.picks ?? [])}>NEW IDEAS</button>
+      <label>D · Your own idea<textarea data-nav value={own} onChange={(e) => setOwn(e.target.value)} rows={2} placeholder={hint || 'e.g. gentle wording for busy parents'} /></label>
+      <p className={over ? 'form-error' : 'fine'} role={over ? 'alert' : undefined}>{text.length}/{max} characters{over ? '. Too long: untick a pick or shorten your own idea.' : ''}</p>
+    </fieldset>
+  );
+}
+
 export function TaskWorkspace({ taskId, character, onBack, onReview }: { taskId: string; character: ArcadeCharacter | null; onBack: () => void; onReview: (productId: string) => void }) {
   const path = character ? `/arcade/tasks/${encodeURIComponent(taskId)}?character=${encodeURIComponent(character.id)}` : null;
   const making = useRef(false);
@@ -129,9 +181,9 @@ export function TaskWorkspace({ taskId, character, onBack, onReview }: { taskId:
                 {(designs ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
             </label>
-            <label>Note for the AI (optional)<textarea data-nav value={brief} onChange={(e) => setBrief(e.target.value)} rows={2} maxLength={data.module.briefMax} placeholder={t.description || 'e.g. gentle wording for busy parents'} /></label>
+            <NotePicks taskPath={path!} designId={design} max={data.module.briefMax} hint={t.description} onChange={setBrief} />
             {problem ? <p className="form-error" role="alert">{problem}</p> : null}
-            <button type="submit" className="arc-btn primary" data-nav disabled={busy || data.credits.state === 'zero'}>{busy ? 'STARTING...' : 'MAKE IT'}</button>
+            <button type="submit" className="arc-btn primary" data-nav disabled={busy || data.credits.state === 'zero' || brief.length > data.module.briefMax}>{busy ? 'STARTING...' : 'MAKE IT'}</button>
           </form>
         )
       ) : (

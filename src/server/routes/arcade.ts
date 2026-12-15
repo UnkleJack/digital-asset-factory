@@ -12,7 +12,7 @@ import { startDraft, getDraft, listDrafts, discardDraft, DRAFT_KINDS } from '../
 import { tickerCatalog, tickerValues, chosenTickerStats } from '../../engine/arcade/ticker.ts';
 import { setPortrait, clearPortrait, portraitFor, MAX_PORTRAIT_BYTES } from '../../engine/arcade/portraits.ts';
 import { loadGuide, listMissions, missionInstructions, reportCandidates, reportMission, setMissionDone, REPORT_MAX } from '../../engine/arcade/missions.ts';
-import { taskWorkspace, makeTaskAsset, progressTask } from '../../engine/arcade/workspace.ts';
+import { taskWorkspace, makeTaskAsset, progressTask, taskPicks } from '../../engine/arcade/workspace.ts';
 import { reviewScreen, reviewQueue, approve, reject, remake, deleteItem, binList, restoreFromBin, deleteFromBin, settleWaitingRejections } from '../../engine/arcade/review.ts';
 import { packsView, packContents, buildPack, finalizePack } from '../../engine/arcade/packs.ts';
 import { leaderboards } from '../../engine/arcade/leaderboards.ts';
@@ -162,6 +162,10 @@ export function registerArcadeRoutes(s: FastifyInstance, { app }: ServerDeps): v
   s.post('/api/arcade/tasks/:id/make', async (req) => {
     const b = parse(z.object({ title: z.string().max(120).optional(), designSystemId: z.string().max(60).optional(), brief: z.string().max(4000).optional() }), req.body ?? {}, 'asset');
     return makeTaskAsset(app, (req.params as P).id, characterOf(req), b);
+  });
+  s.post('/api/arcade/tasks/:id/picks', async (req) => {
+    const b = parse(z.object({ designSystemId: z.string().max(60).optional(), avoid: z.array(z.string().max(300)).max(12).optional() }), req.body ?? {}, 'picks');
+    return taskPicks(app, (req.params as P).id, characterOf(req), b);
   });
   s.post('/api/arcade/tasks/:id/progress', async (req) => {
     const b = parse(z.object({ status: z.enum(TASK_STATUSES).optional(), remainingEffort: z.number().min(0).max(10_000).optional() }), req.body, 'progress');

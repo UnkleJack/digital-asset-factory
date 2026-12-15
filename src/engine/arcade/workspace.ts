@@ -9,6 +9,7 @@ import { audit } from '../../logging/logger.ts';
 import { CUSTOM_TASK_TYPE, updateTask, type TaskRow, type TaskStatus } from './worlds.ts';
 import { creditState, canStartWork } from './credits.ts';
 import { recordTaskXp } from './codex.ts';
+import { suggestPicks, type Picks } from './makeHelp.ts';
 
 // HAPPY DAFFY milestone 3: the Task Workspace, the screen behind OPEN TASK (spec B7).
 // - The work surface comes from the task's module. A product-type task makes its asset with the factory's
@@ -105,6 +106,14 @@ export async function makeTaskAsset(app: AppContext, taskId: string, characterId
   if (t.status === 'OPEN') updateTask(app, t.id, { status: 'IN_PROGRESS' });
   audit(app.db, 'user', 'arcade.asset_made', 'world_task', t.id, { productId: product.id, versionId: version.id });
   return { productId: product.id, versionId: version.id, batchId };
+}
+
+/** Three ideas for the Note for the AI on a task's Make it panel (A, B, C). Suggestions only: nothing is made or saved. */
+export async function taskPicks(app: AppContext, taskId: string, characterId: string, input: { designSystemId?: string; avoid?: string[] }): Promise<Picks> {
+  const t = taskFor(app, taskId, characterId);
+  if (t.task_type === CUSTOM_TASK_TYPE || !hasProductType(t.task_type)) throw validation('A custom task has no Make it panel.');
+  const designName = input.designSystemId ? app.db.value<string>('SELECT name FROM design_systems WHERE id = ?', input.designSystemId) ?? null : null;
+  return suggestPicks(app, { productTypeId: t.task_type, taskTitle: t.title, taskDescription: t.description, designName, avoid: input.avoid });
 }
 
 /** A custom task's work surface: move it along by hand. */
