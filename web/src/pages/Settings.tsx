@@ -3,6 +3,7 @@ import { MARKETPLACES } from '../../../src/core/marketplaces.ts';
 import { ARCADE_THEMES, OFFICE_THEMES, TEXT_SIZES, currentAppearance, onAppearanceChange, saveAppearance, type Appearance } from '../appearance.ts';
 import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
 import { FIELD_HINTS } from '../explain.ts';
+import { listTextFor, parseListText } from '../listText.ts';
 import { LicenseButton } from '../license.tsx';
 import { Link, useSearchParams } from 'react-router';
 import { api, errorText, setDefaultPageSize, useApi } from '../api.ts';
@@ -225,10 +226,19 @@ function FieldInput({ name, value, onChange, long }: { name: string; value: any;
   const text = label(name.replace(/([A-Z])/g, ' $1').toLowerCase());
   if (typeof value === 'boolean') return <label className="check"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />{text}</label>;
   if (typeof value === 'number') return <label className="f">{text}<input type="number" step="any" value={value} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} /></label>;
-  if (Array.isArray(value)) return <label className="f" style={{ gridColumn: '1 / -1' }}>{text} <span className="field-help">one per line</span><textarea rows={Math.min(10, Math.max(3, value.length + 1))} value={value.join('\n')} onChange={(e) => onChange(e.target.value.split('\n').map((x) => x.trim()).filter(Boolean))} /></label>;
+  if (Array.isArray(value)) return <ListField text={text} value={value} onChange={onChange} />;
   if (long) return <label className="f" style={{ gridColumn: '1 / -1' }}>{text}<textarea rows={12} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>;
   if (SELECT_OPTIONS[name]) return <label className="f">{text}<select value={value ?? ''} onChange={(e) => onChange(e.target.value)}>{SELECT_OPTIONS[name].map((o) => <option key={o} value={o}>{OPTION_LABELS[o] ?? label(o)}</option>)}</select></label>;
   return <label className="f">{text}<input value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>;
+}
+
+// The box holds its own text so Enter and spaces survive while typing; only the saved list is trimmed.
+// (It used to rebuild the box from the cleaned list on every key, which ate new lines and trailing spaces.)
+function ListField({ text, value, onChange }: { text: string; value: string[]; onChange: (v: string[]) => void }) {
+  const [draft, setDraft] = useState(value.join('\n'));
+  const saved = value.join('\n');
+  useEffect(() => setDraft((cur) => listTextFor(cur, value)), [saved]);
+  return <label className="f" style={{ gridColumn: '1 / -1' }}>{text} <span className="field-help">one per line</span><textarea rows={Math.min(10, Math.max(3, draft.split('\n').length + 1))} value={draft} onChange={(e) => { setDraft(e.target.value); onChange(parseListText(e.target.value)); }} /></label>;
 }
 
 function JsonField({ name, value, onChange }: { name: string; value: any; onChange: (v: any) => void }) {

@@ -56,7 +56,8 @@ export function isKnown(word: string, allow: Set<string>): boolean {
 
 export function unknownWords(texts: string[], allowlist: string[]): string[] {
   if (!dictionaryAvailable()) return [];
-  const allow = new Set(allowlist.map((a) => a.toLowerCase()));
+  // Entries are one word per line, but a line typed as "you'd, etsy, gumroad" (commas or spaces) counts as several words.
+  const allow = new Set(allowlist.flatMap((a) => a.toLowerCase().replace(/[’]/g, "'").split(/[\s,;]+/)).filter(Boolean));
   const out = new Set<string>();
   for (const t of texts) {
     for (const raw of t.split(/[^A-Za-z'’-]+/)) {
