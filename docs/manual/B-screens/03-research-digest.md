@@ -22,7 +22,8 @@ It needs three things, listed on the screen under **Before the first run**:
 ## 5. Understand the interface
 - **Run a digest now** (top right). Takes a few minutes.
 - **Schedule:** last emailed, next due ("turned off" until enabled), running now.
-- **Search budget:** searches used this month against your cap (default cap 900). A digest uses about 3 searches per platform plus 2 per competitor shop. The cap is a hard stop so a free search credit is never overspent.
+- **Search budget:** searches used this month against your cap (default cap 900), and the date it starts over (midnight UTC on the 1st). A digest uses its searches-per-platform setting for every platform plus 2 per competitor shop. Searches that got no answer (timed out or couldn't connect) don't count. The cap is a hard stop so a free search credit is never overspent. Once it's used up, scheduled digests wait for next month, Run now says why, and failed digests on Production jobs show "Waits for next month" instead of Retry.
+- **Checks before searching:** a digest checks that email is set up before it spends any searches, and stops early if no search site answers its first search (or two in a row later on).
 - **What to research** (press **Save** in the card corner): automatic sending on/off, every N days, send-to address, ideas to brainstorm, searches per platform, monthly cap, **Platforms to scan** (chips: etsy, gumroad, creative market, teachers pay teachers and others; up to 15), **Your taste** (what you like or never want; critique scores ideas against it), **Competitor shops** (platform, web address starting with http, optional name and **Family**, then **Add**).
 - **Competitor families:** the aim is about 12 shops per family. A digest looks at 10 shops and moves on through the list next time.
 - **Past digests:** each row has date, trigger, searches used and status (sent, failed, running). **Open** shows: what is selling per platform, competitor strengths and gaps, and proposed ideas with **Save to Research**.
@@ -54,7 +55,8 @@ Platforms: etsy, teachers pay teachers. Taste: "Simple, calm printables for stud
 | Message | Fix |
 | --- | --- |
 | "Gmail refused the login" | Use the 16-letter app password and check the sending address |
-| "monthly web-search budget is used up" | Wait for next month or raise the cap |
+| "monthly web-search budget is used up" | Wait for the date shown (1st of next month, midnight UTC) or raise the cap |
+| "None of the web-search sites answered" | The computer couldn't reach Tavily, Exa or Brave. Check the internet connection or any network filter. Nothing was counted |
 | Digest status "failed" | Check Settings → System → Application log |
 
 ## 11. What happens next

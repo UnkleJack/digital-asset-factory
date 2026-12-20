@@ -216,7 +216,8 @@ Every platform already works today through the export package and **Record publi
 - **"No AI provider has an API key"**: add one in Settings → AI.
 - **AI test fails but a backup answered**: the first provider's key is wrong or it hit its limit; the backup carried on.
 - **"Gmail refused the login"**: use the 16-letter app password, not your normal Gmail password, and check the sending address.
-- **"monthly web-search budget is used up"**: wait for next month or raise the cap on the Digest page.
+- **"monthly web-search budget is used up"**: wait for the 1st of next month (midnight UTC) or raise the cap on the Digest page.
+- **"None of the web-search sites answered"**: the computer couldn't reach any search site. Check the internet connection or network filter. Nothing was counted against the cap.
 - **Gumroad "token was rejected"**: generate a new token in Gumroad and save it again.
 - **"needs reconciliation"**: a publish request may or may not have gone through. Check the marketplace, then tell the app on the Publishing page. It never retries blindly, so you can't get duplicates.
 - **"skipped: reached today's limit"**: that provider hit its daily call limit; the next one in the order was used. Raise the limit in Settings → AI → Generation → pacing only if the provider's own free allowance is higher.

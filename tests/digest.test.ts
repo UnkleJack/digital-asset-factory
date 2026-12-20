@@ -152,3 +152,36 @@ test('verifyFinding: digits must appear in a cited snippet', () => {
   assert.equal(verifyFinding({ number: '$12,500', evidence: 'external_estimate', sourceUrls: ['https://a.example'] }, results).number, null);
   assert.equal(verifyFinding({ number: null, evidence: 'measured', sourceUrls: ['https://a.example'] }, results).evidence, 'external_estimate', 'only the shop’s own data is "measured"');
 });
+
+test('searches that get no answer are not counted, and a run stops when no search site answers its first search', async () => {
+  const { app } = await setup();
+  const s = makeSearcher(app, { tavily: 'http://127.0.0.1:9/down', exa: 'http://127.0.0.1:9/down', brave: 'http://127.0.0.1:9/down' });
+  await assert.rejects(s.search('q1'), /None of the web-search sites answered/);
+  assert.equal(s.state.used, 0, 'a request with no reply does not count against the budget');
+  assert.equal(s.state.unanswered, 1);
+  await app.close();
+});
+
+test('an error reply from a provider still counts as a search', async () => {
+  const { app, endpoints } = await setup({ tavily: 'out_of_credit', exa: true });
+  const s = makeSearcher(app, endpoints);
+  await s.search('q1');
+  assert.equal(s.state.used, 2, 'Tavily answered "out of credit" and Exa answered with results');
+  assert.equal(s.state.unanswered, 0);
+  await app.close();
+});
+
+test('a digest checks email before spending searches, and the schedule waits once the month budget is spent', async () => {
+  const { app, endpoints, tavily } = await setup();
+  await assert.rejects(runDigest(app, { endpoints, trigger: 'schedule' }), /Email is not set up/);
+  assert.equal(tavily.calls.length, 0, 'no search was made');
+  assert.equal(app.db.value('SELECT search_queries FROM digest_runs ORDER BY created_at DESC LIMIT 1'), 0);
+
+  app.db.exec("DELETE FROM digest_runs");
+  assert.equal(isDigestDue(app), true);
+  app.settings.update('research', { digest: { monthlySearchBudget: 10 } });
+  app.db.insert('digest_runs', { id: 'dig_spent', status: 'failed', trigger: 'manual', search_queries: 10, created_at: app.clock.now().toISOString() });
+  assert.equal(isDigestDue(app), false, 'no scheduled run once the budget is spent');
+  await assert.rejects(makeSearcher(app, endpoints).search('q'), /starts over on [A-Z][a-z]+ 1 \(midnight UTC\)/);
+  await app.close();
+});

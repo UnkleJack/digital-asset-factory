@@ -7,8 +7,8 @@ import { AppError, ProviderError, errorMessage, notFound, validation } from '../
 import { newId } from '../../core/ids.ts';
 import { audit, type AuditActor } from '../../logging/logger.ts';
 import { json } from '../../db/sqlite.ts';
-import { makeSearcher, DEFAULT_ENDPOINTS, type SearchEndpoints, type SearchResult } from './search.ts';
-import { smtpMailer, type Mailer } from './email.ts';
+import { makeSearcher, searchBudgetSpent, DEFAULT_ENDPOINTS, type SearchEndpoints, type SearchResult } from './search.ts';
+import { smtpMailer, assertEmailConfigured, type Mailer } from './email.ts';
 import { SUITE_NAME } from '../../core/brand.ts';
 
 /*
@@ -276,12 +276,14 @@ export async function runDigest(app: AppContext, opts: DigestOptions = {}): Prom
   const runIds: string[] = [];
   const save = (fields: Record<string, unknown>) => app.db.update('digest_runs', runId, { ...fields, search_queries: state.used, generation_run_ids: JSON.stringify(runIds) });
   try {
+    // Check the last step first: a run that can't email its result shouldn't spend searches finding it.
+    if (!opts.mailer) await assertEmailConfigured(app);
     const platforms = [];
     for (const p of cfg.digest.platforms) {
       try {
         platforms.push(await researchPlatform(app, search, p, cfg.digest.searchesPerPlatform, runIds));
       } catch (err) {
-        if (err instanceof AppError && ['search_budget', 'search_unconfigured'].includes(err.code)) throw err;
+        if (err instanceof AppError && ['search_budget', 'search_unconfigured', 'search_unreachable'].includes(err.code)) throw err;
         platforms.push({ platform: p, findings: [], gaps: [], dataQuality: `Research failed: ${errorMessage(err)}`, sources: 0 });
       }
     }
@@ -291,7 +293,7 @@ export async function runDigest(app: AppContext, opts: DigestOptions = {}): Prom
       try {
         shops.push(await researchShop(app, search, s, runIds));
       } catch (err) {
-        if (err instanceof AppError && err.code === 'search_budget') break;
+        if (err instanceof AppError && ['search_budget', 'search_unreachable'].includes(err.code)) break;
         shops.push({ shop: s.label ?? s.shopUrl, url: s.shopUrl, platform: s.platform, family: s.family ?? null, strengths: [], gaps: [], dataQuality: `Research failed: ${errorMessage(err)}` });
       }
     }
@@ -317,6 +319,8 @@ export function isDigestDue(app: AppContext): boolean {
   const d = app.settings.get('research').digest;
   if (!d.enabled) return false;
   if (app.db.get("SELECT 1 FROM digest_runs WHERE status = 'running'")) return false;
+  // Once this month's searches are spent, every run would fail at its first search; wait for next month or a raised budget.
+  if (searchBudgetSpent(app)) return false;
   // After a failure, wait 6 hours before trying again on schedule, so a broken key doesn't burn search credit every hour.
   const failedSince = new Date(app.clock.now().getTime() - 6 * 3_600_000).toISOString();
   if (app.db.get("SELECT 1 FROM digest_runs WHERE status = 'failed' AND trigger = 'schedule' AND created_at > ?", failedSince)) return false;

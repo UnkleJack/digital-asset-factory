@@ -223,7 +223,7 @@ At the bottom: **Save plan**, **Cancel**, and on an existing plan **Delete**. De
 
 **Schedule card:** when the last digest was emailed, when the next one is due ("turned off" if the schedule is off) and whether one is running.
 
-**Search budget card:** how many searches this month out of your cap. Each digest uses about 3 searches per platform plus 2 per competitor shop. The cap is a hard stop, so the free search credit is never overspent.
+**Search budget card:** how many searches this month out of your cap, and when it starts over (midnight UTC on the 1st). Each digest uses your searches-per-platform number for every platform plus 2 per competitor shop. Searches that got no answer don't count. The cap is a hard stop, so the free search credit is never overspent. Once it's used up, the digest waits for next month by itself, and Production jobs shows "Waits for next month" instead of a Retry button. A digest also checks email is set up before it searches, and stops early if no search site answers.
 
 **What to research card.** Change anything here, then press **Save** in the card's corner.
 - **Send a digest automatically.** Turns the schedule on or off.
