@@ -182,8 +182,8 @@ test('REJECT: two sentences and the specificity check; five qualifying rejection
 
 test('DELETE: bin or permanent, never a rejection or a reward; the bin restores', async () => {
   const w = await world('Deletes');
-  const a = await made(await task(w, 'Bin me'));
-  const b = await made(await task(w, 'Remove me'));
+  const a = await made(await task(w, 'Bin me'), 'Bin me');
+  const b = await made(await task(w, 'Remove me'), 'Remove me');
   const rejectionsBefore = app.db.value<number>("SELECT count(*) FROM arcade_reviews WHERE outcome = 'REJECT'");
   const earnedBefore = (await ok('GET', '/api/arcade/credits')).earned;
 

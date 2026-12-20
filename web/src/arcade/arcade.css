@@ -769,3 +769,10 @@ a.arc-btn:hover { text-decoration: none; }
   --crt: #0a0418; --phosphor: #ffd6f5;
 }
 .arcade-room[data-arc-theme="synthwave"] .crt { background: radial-gradient(ellipse at center, #1b0a3a 0%, var(--crt) 70%); }
+
+/* Note for the AI as options A to D on the Make it panel */
+.note-picks { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 10px; border: 1px solid #2f3a1a; border-radius: 4px; min-width: 0; }
+.note-picks legend { padding: 0 6px; font-family: var(--read); font-size: calc(12px * var(--arc-text)); color: var(--muted); }
+.note-picks .arc-btn.small { align-self: flex-start; }
+.title-box { display: flex; flex-direction: column; gap: 6px; }
+.title-box .arc-btn.small { align-self: flex-start; }

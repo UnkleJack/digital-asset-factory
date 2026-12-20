@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { api, errorText, useApi } from '../api.ts';
 import { useFocusMainWhenReady } from './input.ts';
 import { ArcadeTabs, type ArcadeCharacter } from './Worlds.tsx';
+import { NotePicks, TitleBox } from '../NotePicks.tsx';
 
 // HAPPY DAFFY milestones 3 to 9 on screen: Task Workspace, QA Review, Bin, Packs, Leaderboards, Codex, plus
 // B.M.O.'s chat. Every number shown comes from the factory; anything the owner hasn't set yet says NOT SET.
@@ -57,6 +58,7 @@ export function TaskWorkspace({ taskId, character, onBack, onReview }: { taskId:
   const [title, setTitle] = useState('');
   const [design, setDesign] = useState('');
   const [brief, setBrief] = useState('');
+  const [own, setOwn] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   useFocusMainWhenReady(!!data || !!error);
@@ -122,16 +124,16 @@ export function TaskWorkspace({ taskId, character, onBack, onReview }: { taskId:
           <form className="arc-form" onSubmit={make}>
             <h3 className="form-title">MAKE IT: {data.module.name.toUpperCase()}</h3>
             <p className="fine">The factory makes it from start to finish: content, artwork, pages, QA checks and listings. For every setting of this product type, use the back office's <Link to="/library">Product library</Link>.</p>
-            <label>Title<input data-nav data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={t.title} /></label>
+            <TitleBox ask={(avoid) => api(path!.replace('?', '/title-idea?'), { body: { designSystemId: design || undefined, brief: brief || undefined, avoid } })} resetKey={path!} value={title} setValue={setTitle} />
             <label>Design
               <select data-nav value={design} onChange={(e) => setDesign(e.target.value)}>
                 <option value="">The template's own design</option>
                 {(designs ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
             </label>
-            <label>Note for the AI (optional)<textarea data-nav value={brief} onChange={(e) => setBrief(e.target.value)} rows={2} maxLength={data.module.briefMax} placeholder={t.description || 'e.g. gentle wording for busy parents'} /></label>
+            <NotePicks ask={(avoid) => api(path!.replace('?', '/picks?'), { body: { designSystemId: design || undefined, avoid } })} resetKey={path!} max={data.module.briefMax} hint={t.description} own={own} setOwn={setOwn} onChange={setBrief} />
             {problem ? <p className="form-error" role="alert">{problem}</p> : null}
-            <button type="submit" className="arc-btn primary" data-nav disabled={busy || data.credits.state === 'zero'}>{busy ? 'STARTING...' : 'MAKE IT'}</button>
+            <button type="submit" className="arc-btn primary" data-nav disabled={busy || data.credits.state === 'zero' || brief.length > data.module.briefMax}>{busy ? 'STARTING...' : 'MAKE IT'}</button>
           </form>
         )
       ) : (
