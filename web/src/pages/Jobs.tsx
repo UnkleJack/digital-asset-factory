@@ -50,7 +50,7 @@ export function Jobs() {
       <td className="small">{ago(j.created_at)}</td>
       <td className="small" style={{ color: j.status === 'failed' ? 'var(--bad)' : 'var(--muted)' }}><span className="one-line" title={j.last_error ?? ''}>{j.last_error ?? ''}</span></td>
       <td className="right" onClick={(e) => e.stopPropagation()}>
-        {['failed', 'cancelled'].includes(j.status) && <ActionButton className="small" onClick={async () => { await api(`/jobs/${j.id}/retry`, { body: {} }); st.reload(); }}>Retry</ActionButton>}
+        {['failed', 'cancelled'].includes(j.status) && j.type === 'research_digest' && /monthly web-search budget/.test(j.last_error ?? '') ? <span className="small muted" title="Retrying would fail the same way. The digest runs again by itself once the budget starts over or is raised in Settings → Research.">Waits for next month</span> : ['failed', 'cancelled'].includes(j.status) && <ActionButton className="small" onClick={async () => { await api(`/jobs/${j.id}/retry`, { body: {} }); st.reload(); }}>Retry</ActionButton>}
         {j.status === 'queued' && <ActionButton className="small" onClick={async () => { await api(`/jobs/${j.id}/cancel`, { body: {} }); st.reload(); }}>Cancel</ActionButton>}
       </td>
     </tr>

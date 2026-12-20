@@ -19,7 +19,7 @@ export function Digest() {
       <Async state={st}>{(d) => (
         <div className="grid g3" style={{ marginBottom: 14 }}>
           <Card title="Schedule"><div className="kv"><span>Last emailed</span><span>{d.lastSentAt ? `${fmtDate(d.lastSentAt)} (${ago(d.lastSentAt)})` : 'never'}</span><span>Next due</span><span>{d.nextDueAt ? fmtDate(d.nextDueAt) : 'turned off'}</span><span>Running now</span><span>{d.running ? <Pill value="running" text="Yes" /> : 'No'}</span></div></Card>
-          <Card title="Search budget"><div className="kv"><span>This month</span><span>{d.searchesThisMonth} of {d.monthlySearchBudget} searches</span></div><p className="small muted">A hard cap so the free search credit is never exceeded. Each digest uses about {3} searches per platform plus 2 per competitor shop.</p></Card>
+          <Card title="Search budget"><div className="kv"><span>This month</span><span>{d.searchesThisMonth} of {d.monthlySearchBudget} searches</span><span>Starts over</span><span>{d.searchBudgetResetsAt ? fmtDate(d.searchBudgetResetsAt) : '1st of next month'}</span></div><p className="small muted">A hard cap so the free search credit is never exceeded. Searches that got no answer (timed out) don't count. Each digest uses its searches-per-platform setting for every platform plus 2 per competitor shop.</p></Card>
           <Card title="Before the first run"><p className="small" style={{ margin: 0 }}>Needs: one AI key (<Link to="/settings?tab=ai">AI providers</Link>), a Tavily or Exa search key and the Gmail address + app password (<Link to="/settings?tab=integrations">Integrations</Link>). Use "Send a test email" there first.</p></Card>
         </div>
       )}</Async>

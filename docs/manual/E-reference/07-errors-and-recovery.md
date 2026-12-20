@@ -64,7 +64,8 @@ How to read an error: the app returns a short **code** and a **message**. The me
 | "A previous attempt has an unknown outcome. Reconcile it before trying again." | Use **Reconcile** |
 | "the access token was rejected" (Gumroad) | New token in Gumroad, save in Integrations |
 | "Gmail refused the login" | Use the 16-letter app password |
-| "The monthly web-search budget ... is used up" | Raise the cap or wait |
+| "The monthly web-search budget ... is used up" | Raise the cap or wait for the 1st (midnight UTC) |
+| "None of the web-search sites answered" | Check the internet connection or network filter; nothing was counted |
 
 ## Recovery procedures
 1. **Always back up first** ([Backups](08-backups-and-data-safety.md)).

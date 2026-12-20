@@ -20,12 +20,21 @@ export interface Mailer {
   send(msg: MailMessage): Promise<{ messageId: string }>;
 }
 
+const EMAIL_UNCONFIGURED = 'Email is not set up: add the sending Gmail address in Settings → Email and its app password in Settings → Integrations.';
+
+/** Throws when the sending address or app password is missing, so a digest can check before it spends any searches. */
+export async function assertEmailConfigured(app: AppContext): Promise<void> {
+  const cfg = app.settings.get('email');
+  const pass = await app.secrets.get('smtp_password');
+  if (!cfg.smtpUser || !pass) throw new AppError('email_unconfigured', EMAIL_UNCONFIGURED, { httpStatus: 424, errorClass: 'permanent' });
+}
+
 export function smtpMailer(app: AppContext): Mailer {
   return {
     async send(msg) {
       const cfg = app.settings.get('email');
-      const pass = await app.secrets.get('smtp_password');
-      if (!cfg.smtpUser || !pass) throw new AppError('email_unconfigured', 'Email is not set up: add the sending Gmail address in Settings → Email and its app password in Settings → Integrations.', { httpStatus: 424, errorClass: 'permanent' });
+      await assertEmailConfigured(app);
+      const pass = (await app.secrets.get('smtp_password'))!;
       const transport = nodemailer.createTransport({ host: cfg.smtpHost, port: cfg.smtpPort, secure: cfg.smtpPort === 465, auth: { user: cfg.smtpUser, pass }, connectionTimeout: 20_000, greetingTimeout: 20_000, socketTimeout: 60_000 });
       try {
         const info = await transport.sendMail({ from: { name: cfg.fromName, address: cfg.smtpUser }, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text });

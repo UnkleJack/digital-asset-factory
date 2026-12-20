@@ -85,34 +85,69 @@ export async function searchOnce(provider: SearchProviderId, key: string, query:
   return (body.web?.results ?? []).map((r: any) => ({ title: clip(r.title), url: String(r.url ?? ''), snippet: clip(r.description), published: r.age }));
 }
 
-/** Searches this calendar month, counted from digest runs plus any in progress. */
+/**
+ * Searches this calendar month (UTC), counted from digest runs plus any in progress. Only searches
+ * a provider answered are counted; requests that failed or timed out before any reply are not.
+ */
 export function searchesThisMonth(app: AppContext, extra = 0): number {
   const month = app.clock.now().toISOString().slice(0, 7);
   return (app.db.value<number>("SELECT COALESCE(SUM(search_queries), 0) FROM digest_runs WHERE substr(created_at, 1, 7) = ?", month) ?? 0) + extra;
 }
 
+/** When the monthly count starts over: midnight UTC on the 1st of next month. */
+export function searchBudgetResetsAt(app: AppContext): Date {
+  const now = app.clock.now();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+}
+
+/** True once this month's searches have reached the monthly budget in Settings → Research. */
+export function searchBudgetSpent(app: AppContext): boolean {
+  return searchesThisMonth(app) >= app.settings.get('research').digest.monthlySearchBudget;
+}
+
+export function searchBudgetMessage(app: AppContext): string {
+  const budget = app.settings.get('research').digest.monthlySearchBudget;
+  const reset = searchBudgetResetsAt(app).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+  return `The monthly web-search budget (${budget}) is used up. It starts over on ${reset} (midnight UTC), or you can raise it in Settings → Research.`;
+}
+
 /**
  * A searcher for one digest run: tries the configured providers in order, skips ones without a
- * key or that fail, and refuses to go past the monthly budget. `used` counts searches made.
+ * key or that fail, and refuses to go past the monthly budget. `used` counts searches a provider
+ * answered (including error replies such as "out of credit"); requests that got no reply at all
+ * (network failure or timeout) go in `unanswered` and do not count against the budget.
+ * If no provider answers the run's first search, or two searches in a row, the run stops early
+ * instead of working through every query with nothing coming back.
  */
 export function makeSearcher(app: AppContext, endpoints: SearchEndpoints = DEFAULT_ENDPOINTS) {
   const cfg = app.settings.get('research').digest;
   const dead = new Set<SearchProviderId>();
-  const state = { used: 0, providerUsed: {} as Record<string, number>, errors: [] as string[] };
+  const state = { used: 0, unanswered: 0, providerUsed: {} as Record<string, number>, errors: [] as string[] };
+  let answeredAny = false;
+  let noReplyStreak = 0;
   async function search(query: string, count = 8): Promise<SearchResult[]> {
-    if (searchesThisMonth(app, state.used) >= cfg.monthlySearchBudget) throw new AppError('search_budget', `The monthly web-search budget (${cfg.monthlySearchBudget}) is used up; raise it in Settings → Research or wait for next month.`, { httpStatus: 429, errorClass: 'permanent' });
+    if (searchesThisMonth(app, state.used) >= cfg.monthlySearchBudget) throw new AppError('search_budget', searchBudgetMessage(app), { httpStatus: 429, errorClass: 'permanent' });
     let configured = 0;
+    let gotReply = false;
     for (const p of cfg.searchOrder) {
       if (dead.has(p)) continue;
       const key = await app.secrets.get(SECRET[p]);
       if (!key) continue;
       configured++;
       try {
-        state.used++;
         const r = await searchOnce(p, key, query, count, endpoints);
+        state.used++;
         state.providerUsed[p] = (state.providerUsed[p] ?? 0) + 1;
+        answeredAny = true;
+        noReplyStreak = 0;
         return r;
       } catch (err) {
+        const noReply = err instanceof SearchError && err.status === 0;
+        if (noReply) state.unanswered++;
+        else {
+          state.used++;
+          gotReply = true;
+        }
         state.errors.push((err as Error).message);
         // Bad key or out of credit: stop using this provider for the rest of the run.
         if (err instanceof SearchError && (err.status === 401 || err.status === 403 || err.status === 429)) dead.add(p);
@@ -120,6 +155,13 @@ export function makeSearcher(app: AppContext, endpoints: SearchEndpoints = DEFAU
       }
     }
     if (!configured) throw new AppError('search_unconfigured', 'No web-search key is saved. Add a Tavily or Exa key (free, no card) in Settings → Integrations.', { httpStatus: 424, errorClass: 'permanent' });
+    if (gotReply) {
+      answeredAny = true;
+      noReplyStreak = 0;
+    } else {
+      noReplyStreak++;
+      if (!answeredAny || noReplyStreak >= 2) throw new AppError('search_unreachable', `None of the web-search sites answered (${state.errors.slice(-3).join(' | ')}). Check the internet connection or any network filter on this computer. Searches that got no answer were not counted against the monthly budget.`, { httpStatus: 502, errorClass: 'permanent' });
+    }
     throw new AppError('search_failed', `Every web-search provider failed: ${state.errors.slice(-3).join(' | ')}`, { httpStatus: 502, errorClass: 'transient' });
   }
   return { search, state };

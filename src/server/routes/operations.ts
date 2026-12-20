@@ -16,7 +16,8 @@ import { json } from '../../db/sqlite.ts';
 import { publishListing } from '../../engine/publishing/service.ts';
 import { publishingLocked } from '../../engine/publishing/lock.ts';
 import { adapterForApp } from '../../engine/publishing/gumroad.ts';
-import { errorMessage, validation } from '../../core/errors.ts';
+import { errorMessage, validation, conflict } from '../../core/errors.ts';
+import { searchBudgetSpent, searchBudgetMessage } from '../../engine/digest/search.ts';
 import { int, parse, LIST_MAX, totalHeader, type Q, type P } from './util.ts';
 import { submitWithReason, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote, retryQueuedNote } from '../../engine/approval/reasonQueue.ts';
 import { createBoxes, describeNow, discardBoxes, boxPicture, MAX_BOXES } from '../../engine/approval/reviewBoxes.ts';
@@ -106,7 +107,12 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     const job = getJob(app, (req.params as P).id);
     return { job, attempts: app.db.all('SELECT * FROM job_attempts WHERE job_id = ? ORDER BY attempt_no', job.id) };
   });
-  s.post('/api/jobs/:id/retry', async (req) => retryJob(app, (req.params as P).id));
+  s.post('/api/jobs/:id/retry', async (req) => {
+    const id = (req.params as P).id;
+    // A digest retried while the month's searches are spent fails again at once, so say why instead.
+    if (getJob(app, id).type === 'research_digest' && searchBudgetSpent(app)) throw conflict(searchBudgetMessage(app));
+    return retryJob(app, id);
+  });
   s.post('/api/jobs/:id/cancel', async (req) => cancelJob(app, (req.params as P).id));
 
   s.get('/api/qa', async (req, reply) => {
