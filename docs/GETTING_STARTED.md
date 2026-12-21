@@ -36,7 +36,7 @@ You need Google Chrome (or, on Windows, Microsoft Edge, which is already install
 
 Keys are like passwords that let the app use other services. In the app they go in **Settings**. Each key field has a **"Get a free key ↗"** link that opens the right page.
 
-Paste a key, press **Save**. Keys are stored in your Mac's Keychain and never shown again.
+Paste a key, press **Save**. On macOS, keys are stored in the Keychain; on Windows, they are encrypted for your Windows account. They are never shown again.
 
 ### 3a. AI (writes the text) — Settings → AI
 
