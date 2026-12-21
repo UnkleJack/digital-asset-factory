@@ -43,7 +43,9 @@ Each chapter uses the same twelve parts: what it is, why it exists, when to use 
 
 **Your original screen list, mapped to what exists.** Opportunity Details is a pop-up and Research Data and Scoring are tabs inside Research & opportunities. New Product and Build a Pack are pop-ups inside the Product library. Character Selection and Worlds are zones of the arcade Hub. World Details, Task Workspace, QA Review and World Builder are arcade screens with no URL. "Tasks and Progress" is not a screen: progress shows on Hub cards, World detail, the Codex and the World Builder. Screens missing from your list that exist: Missions, QA Review, Bin, Packs, Leaderboards, Codex and B.M.O.
 
-## Part C: product reference (all 21 types)
+## Part C: product reference (50 printable types)
+
+The two game-asset pack types (pixel sprites and 3D model packs) are described separately from the printable product reference.
 
 [Overview](C-product-reference/00-overview.md) (AI versus algorithm, defaults, presets) · [Activities and coloring](C-product-reference/01-activities-and-coloring.md) · [Dated planners](C-product-reference/02-dated-planners.md) · [Lists and trackers](C-product-reference/03-lists-and-trackers.md) · [School and study](C-product-reference/04-school-and-study.md) · [Money and documents](C-product-reference/05-money-and-documents.md) · [Bundle](C-product-reference/06-bundle.md) · [Log sheets and forms](C-product-reference/07-sheets-and-forms.md)
 
