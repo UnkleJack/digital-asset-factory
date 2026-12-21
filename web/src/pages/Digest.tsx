@@ -65,7 +65,7 @@ function DigestSettings({ value, onSaved }: { value: any; onSaved: () => void })
         <label className="check"><input type="checkbox" checked={d.enabled} onChange={(e) => set({ enabled: e.target.checked })} />Send a digest automatically</label>
         <div className="form">
           <label className="f">Every (days)<input type="number" min={1} max={30} value={d.intervalDays} onChange={(e) => set({ intervalDays: Number(e.target.value) || 2 })} /></label>
-          <label className="f">Send to<input type="email" value={d.recipientEmail} onChange={(e) => set({ recipientEmail: e.target.value })} /></label>
+          <label className="f">Send to<input type="email" value={d.recipientEmail ?? ''} placeholder="you@example.com" autoComplete="email" onChange={(e) => set({ recipientEmail: e.target.value })} /></label>
           <label className="f">Ideas to brainstorm before critique<input type="number" min={2} max={12} value={d.candidateIdeaCount} onChange={(e) => set({ candidateIdeaCount: Number(e.target.value) || 8 })} /></label>
           <label className="f">Searches per platform<input type="number" min={1} max={5} value={d.searchesPerPlatform} onChange={(e) => set({ searchesPerPlatform: Number(e.target.value) || 3 })} /></label>
           <label className="f">Monthly search cap<input type="number" min={10} value={d.monthlySearchBudget} onChange={(e) => set({ monthlySearchBudget: Number(e.target.value) || 900 })} /></label>
