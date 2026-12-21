@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import { bootstrap } from '../src/app/bootstrap.ts';
 import { MemorySecretStore } from '../src/config/secrets.ts';
 import { runDigest, isDigestDue, verifyFinding, promoteIdea, getDigestRun } from '../src/engine/digest/service.ts';
-import { assertEmailConfigured } from '../src/engine/digest/email.ts';
 import { makeSearcher } from '../src/engine/digest/search.ts';
 import type { Mailer, MailMessage } from '../src/engine/digest/email.ts';
 import { mockServer, type MockServer } from './mockServers.ts';
@@ -72,10 +71,12 @@ async function setup(opts: { tavily: 'ok' | 'out_of_credit'; exa?: boolean } = {
   return { app, ai, tavily, exa, sent, mailer, endpoints: { tavily: tavily.url, exa: exa.url, brave: 'http://127.0.0.1:9/unused' } };
 }
 
-test('a new install has no prefilled digest destination and refuses to run until one is entered', async () => {
+test('a new install has no prefilled digest destination and refuses to spend searches until one is entered', async () => {
   const app = bootstrap({ dataDir: tempDir(), secrets: new MemorySecretStore(), logConsole: false, pacing: false });
   assert.equal(app.settings.get('research').digest.recipientEmail, '');
-  await assert.rejects(assertEmailConfigured(app), /destination address on Research digest/);
+  const endpoints = { tavily: 'http://127.0.0.1:9/unused', exa: 'http://127.0.0.1:9/unused', brave: 'http://127.0.0.1:9/unused' };
+  await assert.rejects(runDigest(app, { endpoints, trigger: 'manual' }), /destination address on Research digest/);
+  assert.equal(app.db.value('SELECT search_queries FROM digest_runs ORDER BY created_at DESC LIMIT 1'), 0);
   await app.close();
 });
 
