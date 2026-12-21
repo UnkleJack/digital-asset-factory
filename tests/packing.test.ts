@@ -224,3 +224,29 @@ test('making room can be turned off', () => {
   assert.equal(r.dissolved.length + r.sealed.length + r.unjammed, 0);
   assert.equal(floor(app).backlog.length, 3);
 });
+
+test('lowering the "at least" setting applies to carts that are already open', () => {
+  // The owner's case: carts opened while the minimum was 4, then Settings changed to 3.
+  app.settings.update('packing', { maxOpenCarts: 3, targetSize: 8, minSize: 4, autoBuild: false });
+  const ids = ['A', 'B', 'C'].map((t) => finished(`Space ${t}`, 'Space Adventure'));
+  for (const id of ids) feedProduct(app, id);
+  const cart = floor(app).open[0];
+  assert.equal(cart.items.length, 3);
+  assert.equal(cart.min_size, 4, 'still needs 4 under the old setting');
+  assert.throws(() => sealCart(app, cart.id), /needs at least 4/);
+
+  app.settings.update('packing', { minSize: 3 });
+  const after = floor(app).open.find((c) => c.id === cart.id)!;
+  assert.equal(after.min_size, 3, 'the open cart now shows the new minimum');
+  const { bundleProductId } = sealCart(app, cart.id);
+  assert.ok(bundleProductId, 'a 3-item cart packs once the setting says 3');
+});
+
+test('an open cart never needs more than its own size or fewer than 2', () => {
+  app.settings.update('packing', { targetSize: 4, minSize: 3, autoBuild: false });
+  const id = openCart(app, { tags: [{ kind: 'custom', tag: 'Teachers' }] });
+  app.settings.update('packing', { minSize: 9 });
+  assert.equal(floor(app).open.find((c) => c.id === id)!.min_size, 4, 'capped at the cart size it opened with');
+  app.settings.update('packing', { minSize: 2 });
+  assert.equal(floor(app).open.find((c) => c.id === id)!.min_size, 2);
+});
