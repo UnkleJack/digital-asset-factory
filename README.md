@@ -11,7 +11,7 @@ What it does today, honestly:
 
 | Area | Status |
 |---|---|
-| Production of 21 product types (PDF, plus CSV/XLSX, SVG or PNG where relevant) including bundles, geometric pattern art as coloring pages or wall-art prints, and student assignment trackers, timetables and reading logs | Works offline with the built-in content library, except illustrated coloring (needs an image provider), imported coloring (needs your pictures) and bundles (need approved products) |
+| 52 built-in product definitions (50 printable product types plus 2 game-asset pack types; custom types can be added), with PDF and supporting formats where relevant | Works offline with the built-in content library, except illustrated coloring (needs an image provider), imported coloring (needs your pictures) and bundles (need approved products) |
 | AI text — 10 providers (NVIDIA first, then Gemini, OpenRouter, Cerebras, Mistral, GitHub Models, Together, Groq, Hugging Face, Anthropic) with automatic fallback between them | Only NVIDIA has worked with a real key; the rest are built and tested against stand-in servers |
 | AI images — 10 providers (OpenAI, Gemini, Together, Hugging Face, Pollinations, Replicate, fal, Grok, OpenRouter, a local server) with automatic fallback | Built and tested against mock servers; **not yet verified with real keys** |
 | QA, packaging, listing drafts, batch approval, export packages | Works |
