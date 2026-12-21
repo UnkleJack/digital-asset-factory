@@ -13,7 +13,7 @@ What it does today, honestly:
 |---|---|
 | 52 built-in product definitions (50 printable product types plus 2 game-asset pack types; custom types can be added), with PDF and supporting formats where relevant | Works offline with the built-in content library, except illustrated coloring (needs an image provider), imported coloring (needs your pictures) and bundles (need approved products) |
 | AI text — 10 providers (NVIDIA first, then Gemini, OpenRouter, Cerebras, Mistral, GitHub Models, Together, Groq, Hugging Face, Anthropic) with automatic fallback between them | Only NVIDIA has worked with a real key; the rest are built and tested against stand-in servers |
-| AI images — 10 providers (OpenAI, Gemini, Together, Hugging Face, Pollinations, Replicate, fal, Grok, OpenRouter, a local server) with automatic fallback | Built and tested against mock servers; **not yet verified with real keys** |
+| AI images — 11 providers (OpenAI, Cloudflare, Gemini, Together, Hugging Face, Pollinations, Replicate, fal, Grok, OpenRouter, a local server) with automatic fallback | Cloudflare and Pollinations have been verified live; the other providers are not yet verified with real keys |
 | QA, packaging, listing drafts, batch approval, export packages | Works |
 | Daily production plans (scheduler) | Works while the app is running |
 | Gumroad **direct** publishing (opt-in) | Hidden draft create/read/update/delete tested against a live account; **public publication and sales reconciliation not yet verified** |
@@ -32,9 +32,11 @@ See [docs/ACCEPTANCE_REPORT.md](docs/ACCEPTANCE_REPORT.md) for what was verified
 
 ## Requirements
 
-- macOS (Apple Silicon or Intel). Linux should work but is untested; Keychain storage is macOS-only.
+- macOS (Apple Silicon or Intel): tested.
+- Windows 11: documented in [docs/WINDOWS.md](docs/WINDOWS.md), but not yet verified on a real Windows computer. Treat it as experimental.
+- Linux: untested. macOS uses Keychain; Windows uses encryption tied to the Windows account.
 - **Node.js 26** or newer (`node --version`). The app runs TypeScript directly; there is no build step for the server.
-- **Google Chrome** installed in `/Applications` (used headless to render PDFs). Another path can be set in Settings → Rendering.
+- **Google Chrome** is used headless to render PDFs. On macOS it is expected in `/Applications`; Windows can use Chrome or Microsoft Edge (see [docs/WINDOWS.md](docs/WINDOWS.md)). Another path can be set in Settings → Rendering.
 
 ## Set up
 
@@ -95,7 +97,7 @@ OpenRouter/Groq/NVIDIA/Cerebras/Together entries all speak the same OpenAI-compa
 `/chat/completions` API, so the same code path and model/base-URL settings work for any other
 OpenAI-compatible host too — just point the base URL at it.
 
-AI images (for illustrated coloring pages) have ten providers with a backup order, under **Settings → Generation → Image provider**. The default first choice is OpenAI (paid). Pollinations needs no key. See the manual's [providers reference](docs/manual/E-reference/04-providers-and-keys.md).
+AI images (for illustrated coloring pages) have eleven providers with a backup order, under **Settings → Generation → Image provider**. The default first choice is OpenAI (paid). Pollinations needs no key. See the manual's [providers reference](docs/manual/E-reference/04-providers-and-keys.md).
 
 ## Daily use
 
