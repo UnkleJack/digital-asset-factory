@@ -66,7 +66,7 @@ An **API** is a way for two programs to talk. Foundry uses APIs to send a reques
 - **Image AI** draws pictures, and today only Illustrated coloring pages need it.
 - **No key at all is fine** for 47 of the 50 printable types: Foundry uses its built-in content library and says so in each product's provenance. Illustrated coloring needs an image provider. Imported coloring needs your own pictures from Imports. Bundles need approved products to pack.
 
-> **NEEDS OWNER CLARIFICATION (resolved 2026-11-17):** the Constitution used to say all 21 types work offline. That wording is being corrected to the list above.
+> **Historical note:** the Constitution used to say every built-in product type worked offline. The current exceptions are listed above.
 
 ## What HAPPY DAFFY adds
 
