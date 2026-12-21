@@ -124,6 +124,23 @@ Approved plan: one branch and pull request per phase. Owner's rules: every new p
 | 1 | One marketplace list | [x] | PR #58. No new marketplace yet: the owner names them. |
 | 2a | Log-sheet and form engines, first three families | [x] | 29 types: Food & Cooking (9), small business in Finance & Business (13), Health & Fitness (7); 6 presets in three new groups and group filter chips on Quick start. Evidence: `tests/producttypes.test.ts` (every type renders, no layout faults), `tests/qa.test.ts` (spelling, every theme and audience), `tests/presets-brief.test.ts`, `tests/catalog.test.ts` (one log and one form per family through the pipeline to QA passed). **Not yet printed on paper; AI wording not tried with a real key.** |
 | 2b | The remaining families | [ ] | Weddings & events, travel, pets, gardening, career, holidays, creative and hobby, education and kids additions. |
-| 3 | Sort the owner's existing prompts (read-only inventory) | [ ] | Before any prompt-pack product. |
+| 3 | Sort the owner's existing prompts (read-only inventory) | [ ] | Before any prompt-pack product. The read-only tool is built (`npm run prompt-inventory`); whether it has been run on the Mac is not recorded. |
 | 4+ | Card sheets (flashcards, game pieces), paper crafts, origami, non-PDF deliverables, new marketplaces | [ ] | Each planned on its own. |
+
+## Game assets and your own types (built 2026-12-06)
+
+| ID | Build | Status | Notes |
+|---|---|---|---|
+| G1 | 2D pixel sprite packs with a Unity package (`pixel-sprites`), the sprite studio | [x] | PR #66. Evidence: `tests/sprites.test.ts` and friends; see `docs/PRODUCT_CATALOG.md` for its settings |
+| G2 | Your product types: build a printable type from page blocks (Templates → Your product types) | [x] | PR #66. Evidence: `tests/custom-types.test.ts` |
+| G3 | 3D model packs from your own files (`model-pack`) | [x] | PR #67. Evidence: `tests/models.test.ts` |
+
+## Catalog and verification report (owner, 2026-12-21)
+
+| ID | Build | Status | Notes |
+|---|---|---|---|
+| V1 | `docs/PRODUCT_CATALOG.md`, written from the code: every built-in type with its settings, defaults, pack rules, platforms and price | [x] | `tests/reports.test.ts` fails when the file is out of date |
+| V2 | `docs/VERIFICATION_REPORT.md`: the last recorded test run, every place the docs disagree with the code, and what the app checks live on the Mac | [x] | `npm run verify` records the tests; `tests/reports.test.ts` |
+| V3 | Catalog & checks page in the app: the same, plus the products made on this computer and what this computer has actually done | [x] | `tests/reports.test.ts` (route test); checked in a browser |
+| V4 | Bring the docs in line with the report's findings | [~] | README, ARCHITECTURE, the walkthrough and the manual updated; Constitution Articles 7 to 9 updated and a fresh `HANDOFF.md` written (owner's picks, 2026-12-21). Left for the owner: Constitution Article 3 (screen list) and Article 4 (two missing types) |
 

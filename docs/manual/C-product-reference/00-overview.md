@@ -1,6 +1,6 @@
 # Product reference: overview
 
-**Verification:** the 21 types and every setting listed in this part were read from the code by loading the product-type registry (VERIFIED, code). The settings each form draws, and output files and QA lines for 17 of the types, were checked in the running throwaway copy (VERIFIED live, marked where used). The two AI-dependent kinds (illustrated coloring and AI-written text) were NOT run with real AI.
+**Verification:** the 21 types in chapters 1 to 6 and every setting listed for them were read from the code on 2026-11-17 by loading the product-type registry (VERIFIED, code). The settings each form draws, and output files and QA lines for 17 of the types, were checked in the running throwaway copy (VERIFIED live, marked where used). The two AI-dependent kinds (illustrated coloring and AI-written text) were NOT run with real AI.
 
 ## How the reference is organised
 One chapter per family, with a section for every type, all in the same order:
@@ -22,16 +22,19 @@ One chapter per family, with a section for every type, all in the same order:
 | [Money and documents](05-money-and-documents.md) | Budget planner, Invoice template |
 | [Bundle](06-bundle.md) | Bundle (a pack) |
 | [Log sheets and forms](07-sheets-and-forms.md) | 29 kinds from the catalog expansion: Food & Cooking, small business (Finance & Business) and Health & Fitness |
+| [Game assets](08-game-assets.md) | 2D pixel sprites (Unity-ready), 3D models pack (your own files) |
+
+The generated [product catalog](../../PRODUCT_CATALOG.md) lists all 52 built-in types with every setting, default and range, straight from the code, so it is the place to check when this reference and the app differ.
 
 ## The three ways content is made
 Not every type uses AI the same way. This is the most important thing to understand.
 
 | Kind | Meaning | Types |
 | --- | --- | --- |
-| **Procedural (an algorithm draws it)** | Code produces the artwork from a *seed* (a number that makes the result repeatable). No AI, no cost, same settings plus same seed gives the same pictures. | Mandala, Maze, Geometric pattern art |
+| **Procedural (an algorithm draws it)** | Code produces the artwork from a *seed* (a number that makes the result repeatable). No AI, no cost, same settings plus same seed gives the same pictures. | Mandala, Maze, Geometric pattern art, 2D pixel sprites |
 | **Text AI with an offline fallback** | An AI writes the words (prompts, habits, tips). With no working key, the built-in content library supplies them. Dates, times, grids and layout are *always* worked out by the app, never by the AI. | All planners, trackers, lists, journals, student types, budget, invoice, word search (word lists), bundle (blurbs) |
 | **AI-drawn pictures** | An image AI draws the pictures. Needs an image provider. | Illustrated coloring pages |
-| **Your own pictures** | You import the art; the app lays it on pages. | Coloring pages from your imports |
+| **Your own files** | You import the art or the models; the app lays them out and packages them. | Coloring pages from your imports, 3D models pack |
 
 A **seed** also means a variation always looks different: "Make variation" gives the new product a new random seed, so procedural art changes.
 

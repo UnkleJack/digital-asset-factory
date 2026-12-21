@@ -1,0 +1,21 @@
+{
+  "recordedAt": "2026-12-21T10:02:57.200Z",
+  "platform": "linux",
+  "nodeVersion": "v26.15.1",
+  "codeFingerprint": "4a503240bd4fca51",
+  "typecheck": {
+    "ok": true,
+    "errorLines": []
+  },
+  "tests": {
+    "total": 522,
+    "passed": 518,
+    "failed": 0,
+    "skipped": 4,
+    "todo": 0,
+    "cancelled": 0,
+    "durationMs": 1379666,
+    "files": 83
+  },
+  "failures": []
+}

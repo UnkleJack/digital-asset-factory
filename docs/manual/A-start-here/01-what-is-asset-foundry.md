@@ -16,7 +16,7 @@ HAPPY DAFFY sits *beside* the back office. It does not replace it, and both read
 
 ## What it makes
 
-Foundry makes **printable and downloadable digital products**: files that a customer buys once and prints or uses on screen. There are 21 product types:
+Foundry makes **printable and downloadable digital products**: files that a customer buys once and prints or uses on screen. There are 52 built-in product types. The [product catalog](../../PRODUCT_CATALOG.md) lists every one with all its settings, and the **Catalog & checks** screen shows the same list plus everything you have made.
 
 | Family | Types |
 | --- | --- |
@@ -25,9 +25,15 @@ Foundry makes **printable and downloadable digital products**: files that a cust
 | Lists and trackers | Habit tracker, To-do / checklist, Cleaning schedule, Home inventory, Guided journal, Goal planner |
 | School and study | Assignment tracker, Class timetable, Reading log |
 | Money and documents | Budget planner, Invoice template |
+| Food & Cooking sheets | Pantry inventory, Freezer and fridge inventory, Baking log, Weekly meal plan, Monthly meal plan, Meal prep worksheet, Grocery list, Recipe book, Kitchen conversion chart |
+| Small business sheets | Order tracker, Stock inventory tracker, Sales log, Expense tracker, Customer follow-up log, Content calendar, Service menu, Client intake form, Appointment planner, Project tracker, One-page business plan, Pricing worksheet, Small business checklist |
+| Health & Fitness sheets | Workout log, Running and walking log, Water tracker, Sleep log, Weekly fitness planner, Wellness journal, Daily routine planner |
+| Game assets | 2D pixel sprites (Unity-ready), 3D models pack (your own files) |
 | Packs | Bundle (several approved products sold together) |
 
-Every product is a **PDF** you can print. Some also include extra files such as SVG pictures, PNG pictures, or an Excel workbook. Part C of this manual covers each type in detail.
+You can also build your own printable types from page blocks (Templates → Your product types).
+
+Most products are a **PDF** you can print. Some also include extra files such as SVG pictures, PNG pictures or an Excel workbook, and the game assets come as PNG sprites or your model files with a Unity package. Part C of this manual covers each type in detail.
 
 ## How a product travels from idea to finished file
 

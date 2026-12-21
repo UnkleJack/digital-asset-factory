@@ -1,5 +1,7 @@
 # Discrepancies and recommendations
 
+> **Historical list (2026-11-17).** Disagreements between the docs and the code are now found automatically and listed in [docs/VERIFICATION_REPORT.md](../../VERIFICATION_REPORT.md). The open items below that the code can't check (behaviour on screen, safety) stay here until they are dealt with.
+
 Places where the documentation, the code or the interface disagree, found while building the manual (2026-11-17). **Nothing in the app was changed.** Items marked **Fixed in this pull request** are documentation corrections. Items marked **Open** are recommendations for you: the manual documents the app as it is.
 
 Severity: **High** can mislead you into a failed or wrong product. **Medium** wastes time. **Low** is cosmetic.
@@ -13,8 +15,8 @@ Severity: **High** can mislead you into a failed or wrong product. **Medium** wa
 | A3 | GETTING_STARTED.md | Said "Groq (start here)"; your setup is NVIDIA first | Medium | **Fixed in this pull request** (NVIDIA first, Groq a late backup) |
 | A4 | GETTING_STARTED.md and `src/config/settings.ts` (about line 412) | A personal Gmail address is written in as the digest's default recipient | Medium | **Open.** Your call: remove it from both. It is a privacy point and part of it is code, so it was not changed. The manual never repeats it. |
 | A5 | PRODUCT_SPEC.md | Output formats wrong in places | Low | **Fixed in this pull request** (historical banner added with the correct details) |
-| A6 | Walkthrough, Students chapter | Lists 5 Students presets; there are 9 (24 presets in total) | Low | **Open.** You asked that `WALKTHROUGH.md` stay untouched (the in-app help and Missions read its headings), so it was not edited. Update the line when the Walkthrough is next changed. |
-| A7 | **Walkthrough, Dashboard chapter** | Lists tiles "Active products, Awaiting review, Published (recorded manually), Published (verified), Failed or QA-failed, Open opportunities" and an Integrations description. The live screen shows **Total products, In production, Pending review, Approved, Published, Failed/Rejected, In packaging queue, Untried ideas**, plus **Ideas to try** and **Recent traction** cards. | Medium | **Open**, same reason as A6. The manual's Dashboard chapter has the correct list. |
+| A6 | Walkthrough, Students chapter | Lists 5 Students presets; there are 9 (24 presets in total) | Low | **Fixed 2026-12-21** (docs refresh): the chapter now names all nine Students presets. |
+| A7 | **Walkthrough, Dashboard chapter** | Lists tiles "Active products, Awaiting review, Published (recorded manually), Published (verified), Failed or QA-failed, Open opportunities" and an Integrations description. The live screen shows **Total products, In production, Pending review, Approved, Published, Failed/Rejected, In packaging queue, Untried ideas**, plus **Ideas to try** and **Recent traction** cards. | Medium | **Fixed 2026-12-21** (docs refresh): the Walkthrough's tile table and the Ideas to try and Recent traction cards now match the screen. |
 | A8 | Walkthrough, arcade part | The Task Workspace, QA Review, Bin, Packs, Leaderboards, Codex and B.M.O. get one paragraph and no screenshots | Medium | **Fixed**: covered by the manual's six arcade chapters with live screenshots |
 
 ## B. Constitution wording

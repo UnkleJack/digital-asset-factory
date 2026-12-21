@@ -67,8 +67,9 @@ src/jobs          queue, worker, job handlers, pipeline orchestration
 src/scheduler     production plans, slot computation, catch-up
 src/server        Fastify app, security middleware, routes/*
 web/              React UI
-desktop/          optional Electron shell
-scripts/          backup, restore, migrate, launcher
+src/ops           backup and restore, the Mac app and service, portable copies, tidy-up jobs
+scripts/          backup, restore, migrate, launcher, reports and verify
+docs/             guides, the manual, and the generated catalog and verification report
 tests/            node:test suites (unit + integration + mock AI server)
 ```
 
@@ -142,7 +143,7 @@ Each module: **purpose · data contract · failure behavior · test strategy**.
 
 | # | Module (code) | Purpose | Data contract | Failure behavior | Test strategy |
 |---|---|---|---|---|---|
-| 1 | Dashboard & status (`server/routes/dashboard`, `web/pages/Dashboard`) | Live production overview | `GET /api/dashboard` → counts by stage, active jobs, batches awaiting review, provider status, recent failures, next scheduled run | Each panel degrades independently; errors shown inline | Integration test asserts counts reflect DB rows |
+| 1 | Dashboard & status (`src/server/routes/operations.ts`, `web/src/pages/Dashboard.tsx`) | Live production overview | `GET /api/dashboard` → counts by stage, active jobs, batches awaiting review, provider status, recent failures, next scheduled run | Each panel degrades independently; errors shown inline | Integration test asserts counts reflect DB rows |
 | 2 | Market research (`engine/research`) | Record observations, keywords, opportunities; CSV import; AI idea suggestions | `research_observations`, `keywords`, `opportunities`; every value has `evidence_kind` | CSV rows with errors reported per row, valid rows kept; AI suggestions stored as `model_hypothesis` only | Unit tests for CSV parsing/validation; evidence-kind enforcement |
 | 3 | Opportunity scoring (`engine/scoring`) | Transparent weighted score + confidence | `opportunity_scores` (score, confidence, factor breakdown JSON, weights snapshot, thresholds snapshot) | Missing data → factor `unknown`, excluded and lowers confidence; never invented | Unit tests on weighting, unknown handling, threshold outcomes |
 | 4 | Specification (`engine/specification`) | Turn an opportunity (or manual request) into a validated product spec | `product_specs` (type, params JSON validated by plugin schema, design system, audience, theme, paper) | Schema violations rejected with field errors | Unit tests per product type schema |
@@ -153,11 +154,12 @@ Each module: **purpose · data contract · failure behavior · test strategy**.
 | 9 | Asset & product library (`db`, `storage`, `server/routes/products`) | Product identity, versions, assets, history | `products`, `product_versions`, `assets`, `product_relationships` | Path traversal rejected; missing files surfaced by QA `files_exist` | Tests for path safety and version history |
 | 10 | Bundles & variations (`engine/bundling`) | Compose bundles; generate real variations (design/audience/theme/paper/date axes) | `bundles`, `bundle_items`, `product_relationships(kind=variation_of)` | Bundle with non-passing member → `bundle_complete` QA hard fail | Tests on variation axes differing; bundle completeness |
 | 11 | Listing generation (`engine/listing`) | Marketplace-specific listing drafts | `listings` (marketplace, title, description, tags, price, images, files, `listing_hash`) | Validated against `ListingRules`; violations block approval | Unit tests on rule validation |
-| 12 | Batch approval (`server/routes/batches`) | Human review of batches | `approval_batches`, `approval_items`, `approval_decisions` (version id, listing id, marketplace, fingerprint) | Approve rejected if QA failed or fingerprint changed | Integration tests: approve, reject, revise, edit-invalidates |
+| 12 | Batch approval (`src/server/routes/operations.ts`, `engine/approval`) | Human review of batches | `approval_batches`, `approval_items`, `approval_decisions` (version id, listing id, marketplace, fingerprint) | Approve rejected if QA failed or fingerprint changed | Integration tests: approve, reject, revise, edit-invalidates |
 | 13 | Publishing (`engine/publishing`) | Export packages, publish/update/record status, reconciliation | `publication_attempts`, `external_listings` | Publishing without matching approval → `ApprovalRequired`; unknown outcome → `needs_reconciliation`, no blind retry | Tests with a test-only fake adapter for idempotency; export package contents |
 | 14 | Calendar & scheduler (`scheduler`) | Daily production plans | `production_plans`, `plan_runs` (unique plan+slot) | Missed slots: latest one runs on startup, older recorded `missed`; budget overrun → remaining items skipped | Tests with injected clock for slots, catch-up, dedupe |
 | 15 | Analytics & feedback (`engine/analytics`) | Metrics, imports, recommendations | `performance_observations` (source kind), `recommendations` | Imports validated; recommendations require minimum sample sizes and are never auto-applied | Unit tests on recommendation rules and source separation |
 | 16 | Config, security, logs, recovery (`config`, `logging`, `scripts`) | Settings, secrets, logs, audit, backup/restore, startup recovery | `settings`, `audit_events`, JSONL logs, backup folders | Integrity check on start; migration runs in a transaction after an automatic backup | Tests: redaction, secret never in API responses, backup/restore round-trip |
+| 17 | Product catalog and verification report (`engine/catalog`, `server/routes/catalog.ts`, `web/src/pages/Catalog.tsx`) | One generated list of every product type, and one report on tests and docs drift | `docs/PRODUCT_CATALOG.md`, `docs/VERIFICATION_REPORT.md`, `docs/generated/test-results.json`; `GET /api/catalog`, `GET /api/verification` (live: products made and what this computer has done) | The build's run never stops the build and writes nothing on `main`; a missing test record shows as "not recorded" | `tests/reports.test.ts`, including a check that the committed files match the code |
 
 ## 7. Pipeline and jobs
 

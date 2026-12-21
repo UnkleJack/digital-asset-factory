@@ -3,7 +3,8 @@
 Asset Foundry is the suite. Its production engine is the factory (Digital Asset Factory, DAF), and HAPPY DAFFY is its arcade game. **[CONSTITUTION.md](CONSTITUTION.md) is the canonical record** of names, rules, where things live and current state.
 
 A local-first application that produces printable digital products (calendars, planners, trackers,
-journals, budget and invoice templates, coloring and activity pages, bundles), checks them, prepares
+journals, budget and invoice templates, log sheets and forms, coloring and activity pages, bundles) and
+game assets (pixel sprite packs, 3D model packs), checks them, prepares
 marketplace listings and export packages, and tracks what you publish. Everything runs on your
 computer; nothing is published without your approval in **Batch approval**.
 
@@ -11,9 +12,9 @@ What it does today, honestly:
 
 | Area | Status |
 |---|---|
-| Production of 21 product types (PDF, plus CSV/XLSX, SVG or PNG where relevant) including bundles, geometric pattern art as coloring pages or wall-art prints, and student assignment trackers, timetables and reading logs | Works offline with the built-in content library, except illustrated coloring (needs an image provider), imported coloring (needs your pictures) and bundles (need approved products) |
+| Production of 52 built-in product types (PDF, plus CSV/XLSX, SVG or PNG where relevant), every one listed with its settings in [docs/PRODUCT_CATALOG.md](docs/PRODUCT_CATALOG.md). That includes bundles, geometric pattern art as coloring pages or wall-art prints, student trackers, Food & Cooking, small-business and Health & Fitness log sheets, and pixel sprite packs and 3D model packs with Unity files. You can also build your own types in the app (Templates → Your product types) | Works offline with the built-in content library, except illustrated coloring (needs an image provider), imported coloring and 3D model packs (need your files) and bundles (need approved products) |
 | AI text — 10 providers (NVIDIA first, then Gemini, OpenRouter, Cerebras, Mistral, GitHub Models, Together, Groq, Hugging Face, Anthropic) with automatic fallback between them | Only NVIDIA has worked with a real key; the rest are built and tested against stand-in servers |
-| AI images — 10 providers (OpenAI, Gemini, Together, Hugging Face, Pollinations, Replicate, fal, Grok, OpenRouter, a local server) with automatic fallback | Built and tested against mock servers; **not yet verified with real keys** |
+| AI images — 11 providers (OpenAI, Cloudflare Workers AI, Gemini, Together, Hugging Face, Pollinations, Replicate, fal, Grok, OpenRouter, a local server) with automatic fallback | Built and tested against mock servers; **not yet verified with real keys** |
 | QA, packaging, listing drafts, batch approval, export packages | Works |
 | Daily production plans (scheduler) | Works while the app is running |
 | Gumroad **direct** publishing (opt-in) | Built against Gumroad's own CLI source; **not yet run against a live account** |
@@ -28,7 +29,7 @@ What it does today, honestly:
 
 **Want to learn it properly?** The owner's operating manual is in [docs/manual/](docs/manual/README.md): a guided start, a chapter for every screen, every product type, thirteen practice lessons, and a reference and troubleshooting section.
 
-See [docs/ACCEPTANCE_REPORT.md](docs/ACCEPTANCE_REPORT.md) for what was verified and how.
+**What is checked, and what isn't?** [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) is the one current report: the last test run, every place the docs disagree with the code, and how to see what is still untested on your Mac. It and [docs/PRODUCT_CATALOG.md](docs/PRODUCT_CATALOG.md) are written from the code by `npm run reports`; the **Catalog & checks** page in the app shows both, plus the products you have made. ([docs/ACCEPTANCE_REPORT.md](docs/ACCEPTANCE_REPORT.md) is the October 2026 record and is kept for history.)
 
 ## Requirements
 
@@ -76,18 +77,22 @@ Without any key, the app still produces every non-illustrated product type using
 content library (labelled that way in every product's provenance) — AI is optional.
 
 For AI-written text, pick one provider in **Settings → Generation → Text provider** and add its key
-in **Settings → AI providers**:
+in **Settings → AI providers**. The first choice is NVIDIA; when it fails the app tries Gemini, OpenRouter,
+Cerebras, Mistral, GitHub Models, Together, Groq, Hugging Face and Anthropic, in that order, skipping any
+without a key. Some of them:
 
 | Provider | Get a key | Notes |
 |---|---|---|
-| Anthropic | [console.anthropic.com](https://console.anthropic.com) | Default; paid, highest quality |
+| Anthropic | [console.anthropic.com](https://console.anthropic.com) | Paid; last in the backup order |
 | OpenRouter | [openrouter.ai/keys](https://openrouter.ai/keys) | `:free`-suffixed models on their catalog |
 | Groq | [console.groq.com/keys](https://console.groq.com/keys) | Fast inference, generous free tier |
-| NVIDIA NIM | [build.nvidia.com](https://build.nvidia.com) | Free trial API credits, not permanently free |
+| NVIDIA NIM | [build.nvidia.com](https://build.nvidia.com) | The first choice. Free trial API credits, not permanently free |
 | Cerebras | [cloud.cerebras.ai](https://cloud.cerebras.ai) | Free tier, rate-limited |
 | Together AI | [api.together.ai/settings/api-keys](https://api.together.ai/settings/api-keys) | `-Free`-suffixed models on their catalog |
 
-Only one text provider is active at a time; you don't need keys for the others. **Free-tier terms,
+Gemini, Mistral, GitHub Models and Hugging Face are set up the same way; the manual's
+[providers reference](docs/manual/E-reference/04-providers-and-keys.md) lists all ten. You don't need
+keys for the ones you don't use. **Free-tier terms,
 rate limits and which exact model is free change on each provider's side** — check their pricing
 page before relying on it, and use **Settings → AI providers → Test text provider** (makes one real,
 possibly billed call) to confirm it actually works before running production. The five
@@ -95,7 +100,7 @@ OpenRouter/Groq/NVIDIA/Cerebras/Together entries all speak the same OpenAI-compa
 `/chat/completions` API, so the same code path and model/base-URL settings work for any other
 OpenAI-compatible host too — just point the base URL at it.
 
-AI images (for illustrated coloring pages) have ten providers with a backup order, under **Settings → Generation → Image provider**. The default first choice is OpenAI (paid). Pollinations needs no key. See the manual's [providers reference](docs/manual/E-reference/04-providers-and-keys.md).
+AI images (for illustrated coloring pages) have eleven providers with a backup order, under **Settings → Generation → Image provider**. The default first choice is OpenAI (paid); the backups start with Cloudflare Workers AI. Pollinations needs no key. See the manual's [providers reference](docs/manual/E-reference/04-providers-and-keys.md).
 
 ## Daily use
 
@@ -162,6 +167,8 @@ has no record of are listed and left alone.
 | `npm run update-app` | Get the newest code from main and start fresh: stops the server (not while jobs run, unless `-- --force`), `git pull --ff-only`, `npm ci`, rebuilds the screens, starts the app |
 | `npm run make-mac-app` | Mac only: make `dist-mac/Asset Foundry.app` for the Dock (opens the arcade) |
 | `npm run dev` + `npm run dev:web` | Development: server restarts on change; Vite UI on :5173 (set `DAF_DEV=1`) |
+| `npm run verify` | Run the type check and every test, record the result, and rewrite the catalog and verification report. Run it before opening a pull request and commit the files it changes |
+| `npm run reports` | Rewrite `docs/PRODUCT_CATALOG.md` and `docs/VERIFICATION_REPORT.md` from the code (quick; every web build does it too, except on main) |
 | `npm test` | Run the automated tests (renders real PDFs with Chrome). Safe while the app is open: every Chrome the app or a test starts gets its own throwaway profile folder (`daf-chrome-<process>-…` in the temp folder), removed when it closes. Both share the computer, so tests run slower while the app is busy rendering |
 | `npm run typecheck` | Type-check server and web code |
 | `npm run samples` | Produce one sample of every product type into `verification-output/samples` |
@@ -169,6 +176,11 @@ has no record of are listed and left alone.
 | `npm run tidy-folders` | Show how old `prd_…/v1` folders would be renamed; `-- --apply` backs up, then does it |
 | `npm run backup` | Snapshot the database and files into `data/backups` (`-- --list` to list) |
 | `npm run restore -- <name>` | Restore a backup (quit the app first) |
+| `npm run restore-products` | Show which products in `data/assets/products` can come back into the app; `-- --apply` backs up, then does it |
+| `npm run install:macos` | Mac only: run the app as a background service that starts at login (`npm run uninstall:macos` removes it) |
+| `npm run portable` | Make a portable copy of the app |
+| `npm run clean-verification` | Show which old test folders in `verification-output/` (unchanged for 7 days) would be removed; `-- --apply` removes them. The app also does this weekly |
+| `npm run prompt-inventory` | Read your own prompt folders (never changes them, never calls an AI) and write a sorted list to `data/prompt-inventory.md` |
 
 ## Backup and restore
 
@@ -190,7 +202,8 @@ src/            server, engine and jobs (TypeScript, run directly by Node)
 web/            React interface (built into web/dist)
 tests/          automated tests (node --test)
 scripts/        launch, backup, restore, migrate, samples
-docs/           specification, architecture, data model, security, acceptance criteria and report
+docs/           the product catalog and verification report (generated), getting started, the manual,
+                the walkthrough, architecture, data model, security, and dated plans and reports
 data/           your database, files, logs and backups (git-ignored)
 ```
 
