@@ -8,19 +8,19 @@ This file is written by the app from its own code, the docs it checks and the la
 
 | | |
 | --- | --- |
-| Tests | all passed: 516 passed, 0 failed, 4 skipped of 520; type check clean. Run on 2026-12-21 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
-| Docs checked | 72 current docs, 1076 statements looked at |
-| Docs that disagree with the code | 8 findings, 3 of them in Constitution Articles 1 to 6 (yours to change) |
+| Tests | all passed: 518 passed, 0 failed, 4 skipped of 522; type check clean. Run on 2026-12-21 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
+| Docs checked | 73 current docs, 1123 statements looked at |
+| Docs that disagree with the code | 3 findings, 3 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
 | The code today | 52 product types, 19 sidebar screens, migrations 001 to 029, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
 
 ## Test results
 
-Recorded 2026-12-21T08:55:10.782Z on Linux (a cloud session) with Node 26.15.1, from 83 test files in 1386 seconds.
+Recorded 2026-12-21T10:02:57.200Z on Linux (a cloud session) with Node 26.15.1, from 83 test files in 1380 seconds.
 
 | Passed | Failed | Skipped | To do | Cancelled | Total |
 | --- | --- | --- | --- | --- | --- |
-| 516 | 0 | 4 | 0 | 0 | 520 |
+| 518 | 0 | 4 | 0 | 0 | 522 |
 
 Type check (`npm run typecheck`): no errors.
 
@@ -32,18 +32,18 @@ Each check reads the true value from the code and compares what the docs say. A 
 
 | Check | Looked at | Findings |
 | --- | --- | --- |
-| Docs the owner expects to exist | 5 | 1 |
-| Files and folders named in the docs exist | 264 | none |
-| Links between docs lead somewhere | 479 | none |
-| Every `npm run` command in the docs exists | 76 | none |
-| The Node version the docs ask for | 5 | none |
-| Migration numbers | 35 | 1 |
+| Docs the owner expects to exist | 5 | none |
+| Files and folders named in the docs exist | 288 | none |
+| Links between docs lead somewhere | 487 | none |
+| Every `npm run` command in the docs exists | 94 | none |
+| The Node version the docs ask for | 6 | none |
+| Migration numbers | 34 | none |
 | How many product types the docs say there are | 4 | none |
 | How many AI providers the docs say there are | 3 | none |
 | Settings named in the docs exist | 14 | none |
 | Sidebar screens: Constitution, walkthrough and manual | 84 | 2 |
 | Every product type is listed in the Constitution and the manual | 104 | 1 |
-| "Not merged yet" notes that may be out of date | 3 | 3 |
+| "Not merged yet" notes that may be out of date | 0 | none |
 
 ### Yours to decide (Constitution Articles 1 to 6)
 
@@ -52,19 +52,6 @@ Only you change these articles, so they are listed here and left alone.
 - **CONSTITUTION.md:49**: The sidebar (web/src/nav.tsx) has 19 screens, counting the Dashboard and leaving out the arcade link. It says: "\| **The back office** \| The 17 working screens in the sidebar: Dashboard, Production calendar, Research digest, Research & opportunities, Product library, Im..."
 - **CONSTITUTION.md:49**: In the sidebar but not in the list: Missions, Catalog & checks. It says: "Article 3 lists 17 screens"
 - **CONSTITUTION.md:62**: Registered but not listed: pixel-sprites, model-pack. It says: "Article 4 lists the registered product types"
-
-### Everything else
-
-**HANDOFF.md**
-
-- Not in the repository.
-
-**CONSTITUTION.md**
-
-- line 191: Says something is not merged yet. The code can't tell if that is still true: check GitHub, then update or remove the line. It says: "As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hub, the stats ticker, World Builder drafts, smarter AI help and the test-data ..."
-- line 245: Says something is not merged yet. The code can't tell if that is still true: check GitHub, then update or remove the line. It says: "- **Public access** (owner request, 2026-11-06; not merged yet). The app can be opened at `https://daf.promptpimps.com` through a Cloudflare Tunnel (`cloudfl..."
-- line 279: Says something is not merged yet. The code can't tell if that is still true: check GitHub, then update or remove the line. It says: "- **Try it first** (owner request, 2026-11-12; not merged yet). New product shows a **SAMPLE** panel under the settings. For mandalas, patterns and mazes it ..."
-- line 303: The migrations run 001 to 029. It says: "- Tests: 237 tests, 237 pass, 0 skipped, 0 fail (branch `claude/import-tags`: `main` plus tags on imports, so migrations run 001 to 016 with no gap; run on t..."
 
 ## What is untested on the Mac
 
@@ -78,8 +65,6 @@ This needs the Mac's own database, which never leaves the Mac, so it is worked o
 
 ## Which docs are checked
 
-Current docs (72): README.md, TASKS.md, CONSTITUTION.md, SECURITY.md, docs/ARCHITECTURE.md, docs/DATA_MODEL.md, docs/GETTING_STARTED.md, docs/PUBLIC_ACCESS.md, docs/SECURITY_AND_PUBLISHING.md, docs/WINDOWS.md, docs/guide/WALKTHROUGH.md, docs/manual/A-start-here/01-what-is-asset-foundry.md, docs/manual/A-start-here/02-first-run-and-navigation.md, docs/manual/A-start-here/03-your-first-product.md, docs/manual/B-screens/01-dashboard.md, docs/manual/B-screens/02-production-calendar.md, docs/manual/B-screens/03-research-digest.md, docs/manual/B-screens/04-research-and-opportunities.md, docs/manual/B-screens/05-product-library.md, docs/manual/B-screens/06-product-page.md, docs/manual/B-screens/07-imports.md, docs/manual/B-screens/08-factory-floor.md, docs/manual/B-screens/09-templates.md, docs/manual/B-screens/10-production-jobs.md, docs/manual/B-screens/11-qa-results.md, docs/manual/B-screens/12-batch-approval.md, docs/manual/B-screens/13-rework.md, docs/manual/B-screens/14-notes-for-the-ai.md, docs/manual/B-screens/15-marketplace-listings.md, docs/manual/B-screens/16-publishing-status.md, docs/manual/B-screens/17-analytics.md, docs/manual/B-screens/18-settings-and-integrations.md, docs/manual/B-screens/19-missions.md, docs/manual/B-screens/20-catalog-and-checks.md, docs/manual/B-screens/arcade/01-hub-characters-and-worlds.md, docs/manual/B-screens/arcade/02-world-detail-and-task-workspace.md, docs/manual/B-screens/arcade/03-qa-review-and-bin.md, docs/manual/B-screens/arcade/04-world-builder.md, docs/manual/B-screens/arcade/05-packs-leaderboards-and-codex.md, docs/manual/B-screens/arcade/06-bmo.md, docs/manual/C-product-reference/00-overview.md, docs/manual/C-product-reference/01-activities-and-coloring.md, docs/manual/C-product-reference/02-dated-planners.md, docs/manual/C-product-reference/03-lists-and-trackers.md, docs/manual/C-product-reference/04-school-and-study.md, docs/manual/C-product-reference/05-money-and-documents.md, docs/manual/C-product-reference/06-bundle.md, docs/manual/C-product-reference/07-sheets-and-forms.md, docs/manual/C-product-reference/08-game-assets.md, docs/manual/D-lessons/00-the-twelve-practice-briefs.md, docs/manual/D-lessons/01-basic-mandala.md, docs/manual/D-lessons/02-create-a-planner.md, docs/manual/D-lessons/03-import-outside-artwork.md, docs/manual/D-lessons/04-illustrated-coloring-pages.md, docs/manual/D-lessons/05-maze-activity.md, docs/manual/D-lessons/06-word-search.md, docs/manual/D-lessons/07-run-qa-and-fix-a-problem.md, docs/manual/D-lessons/08-rework-an-existing-product.md, docs/manual/D-lessons/09-build-a-bundle.md, docs/manual/D-lessons/10-prepare-a-marketplace-listing.md, docs/manual/D-lessons/11-review-and-approve-a-batch.md, docs/manual/D-lessons/12-export-or-publish.md, docs/manual/D-lessons/13-review-analytics.md, docs/manual/E-reference/01-glossary.md, docs/manual/E-reference/02-states.md, docs/manual/E-reference/03-qa-checks.md, docs/manual/E-reference/04-providers-and-keys.md, docs/manual/E-reference/05-files-and-formats.md, docs/manual/E-reference/06-publishing-and-marketplaces.md, docs/manual/E-reference/07-errors-and-recovery.md, docs/manual/E-reference/08-backups-and-data-safety.md, docs/manual/README.md.
-
-Expected but missing: HANDOFF.md.
+Current docs (73): README.md, TASKS.md, CONSTITUTION.md, SECURITY.md, HANDOFF.md, docs/ARCHITECTURE.md, docs/DATA_MODEL.md, docs/GETTING_STARTED.md, docs/PUBLIC_ACCESS.md, docs/SECURITY_AND_PUBLISHING.md, docs/WINDOWS.md, docs/guide/WALKTHROUGH.md, docs/manual/A-start-here/01-what-is-asset-foundry.md, docs/manual/A-start-here/02-first-run-and-navigation.md, docs/manual/A-start-here/03-your-first-product.md, docs/manual/B-screens/01-dashboard.md, docs/manual/B-screens/02-production-calendar.md, docs/manual/B-screens/03-research-digest.md, docs/manual/B-screens/04-research-and-opportunities.md, docs/manual/B-screens/05-product-library.md, docs/manual/B-screens/06-product-page.md, docs/manual/B-screens/07-imports.md, docs/manual/B-screens/08-factory-floor.md, docs/manual/B-screens/09-templates.md, docs/manual/B-screens/10-production-jobs.md, docs/manual/B-screens/11-qa-results.md, docs/manual/B-screens/12-batch-approval.md, docs/manual/B-screens/13-rework.md, docs/manual/B-screens/14-notes-for-the-ai.md, docs/manual/B-screens/15-marketplace-listings.md, docs/manual/B-screens/16-publishing-status.md, docs/manual/B-screens/17-analytics.md, docs/manual/B-screens/18-settings-and-integrations.md, docs/manual/B-screens/19-missions.md, docs/manual/B-screens/20-catalog-and-checks.md, docs/manual/B-screens/arcade/01-hub-characters-and-worlds.md, docs/manual/B-screens/arcade/02-world-detail-and-task-workspace.md, docs/manual/B-screens/arcade/03-qa-review-and-bin.md, docs/manual/B-screens/arcade/04-world-builder.md, docs/manual/B-screens/arcade/05-packs-leaderboards-and-codex.md, docs/manual/B-screens/arcade/06-bmo.md, docs/manual/C-product-reference/00-overview.md, docs/manual/C-product-reference/01-activities-and-coloring.md, docs/manual/C-product-reference/02-dated-planners.md, docs/manual/C-product-reference/03-lists-and-trackers.md, docs/manual/C-product-reference/04-school-and-study.md, docs/manual/C-product-reference/05-money-and-documents.md, docs/manual/C-product-reference/06-bundle.md, docs/manual/C-product-reference/07-sheets-and-forms.md, docs/manual/C-product-reference/08-game-assets.md, docs/manual/D-lessons/00-the-twelve-practice-briefs.md, docs/manual/D-lessons/01-basic-mandala.md, docs/manual/D-lessons/02-create-a-planner.md, docs/manual/D-lessons/03-import-outside-artwork.md, docs/manual/D-lessons/04-illustrated-coloring-pages.md, docs/manual/D-lessons/05-maze-activity.md, docs/manual/D-lessons/06-word-search.md, docs/manual/D-lessons/07-run-qa-and-fix-a-problem.md, docs/manual/D-lessons/08-rework-an-existing-product.md, docs/manual/D-lessons/09-build-a-bundle.md, docs/manual/D-lessons/10-prepare-a-marketplace-listing.md, docs/manual/D-lessons/11-review-and-approve-a-batch.md, docs/manual/D-lessons/12-export-or-publish.md, docs/manual/D-lessons/13-review-analytics.md, docs/manual/E-reference/01-glossary.md, docs/manual/E-reference/02-states.md, docs/manual/E-reference/03-qa-checks.md, docs/manual/E-reference/04-providers-and-keys.md, docs/manual/E-reference/05-files-and-formats.md, docs/manual/E-reference/06-publishing-and-marketplaces.md, docs/manual/E-reference/07-errors-and-recovery.md, docs/manual/E-reference/08-backups-and-data-safety.md, docs/manual/README.md.
 
 Dated records, not checked because they describe the app at a point in time (12): docs/ACCEPTANCE_CRITERIA.md, docs/ACCEPTANCE_REPORT.md, docs/ASSET_FOUNDRY_UX_SPEC.md, docs/IMPLEMENTATION_PLAN.md, docs/PRODUCT_SPEC.md, docs/SPEC_intake_influence_dashboard.md, docs/guide/CHECKING_PRODUCTS.md, docs/guide/PROMPT_LIBRARY.md, docs/manual/_status/DISCREPANCIES.md, docs/manual/_status/SCREENSHOTS.md, docs/manual/_status/VERIFICATION_LOG.md, docs/plans/2026-10-28-audit-mandala-geometric-ship.md.

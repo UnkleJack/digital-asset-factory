@@ -14,6 +14,10 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const win = process.platform === 'win32';
 const fingerprint = codeFingerprint(root); // taken before the run, so edits made while it runs show as "changed since"
 
+// Bring the two docs up to date before the tests run. One test compares them with the code, and without this
+// step it would fail on every run after a code change, just because the last run was recorded on older code.
+for (const [rel, text] of Object.entries(generateReports(root))) writeFileSync(join(root, rel), text);
+
 console.log('== Type check (npm run typecheck)');
 const tc = spawnSync(win ? 'npm.cmd' : 'npm', ['run', 'typecheck'], { cwd: root, encoding: 'utf8', shell: win });
 process.stdout.write(tc.stdout ?? '');

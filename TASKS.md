@@ -142,5 +142,5 @@ Approved plan: one branch and pull request per phase. Owner's rules: every new p
 | V1 | `docs/PRODUCT_CATALOG.md`, written from the code: every built-in type with its settings, defaults, pack rules, platforms and price | [x] | `tests/reports.test.ts` fails when the file is out of date |
 | V2 | `docs/VERIFICATION_REPORT.md`: the last recorded test run, every place the docs disagree with the code, and what the app checks live on the Mac | [x] | `npm run verify` records the tests; `tests/reports.test.ts` |
 | V3 | Catalog & checks page in the app: the same, plus the products made on this computer and what this computer has actually done | [x] | `tests/reports.test.ts` (route test); checked in a browser |
-| V4 | Bring the docs in line with the report's findings | [~] | Done where the code is clearly right; open questions are in the pull request |
+| V4 | Bring the docs in line with the report's findings | [~] | README, ARCHITECTURE, the walkthrough and the manual updated; Constitution Articles 7 to 9 updated and a fresh `HANDOFF.md` written (owner's picks, 2026-12-21). Left for the owner: Constitution Article 3 (screen list) and Article 4 (two missing types) |
 
