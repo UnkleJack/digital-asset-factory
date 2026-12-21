@@ -69,8 +69,8 @@ the Dock. Run the command again if Node or this folder moves. If it can't start,
 alert that says why (details in `~/Library/Logs/Asset Foundry.log`).
 
 Optional settings live in `.env` (copy [.env.example](.env.example)). API keys go in
-**Settings → AI providers**, which stores them in the macOS Keychain — never in `.env`, the
-database, logs or exports.
+**Settings → AI providers**, which stores them in the macOS Keychain or encrypts them for your Windows
+account — never in `.env`, the database, logs or exports.
 
 ## AI providers
 
@@ -82,7 +82,7 @@ in **Settings → AI providers**:
 
 | Provider | Get a key | Notes |
 |---|---|---|
-| Anthropic | [console.anthropic.com](https://console.anthropic.com) | Default; paid, highest quality |
+| Anthropic | [console.anthropic.com](https://console.anthropic.com) | Paid; not an automatic backup unless Allow paid fallback is enabled |
 | OpenRouter | [openrouter.ai/keys](https://openrouter.ai/keys) | `:free`-suffixed models on their catalog |
 | Groq | [console.groq.com/keys](https://console.groq.com/keys) | Fast inference, generous free tier |
 | NVIDIA NIM | [build.nvidia.com](https://build.nvidia.com) | Free trial API credits, not permanently free |
