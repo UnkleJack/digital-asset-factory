@@ -1,6 +1,6 @@
 # AI providers and keys
 
-**Verification:** provider lists, defaults, order, pacing and storage read from the code (VERIFIED, code). **Live status:** per the Constitution, **only NVIDIA text has ever worked with a real key** (2026-11-05). Everything else is NOT VERIFIED live.
+**Verification:** provider lists, defaults, order, pacing and storage read from the code (VERIFIED, code). **Live status:** NVIDIA text (2026-11-05), NVIDIA picture reading (2026-12-06), Pollinations images (keyless, watermarked) and Cloudflare images (2026-12-13) have been verified live. The other provider integrations are NOT VERIFIED with real keys.
 
 ## Terms
 - **Provider:** a company running AI models. **Text provider** writes words; **image provider** draws pictures. Separate lists.
@@ -26,22 +26,23 @@
 
 Default order: nvidia, gemini, openrouter, cerebras, mistral, github, together, groq, huggingface, anthropic. `deterministic` means the built-in library (no API). The "no key" policy default is **deterministic**; set it to **fail** to stop instead.
 
-## Image providers (10, plus `none`)
+## Image providers (11, plus `none`)
 
 | Provider | Default model | Cost |
 | --- | --- | --- |
 | **openai** (default first) | `gpt-image-1` | **Paid** |
+| **cloudflare** | `@cf/black-forest-labs/flux-1-schnell` | Free plan: 10,000 Neurons/day; about 57 1024 × 1024 images/day at 4 steps; live verified 2026-12-13 |
 | gemini | `gemini-3-pro-image` | Free tier (price table says about $0.13 an image) |
 | together | `FLUX.1-schnell-Free` | Free |
 | huggingface | `FLUX.1-schnell` | Needs credits |
-| **pollinations** | `flux` | Free, **no key** (always counts as configured) |
+| **pollinations** | `flux` | Free, **no key** (always counts as configured); live verified, but outputs carry its mark |
 | replicate | `flux-1.1-pro` | **Paid** (treated as paid) |
 | fal | `flux-pro/v1.1` | **Paid** (treated as paid) |
 | grok | `grok-imagine` | **Paid** |
 | openrouter | `google/gemini-2.5-flash-image` | Via key |
 | local | `sdxl-base-local` at `127.0.0.1:7861` | Free; only if a local server reports a model loaded |
 
-Default order: gemini, together, huggingface, pollinations, openai, replicate, fal, grok, local. **Paid providers are skipped as backups unless allowPaidFallback is on**, though they still run if you pick one as the first choice. (Replicate and fal are labelled free in one place in the app; the code treats them as paid. Treat them as paid.)
+Default order: cloudflare, gemini, together, huggingface, pollinations, openai, replicate, fal, grok, local. **Paid providers are skipped as backups unless allowPaidFallback is on**, though they still run if you pick one as the first choice. (Replicate and fal are labelled free in one place in the app; the code treats them as paid. Treat them as paid.)
 
 ## How a request is routed
 1. Your chosen provider is tried first, then the fallback order. A provider with no key is skipped silently.
@@ -59,7 +60,7 @@ Stored in the **macOS Keychain** (service `digital-asset-factory`; the name must
 **Test text provider**, **Test image provider**, **Test picture-reading AI** each make **one real call**, which can use credit. The picture test sends a red square and passes only if the answer says "red". A test of `deterministic` says there is no API to test.
 
 ## Picture-reading AI (Vision)
-Used for the boxes you draw on reject notes. Default NVIDIA `meta/llama-3.2-90b-vision-instruct`; never run live.
+Used for the boxes you draw on reject notes. Current code default: NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b`. The older `meta/llama-3.2-90b-vision-instruct` was retired (HTTP 410); the replacement read the test picture correctly on a real key on 2026-12-06. Existing saved settings may still need to be changed manually.
 
 ## Cost
 Estimated from the AI price table (Settings → AI → Generation → Advanced), not from invoices. Plans stop when their estimated cost passes the limit.
