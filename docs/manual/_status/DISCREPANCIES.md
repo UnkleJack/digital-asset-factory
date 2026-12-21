@@ -13,7 +13,7 @@ Severity: **High** can mislead you into a failed or wrong product. **Medium** wa
 | A3 | GETTING_STARTED.md | Said "Groq (start here)"; your setup is NVIDIA first | Medium | **Fixed in this pull request** (NVIDIA first, Groq a late backup) |
 | A4 | GETTING_STARTED.md and `src/config/settings.ts` | A personal Gmail address was hard-coded as the digest's default recipient | Medium | **Fixed in this change:** new installs start with a blank destination; the digest refuses to run until the user enters one. Existing installs should review the saved destination once after updating. |
 | A5 | PRODUCT_SPEC.md | Output formats wrong in places | Low | **Fixed in this pull request** (historical banner added with the correct details) |
-| A6 | Walkthrough, Students chapter | Lists 5 Students presets; there are 9 (24 presets in total) | Low | **Open.** You asked that `WALKTHROUGH.md` stay untouched (the in-app help and Missions read its headings), so it was not edited. Update the line when the Walkthrough is next changed. |
+| A6 | Walkthrough, Students chapter | Lists 5 Students presets; there are 9 (30 presets in total) | Low | **Open.** You asked that `WALKTHROUGH.md` stay untouched (the in-app help and Missions read its headings), so it was not edited. Update the line when the Walkthrough is next changed. |
 | A7 | **Walkthrough, Dashboard chapter** | Lists tiles "Active products, Awaiting review, Published (recorded manually), Published (verified), Failed or QA-failed, Open opportunities" and an Integrations description. The live screen shows **Total products, In production, Pending review, Approved, Published, Failed/Rejected, In packaging queue, Untried ideas**, plus **Ideas to try** and **Recent traction** cards. | Medium | **Open**, same reason as A6. The manual's Dashboard chapter has the correct list. |
 | A8 | Walkthrough, arcade part | The Task Workspace, QA Review, Bin, Packs, Leaderboards, Codex and B.M.O. get one paragraph and no screenshots | Medium | **Fixed**: covered by the manual's six arcade chapters with live screenshots |
 
@@ -21,7 +21,7 @@ Severity: **High** can mislead you into a failed or wrong product. **Medium** wa
 
 | # | Where | What was wrong | Status |
 | --- | --- | --- | --- |
-| B1 | Article 8, "Working" | Said all 21 product types produce offline | **Fixed, as you approved.** Reworded: every type except illustrated coloring works offline, imported coloring needs your pictures, bundles need approved products. Amendment-log row added. Article 7 now lists `docs/manual/`. |
+| B1 | Article 8, "Working" | Said all built-in product types produce offline | **Fixed, as you approved.** Reworded: every type except illustrated coloring works offline, imported coloring needs your pictures, bundles need approved products. Amendment-log row added. Article 7 now lists `docs/manual/`. |
 
 ## C. The app behaves differently from what a screen or guide implies
 
