@@ -60,7 +60,7 @@ Two rules from the Constitution explain a lot of what you will see: **a person a
 
 ## What AI providers do
 
-An **API** is a way for two programs to talk. Foundry uses APIs to send a request to an **AI provider** (a company that runs AI models) and get text or pictures back. You prove who you are with an **API key**, which works like a password. Keys are stored in the macOS Keychain, never in the database, the logs or the exports.
+An **API** is a way for two programs to talk. Foundry uses APIs to send a request to an **AI provider** (a company that runs AI models) and get text or pictures back. You prove who you are with an **API key**, which works like a password. On macOS, keys are stored in the Keychain; on Windows, they are encrypted for your Windows account. They are not stored in the database, logs or exports.
 
 - **Text AI** writes the words on pages, product ideas, listing copy and suggestions. There are 10 text providers, tried in an order you set. See [Providers and keys](../E-reference/04-providers-and-keys.md).
 - **Image AI** draws pictures, and today only Illustrated coloring pages need it.
