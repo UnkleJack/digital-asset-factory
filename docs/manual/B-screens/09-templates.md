@@ -14,7 +14,7 @@ So you can change how all future products of a kind look or read without editing
 To set a type's default design or settings, make your own design system, or add an audience or theme. Changing a template does **not** alter products already made.
 
 ## 4. Before you begin
-Nothing. Built-in items are seeded: 21 product types, 7 design systems, 8 audiences, 12 themes, 10 categories.
+Nothing. Built-in items are seeded: 52 built-in product types, 7 design systems, 8 audiences, 12 themes, 13 categories.
 
 ## 5. Understand the interface
 
