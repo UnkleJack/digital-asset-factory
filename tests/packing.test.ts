@@ -246,7 +246,39 @@ test('an open cart never needs more than its own size or fewer than 2', () => {
   app.settings.update('packing', { targetSize: 4, minSize: 3, autoBuild: false });
   const id = openCart(app, { tags: [{ kind: 'custom', tag: 'Teachers' }] });
   app.settings.update('packing', { minSize: 9 });
-  assert.equal(floor(app).open.find((c) => c.id === id)!.min_size, 4, 'capped at the cart size it opened with');
+  assert.equal(floor(app).open.find((c) => c.id === id)!.min_size, 4, 'capped at the pack size');
   app.settings.update('packing', { minSize: 2 });
   assert.equal(floor(app).open.find((c) => c.id === id)!.min_size, 2);
+});
+
+test('changing the pack size applies to carts that are already open', () => {
+  app.settings.update('packing', { maxOpenCarts: 3, targetSize: 8, minSize: 3, autoBuild: false });
+  for (const t of ['A', 'B', 'C', 'D']) feedProduct(app, finished(`Space ${t}`, 'Space Adventure'));
+  const id = floor(app).open[0].id;
+  assert.equal(floor(app).open[0].target_size, 8);
+
+  app.settings.update('packing', { targetSize: 6 });
+  assert.equal(floor(app).open.find((c) => c.id === id)!.target_size, 6, 'the open cart shows the new size');
+
+  // Lowered below what the cart holds: nothing is taken out, the cart is full, and it packs with every item.
+  app.settings.update('packing', { targetSize: 3, autoBuild: true });
+  const cart = floor(app).open.find((c) => c.id === id)!;
+  assert.equal(cart.target_size, 3);
+  assert.equal(cart.items.length, 4, 'no item was removed');
+  const extra = finished('Space E', 'Space Adventure');
+  feedProduct(app, extra);
+  const built = app.db.get<{ status: string; bundle_product_id: string }>('SELECT status, bundle_product_id FROM pack_carts WHERE id = ?', id)!;
+  assert.equal(built.status, 'built', 'a full cart finishes by itself');
+  assert.equal(app.db.value<number>('SELECT count(*) FROM bundle_items WHERE bundle_product_id = ?', built.bundle_product_id), 4, 'all 4 items went into the pack');
+});
+
+test('raising the pack size gives a full open cart room again', () => {
+  app.settings.update('packing', { maxOpenCarts: 3, targetSize: 3, minSize: 2, autoBuild: false });
+  for (const t of ['A', 'B', 'C']) feedProduct(app, finished(`Space ${t}`, 'Space Adventure'));
+  const id = floor(app).open[0].id;
+  const d = finished('Space D', 'Space Adventure');
+  assert.equal(feedProduct(app, d).joined.includes(id), false, 'full at size 3');
+  app.settings.update('packing', { targetSize: 8 });
+  const e = finished('Space E', 'Space Adventure');
+  assert.equal(feedProduct(app, e).joined.includes(id), true, 'room again at size 8');
 });

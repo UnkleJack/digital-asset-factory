@@ -42,7 +42,12 @@ export function packsView(app: AppContext) {
   const open = app.db.all<{ id: string; name: string; target_size: number; min_size: number; items: number; created_at: string }>(
     `SELECT c.id, c.name, c.target_size, c.min_size, c.created_at, (SELECT count(*) FROM pack_cart_items i WHERE i.cart_id = c.id) AS items
      FROM pack_carts c WHERE c.status = 'open' ORDER BY c.created_at`,
-  ).map((c) => { const min = packMinimum(app, c.target_size); return { ...c, min_size: min, canBuild: c.items >= min }; });
+  ).map((c) => {
+    // Size and minimum follow Settings → Packing for packs already open, same as the Packing page.
+    const size = app.settings.get('packing').targetSize;
+    const min = packMinimum(app, size);
+    return { ...c, target_size: size, min_size: min, canBuild: c.items >= min };
+  });
   const packs = bundles(app).map((b) => {
     const why = notReadyReason(b);
     const readyToSell = why === null;

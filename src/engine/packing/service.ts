@@ -51,14 +51,21 @@ function cfg(app: AppContext) {
 
 /**
  * The fewest items an open cart needs before it can be packed: the "at least" number in Settings → Packing,
- * read live so a change applies to carts that are already open (never above the cart's own size, never below 2).
- * The min_size saved on each cart only records what the setting was when the cart opened.
+ * read live so a change applies to carts that are already open (never above the pack size, never below 2).
+ * The min_size and target_size saved on each cart only record what the settings were when the cart opened.
  */
-export function packMinimum(app: AppContext, targetSize: number): number {
+export function packMinimum(app: AppContext, targetSize = cfg(app).targetSize): number {
   return Math.max(2, Math.min(cfg(app).minSize, targetSize));
 }
-/** An open cart with its minimum taken from the current setting; finished carts keep what they had. */
-const live = (app: AppContext, c: CartRow): CartRow => (c.status === 'open' ? { ...c, min_size: packMinimum(app, c.target_size) } : c);
+/**
+ * An open cart with its size and minimum taken from the current settings; finished carts keep what they had.
+ * A cart that already holds more than a lowered size keeps every item: it counts as full and packs as it is.
+ */
+const live = (app: AppContext, c: CartRow): CartRow => {
+  if (c.status !== 'open') return c;
+  const size = cfg(app).targetSize;
+  return { ...c, target_size: size, min_size: packMinimum(app, size) };
+};
 
 // ---- Tags -------------------------------------------------------------------------------
 
