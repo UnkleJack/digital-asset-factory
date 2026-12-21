@@ -28,7 +28,7 @@ For New product, nothing. For a pack you need at least **two approved** products
 - **Gallery** (default): your newest approved work, the last 5 product types, up to 4 approved items each. Empty text: "Nothing approved yet".
 - **List:** everything. Shows the true total ("22 products").
   - **Search** by title.
-  - **Type** filter (all 21 types, including "Coloring pages from your imported images" and "Bundle").
+  - **Type** filter (all 52 built-in types, including "Coloring pages from your imported images" and "Bundle", plus your active custom types).
   - **Production status:** In progress, Ready, Approved, QA failed, Failed, Rejected.
   - **Product status:** Active (default), Archived, Retired, All.
   - Each row: title (click to open), type, version number, category, last updated, status pills, **Preview** (the cover).
@@ -41,8 +41,8 @@ For New product, nothing. For a pack you need at least **two approved** products
 
 Each step appears once you answer the one before.
 
-1. **Quick start (optional).** 24 preset buttons fill the whole form: the kind, audience, design, paper, the kind's own settings and a Brief. Groups: Students, Teachers, Home and family, Work, Everyone. They only fill boxes. Change anything before pressing Create.
-2. **What are you making?** Categories: Calendars & Planners, Productivity, Home Organization, Finance & Business, Journals & Worksheets, Coloring Pages, Kids Activities, Geometric Patterns, School & Study.
+1. **Quick start (optional).** 30 preset buttons fill the whole form: the kind, audience, design, paper, the kind's own settings and a Brief. Groups: Students, Teachers, Home and family, Work, Everyone, Kitchen, Small business, Health and fitness. They only fill boxes. Change anything before pressing Create.
+2. **What are you making?** Categories: Calendars & Planners, Productivity, Home Organization, Finance & Business, Journals & Worksheets, Coloring Pages, Kids Activities, Geometric Patterns, School & Study, Food & Cooking, Health & Fitness, Game Assets, Bundles.
 3. **Which kind?** Cards that say how the pictures are made: *Pattern artwork made by the app, no AI needed*, *AI-drawn pictures, needs an image key*, and whether *AI writes text if a key is set*.
 4. **Look and feel.** Title (optional; made for you if blank), **Design system** (colours, fonts, layout), **Fonts**, **Audience**, **Theme**, **Paper size**, **Orientation**, **Ink-saver grayscale**, **License** (Personal, Classroom or Commercial; the classroom and commercial texts are unreviewed drafts and QA warns until you edit them in Settings → Selling → License text).
 5. **Brief fields.** *Who it is for*, *The problem it solves*, *What makes it different* (200 characters each) and the free **Brief for the AI** (600). They steer the AI's wording only. With no AI key they have no effect. See the [prompt library](../../guide/PROMPT_LIBRARY.md).
