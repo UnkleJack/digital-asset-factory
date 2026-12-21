@@ -16,7 +16,7 @@ What it does today, honestly:
 | AI images — 10 providers (OpenAI, Gemini, Together, Hugging Face, Pollinations, Replicate, fal, Grok, OpenRouter, a local server) with automatic fallback | Built and tested against mock servers; **not yet verified with real keys** |
 | QA, packaging, listing drafts, batch approval, export packages | Works |
 | Daily production plans (scheduler) | Works while the app is running |
-| Gumroad **direct** publishing (opt-in) | Built against Gumroad's own CLI source; **not yet run against a live account** |
+| Gumroad **direct** publishing (opt-in) | Hidden draft create/read/update/delete tested against a live account; **public publication and sales reconciliation not yet verified** |
 | Etsy and other marketplaces | Export package + record the URL (direct posting is on the roadmap) |
 | Pack builder with AI title/description suggestions | Works (AI part needs a key) |
 | Research digest email (best sellers, competitors, 2 vetted ideas) | Built and tested with stand-ins; **needs a live run with real search keys and Gmail** |
