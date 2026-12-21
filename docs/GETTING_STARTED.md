@@ -2,7 +2,7 @@
 
 This guide assumes you have never opened the app before. Follow it top to bottom once; after that, the daily routine at the end is all you need. For a button-by-button tour of every screen, see the [walkthrough](guide/WALKTHROUGH.md).
 
-Everything runs on your own computer (Mac or Windows 11). Nothing is posted anywhere until you approve it. On Windows, read [WINDOWS.md](WINDOWS.md) first for the install steps.
+Everything runs on your own computer (macOS or Windows 11). macOS has been tested; Windows is documented but has not yet been verified on a real Windows computer. Nothing is posted anywhere until you approve it. On Windows, read [WINDOWS.md](WINDOWS.md) first for the install steps.
 
 ---
 
@@ -32,7 +32,7 @@ You need Google Chrome (or, on Windows, Microsoft Edge, which is already install
 
 ---
 
-## 3. Get your keys (about 30 minutes, all free)
+## 3. Connect services (about 30 minutes; free tiers and costs vary)
 
 Keys are like passwords that let the app use other services. In the app they go in **Settings**. Each key field has a **"Get a free key ↗"** link that opens the right page.
 
