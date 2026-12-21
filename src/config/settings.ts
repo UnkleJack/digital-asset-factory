@@ -524,7 +524,7 @@ export const SettingsSchema = z.object({
   research: z.object({
     digest: z.object({
       enabled: z.boolean().default(false),
-      recipientEmail: z.email().default('daddyritz702@gmail.com'),
+      recipientEmail: z.union([z.email(), z.literal('')]).default(''),
       intervalDays: z.number().int().min(1).max(30).default(2),
       // Advanced only after a digest email is confirmed sent, so a crash or the app being off just means the next check catches up.
       lastSentAt: z.string().nullable().default(null),

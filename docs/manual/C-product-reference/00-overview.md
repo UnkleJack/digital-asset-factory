@@ -1,6 +1,6 @@
 # Product reference: overview
 
-**Verification:** the 21 types and every setting listed in this part were read from the code by loading the product-type registry (VERIFIED, code). The settings each form draws, and output files and QA lines for 17 of the types, were checked in the running throwaway copy (VERIFIED live, marked where used). The two AI-dependent kinds (illustrated coloring and AI-written text) were NOT run with real AI.
+**Verification:** the 50 printable types and every setting listed in this part were read from the code by loading the product-type registry (VERIFIED, code). The settings each form draws, and output files and QA lines for 17 of the types, were checked in the running throwaway copy (VERIFIED live, marked where used). The two AI-dependent kinds (illustrated coloring and AI-written text) were NOT run with real AI.
 
 ## How the reference is organised
 One chapter per family, with a section for every type, all in the same order:
@@ -43,11 +43,11 @@ On the New product form **every setting has a default**, so none is required to 
 ## Settings every type shares
 Title, **Design system**, **Fonts**, **Audience**, **Theme**, **Paper size**, **Orientation**, **Ink-saver grayscale**, **License** (Personal, Classroom, Commercial), the three **brief fields**, the free **Brief**, **variations** and **Prepare listings for**. Changing the audience changes the tone, reading level and (offline) which built-in lists are used. The theme changes titles, subtitles, listing keywords and (offline) word lists, but never the shapes of mandalas, mazes or patterns.
 
-## Default prices (Settings → Selling → Marketplaces, in cents)
+## Default prices for the 21 core printable types (Settings → Selling → Marketplaces, in cents)
 Mandala 399 · Maze 349 · Word search 349 · Illustrated coloring 449 · Geometric pattern art 399 · Imported coloring 499 (fallback, no saved price) · Monthly calendar 499 · Weekly planner 599 · Daily planner 499 · Habit tracker 349 · To-do 299 · Cleaning schedule 349 · Home inventory 399 · Guided journal 599 · Goal planner 449 · Assignment tracker 349 · Timetable 299 · Reading log 349 · Budget planner 599 · Invoice 499 · Bundle 1299. These are starting numbers; the right price is your call.
 
-## The 24 presets
-Preset buttons at the top of New product fill the form. Presets exist for 15 of the 21 types; **mandala, maze, word search, illustrated coloring, imported coloring and bundle have none**.
+## The 30 presets
+Preset buttons at the top of New product fill the form. The 24 original presets are joined by six catalog presets across Kitchen, Small business and Health and fitness.
 
 | Group | Presets |
 | --- | --- |
@@ -56,6 +56,9 @@ Preset buttons at the top of New product fill the form. Presets exist for 15 of 
 | Home and family | Busy parent weekly planner · Family monthly calendar (Sunday start) · Room-by-room cleaning schedule · Home inventory for insurance |
 | Work | Small business goal planner · Small business invoice |
 | Everyone | ADHD-friendly habit tracker · Monthly calendar (Monday start) · Large-print monthly calendar · Undated daily planner page · Gratitude journal (30 days) · Geometric coloring book · Geometric wall art prints |
+| Kitchen | Family meal planner (4 weeks) · Family recipe book |
+| Small business | Maker order book · Client intake forms |
+| Health and fitness | Gym workout log · Wellness journal (30 days) |
 
 A preset carries one Brief string. It does **not** fill the three brief fields or set the license tier.
 

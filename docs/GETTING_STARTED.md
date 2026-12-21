@@ -2,7 +2,7 @@
 
 This guide assumes you have never opened the app before. Follow it top to bottom once; after that, the daily routine at the end is all you need. For a button-by-button tour of every screen, see the [walkthrough](guide/WALKTHROUGH.md).
 
-Everything runs on your own computer (Mac or Windows 11). Nothing is posted anywhere until you approve it. On Windows, read [WINDOWS.md](WINDOWS.md) first for the install steps.
+Everything runs on your own computer (macOS or Windows 11). macOS has been tested; Windows is documented but has not yet been verified on a real Windows computer. Nothing is posted anywhere until you approve it. On Windows, read [WINDOWS.md](WINDOWS.md) first for the install steps.
 
 ---
 
@@ -32,11 +32,11 @@ You need Google Chrome (or, on Windows, Microsoft Edge, which is already install
 
 ---
 
-## 3. Get your keys (about 30 minutes, all free)
+## 3. Connect services (about 30 minutes; free tiers and costs vary)
 
 Keys are like passwords that let the app use other services. In the app they go in **Settings**. Each key field has a **"Get a free key ↗"** link that opens the right page.
 
-Paste a key, press **Save**. Keys are stored in your Mac's Keychain and never shown again.
+Paste a key, press **Save**. On macOS, keys are stored in the Keychain; on Windows, they are encrypted for your Windows account. They are never shown again.
 
 ### 3a. AI (writes the text) — Settings → AI
 
@@ -83,7 +83,7 @@ The app also has its own **monthly search cap** (Digest page), so it can never r
 4. In the app: Settings → Integrations → paste the 16 letters into **Gmail app password** → Save. The spaces don't matter.
 5. In **Email (research digest)** type the new Gmail address → **Save** → **Send a test email**.
 
-The digest is sent *from* the business Gmail *to* the address on the Digest page (daddyritz702@gmail.com by default).
+The digest is sent *from* the business Gmail *to* the destination address you enter on the Research digest page. The destination starts blank; enter the inbox where you want to receive the reports.
 
 ### 3d. Gumroad (to post products automatically) — Settings → Integrations
 
@@ -96,7 +96,7 @@ The digest is sent *from* the business Gmail *to* the address on the Digest page
 
 Gumroad's API can't set cover images, so add one in Gumroad if you want it.
 
-> **Direct Gumroad posting has not yet been tested against a real Gumroad account.** Post one product first, open it in your Gumroad dashboard, and check the title, price, description and files are right before relying on it.
+> **Limited live testing only:** a hidden test draft was created, read back, updated and deleted against a real Gumroad account. Public publication and sales reconciliation have not been verified. Before relying on it, test with a hidden draft and inspect every field and file in your Gumroad dashboard.
 
 ---
 

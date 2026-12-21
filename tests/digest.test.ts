@@ -65,11 +65,20 @@ async function setup(opts: { tavily: 'ok' | 'out_of_credit'; exa?: boolean } = {
   if (opts.exa) await secrets.set('exa_api_key', 'exa-test-key-123456');
   const app = bootstrap({ dataDir: tempDir(), secrets, logConsole: false, pacing: false });
   app.settings.update('generation', { textProvider: 'groq', fallbackOrder: [], groq: { baseUrl: ai.url, maxRetries: 0 } });
-  app.settings.update('research', { digest: { platforms: ['etsy'], searchesPerPlatform: 2, enabled: true } });
+  app.settings.update('research', { digest: { platforms: ['etsy'], searchesPerPlatform: 2, enabled: true, recipientEmail: 'recipient@example.test' } });
   const sent: MailMessage[] = [];
   const mailer: Mailer = { send: async (m) => { sent.push(m); return { messageId: `<m${sent.length}@test>` }; } };
   return { app, ai, tavily, exa, sent, mailer, endpoints: { tavily: tavily.url, exa: exa.url, brave: 'http://127.0.0.1:9/unused' } };
 }
+
+test('a new install has no prefilled digest destination and refuses to spend searches until one is entered', async () => {
+  const app = bootstrap({ dataDir: tempDir(), secrets: new MemorySecretStore(), logConsole: false, pacing: false });
+  assert.equal(app.settings.get('research').digest.recipientEmail, '');
+  const endpoints = { tavily: 'http://127.0.0.1:9/unused', exa: 'http://127.0.0.1:9/unused', brave: 'http://127.0.0.1:9/unused' };
+  await assert.rejects(runDigest(app, { endpoints, trigger: 'manual' }), /destination address on Research digest/);
+  assert.equal(app.db.value('SELECT search_queries FROM digest_runs ORDER BY created_at DESC LIMIT 1'), 0);
+  await app.close();
+});
 
 test('a digest researches, keeps only numbers that are in the cited source, runs three idea passes and emails the result', async () => {
   const { app, sent, mailer, endpoints, ai } = await setup();
@@ -95,7 +104,7 @@ test('a digest researches, keeps only numbers that are in the cited source, runs
   assert.ok(ai.calls.length === 4);
 
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].to, 'daddyritz702@gmail.com');
+  assert.equal(sent[0].to, 'recipient@example.test');
   assert.match(sent[0].html, /12,400 sales/);
   assert.doesNotMatch(sent[0].html, /90,000/, 'the unverified number never reaches the email');
   assert.match(sent[0].text, /Large-print caregiver logbook/);
