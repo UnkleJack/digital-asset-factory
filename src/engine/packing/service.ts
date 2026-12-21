@@ -49,6 +49,17 @@ function cfg(app: AppContext) {
   return app.settings.get('packing');
 }
 
+/**
+ * The fewest items an open cart needs before it can be packed: the "at least" number in Settings → Packing,
+ * read live so a change applies to carts that are already open (never above the cart's own size, never below 2).
+ * The min_size saved on each cart only records what the setting was when the cart opened.
+ */
+export function packMinimum(app: AppContext, targetSize: number): number {
+  return Math.max(2, Math.min(cfg(app).minSize, targetSize));
+}
+/** An open cart with its minimum taken from the current setting; finished carts keep what they had. */
+const live = (app: AppContext, c: CartRow): CartRow => (c.status === 'open' ? { ...c, min_size: packMinimum(app, c.target_size) } : c);
+
 // ---- Tags -------------------------------------------------------------------------------
 
 /** Tags that follow from what the product is: category, type, theme, audience, design style, season. */
@@ -157,7 +168,7 @@ function inCooldown(app: AppContext, productId: string, cartTags: Tag[]): boolea
 }
 
 function openCarts(app: AppContext): CartRow[] {
-  return app.db.all<Record<string, unknown>>("SELECT * FROM pack_carts WHERE status = 'open' ORDER BY slot").map(mapCart);
+  return app.db.all<Record<string, unknown>>("SELECT * FROM pack_carts WHERE status = 'open' ORDER BY slot").map((r) => live(app, mapCart(r)));
 }
 
 function cartItems(app: AppContext, cartId: string): { product_id: string; product_type: string }[] {
@@ -326,7 +337,7 @@ export function dissolveCart(app: AppContext, cartId: string, actor: AuditActor 
 function getCart(app: AppContext, id: string): CartRow {
   const r = app.db.get<Record<string, unknown>>('SELECT * FROM pack_carts WHERE id = ?', id);
   if (!r) throw notFound('Cart', id);
-  return mapCart(r);
+  return live(app, mapCart(r));
 }
 
 function sealFull(app: AppContext, actor: AuditActor): string[] {
