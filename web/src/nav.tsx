@@ -69,6 +69,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/missions', label: 'Missions', icon: '★', hint: 'Learn every screen, one mission at a time' },
       { to: '/digest', label: 'Research digest', icon: '✉', hint: 'Market research emailed every few days' },
       { to: '/ai-notes', label: 'Notes for the AI', icon: '✍', hint: 'Your review notes and what the AI learned' },
+      { to: '/catalog', label: 'Catalog & checks', icon: '☷', hint: 'Every product type and product, and how the docs and tests match the code' },
       { to: '/arcade', label: `${ARCADE_GAME_NAME} arcade`, icon: '◉', hint: 'The same factory, as a game' },
     ],
   },

@@ -33,6 +33,7 @@ New to the app? Read [Getting started](../GETTING_STARTED.md) first. It covers i
   18. [Settings & integrations](#18-settings--integrations)
   19. [Student product types](#19-student-product-types)
   20. [Presets and the Brief box](#20-presets-and-the-brief-box)
+  21. [Catalog & checks](#21-catalog--checks)
 - **Part 2: [HAPPY DAFFY, the arcade](#part-2-happy-daffy)**
 - [Things this guide found that need your call](#things-this-guide-found-that-need-your-call)
 
@@ -45,7 +46,7 @@ This is the same routine as in Getting started, with a link to the full chapter 
 ### Morning: see what happened overnight
 
 1. Open the [Dashboard](#2-dashboard). Read any coloured banner at the top first, because each one names a problem and links to its fix.
-2. Look at **Awaiting review** and **Failed or QA-failed**. Click either number to go straight to that list.
+2. Look at **Pending review** and **Failed/Rejected**. Click either number to go straight to that list.
 3. If a production plan ran, the **Schedule** card shows what it made. The [Production calendar](#3-production-calendar) has the full history.
 
 ### Make: get new products started
@@ -117,7 +118,7 @@ Every back-office screen also has a round **? Instructions** button in the botto
 - **💡 Idea** saves an idea the moment you write it, even when the factory is busy, and makes it into a product in the background ([chapter 6](#6-product-library)).
 - **New product** opens the New product window on the Product library ([chapter 6](#making-a-new-product)).
 
-**The start screen.** Every screen as a big button, in five groups: **Make** (Product library, Research & opportunities, Production calendar, Imports, Templates, Production jobs), **Review** (Batch approval, Rework, QA results, Factory floor), **Sell** (Marketplace listings, Publishing status, Analytics), **Learn** (Missions, Research digest, Notes for the AI, the HAPPY DAFFY arcade) and **Settings**. Each button has a one-line hint, and a green number when something is waiting there. The top right of the panel names the AI model that's writing.
+**The start screen.** Every screen as a big button, in five groups: **Make** (Product library, Research & opportunities, Production calendar, Imports, Templates, Production jobs), **Review** (Batch approval, Rework, QA results, Factory floor), **Sell** (Marketplace listings, Publishing status, Analytics), **Learn** (Missions, Research digest, Notes for the AI, Catalog & checks, the HAPPY DAFFY arcade) and **Settings**. Each button has a one-line hint, and a green number when something is waiting there. The top right of the panel names the AI model that's writing.
 
 **Banners** (each one only shows when it applies)
 - **AI text generation is not active.** No text AI key is working, so products are being written from the built-in content library and are labelled that way. The **Configure AI providers** link opens Settings → AI.
@@ -130,14 +131,14 @@ Below the start screen, under **Factory status**:
 
 | Tile | Opens |
 | --- | --- |
-| Active products | Product library |
+| Total products | Product library |
 | In production | Production jobs |
-| Awaiting review | Batch approval |
+| Pending review | Batch approval |
 | Approved | Product library, filtered to approved |
-| Published (recorded manually, unverified) | Publishing status |
-| Published (verified by API) | Publishing status |
-| Failed or QA-failed | QA results |
-| Open opportunities | Research & opportunities |
+| Published | Publishing status |
+| Failed/Rejected | QA results |
+| In packaging queue | Factory floor |
+| Untried ideas | Research & opportunities |
 
 **Ask B.M.O.** (under the tiles). The same advisor as the arcade's B.M.O. screen, in back-office form, so you can ask for help without opening the arcade.
 - Type a question and press **Ask** (Enter sends, Shift+Enter starts a new line), or click one of the starter questions shown before you've asked anything.
@@ -146,6 +147,8 @@ Below the start screen, under **Factory status**:
 - **Saved ideas (N)** opens the ideas you saved, here or in the arcade (it's one list). **Do it** runs one once; **Discard** removes it.
 - **New chat** clears the conversation. The chat isn't saved when you leave the page. **Open in the arcade** opens HAPPY DAFFY.
 - It needs a working text AI provider. Without one it says so and links to Settings → AI.
+
+**Ideas to try** lists up to five untried ideas from Research, and **Recent traction** lists the products with the most recorded views and sales (**Full analytics** opens Analytics). Each says so when it has nothing to show yet.
 
 **Cards**
 - **Ready for review** lists the batches waiting for you. Click a batch name to review it, or click **All batches** to open the full list.
@@ -873,7 +876,7 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
 
 **What it's for:** three kinds of product for students, made in the [Product library](#6-product-library) like any other. They're in the **School & Study** category under **New product**. The AI writes their words when a key is set; without one, they use the built-in content library, so they always work offline. Layouts, times and page counts are always worked out by the app.
 
-**Presets.** Under **New product**, the **Students** presets fill in the whole form in one click: Student assignment tracker (page per subject), Class timetable (Mon-Fri, 6 periods), Two-week (A/B) class timetable, Student reading log and Kids reading log. Change anything before you press Create.
+**Presets.** Under **New product**, the **Students** presets fill in the whole form in one click. Five of them are for these three types: Student assignment tracker (page per subject), Class timetable (Mon-Fri, 6 periods), Two-week (A/B) class timetable, Student reading log and Kids reading log. The group also has a Student habit tracker, Student goal planner, Back-to-school checklist and Student budget planner. Change anything before you press Create.
 
 **Assignment tracker.** A **My subjects** page (subject, teacher, room, notes, plus tips), then the log pages: subject, assignment, the date it was set, the due date, a done box and a grade.
 - **Layout:** *Combined* is one running list for every subject. *Per subject* gives each subject its own page.
@@ -896,7 +899,7 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
 
 **What it's for:** two quick ways to steer a new product, both on the **New product** window in the [Product library](#6-product-library).
 
-**Presets.** The row of preset buttons at the top fills in the whole form in one click: the kind, audience, theme, design, paper, the kind's own settings and a Brief. They're grouped for Students, Teachers, Home and family, Work and Everyone. A preset only fills the boxes. Change anything you like before you press **Create**. If a preset names an audience, theme or design you've since deleted, that box is left empty.
+**Presets.** The row of preset buttons at the top fills in the whole form in one click: the kind, audience, theme, design, paper, the kind's own settings and a Brief. They're grouped for Students, Teachers, Home and family, Work, Everyone, Kitchen, Small business, and Health and fitness. A preset only fills the boxes. Change anything you like before you press **Create**. If a preset names an audience, theme or design you've since deleted, that box is left empty.
 
 **Brief for the AI.** The optional box near the bottom, up to 600 characters. Above it are three ideas, A, B and C, that the AI writes for the kind of product you picked (or a standard list when no AI is connected). Tick any you like, and **New ideas** gives three more. Box D is for your own words. Everything you tick and type is joined into one brief. Write wording instructions there, like "Keep the habits countable and kind. Nothing about weight loss." The AI follows it when it writes the words on the pages and the shop listing. It doesn't change the layout. The Brief carries over to every new version and variation of the product. A preset fills the box with its own Brief, which you can edit or clear. Ready-made briefs for most kinds of product are in the [prompt library](PROMPT_LIBRARY.md).
 
@@ -913,6 +916,22 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
 | Shelf: coloring & activities | Mandala coloring pages, Maze activity, Word search, Illustrated coloring pages, Geometric pattern art |
 
 Each part has **Try it** and **Report**. **Try it** opens **New product** with that part's preset already filled in, or an empty form when the part has no preset. You can always start from scratch instead. Make one product of that kind, then press **Report**, pick it and write how it came out. The list only offers products of the right kind. Each report is saved as a note for the AI on that product too. A shelf mission clears when every part has its report. Illustrated coloring pages need an image key in Settings, because the AI draws their pictures.
+
+## 21. Catalog & checks
+
+**What it's for:** one place that says what the factory can make, what you have made, and how far the docs and tests can be trusted. It's under **Learn** in the menu. Everything on it is worked out fresh when the page opens, from the code and this computer's database. Nothing on it changes anything.
+
+**Product catalog tab**
+- **Find a product or type** filters both lists as you type.
+- **Products you have made:** every product on this computer, newest first, with its type, category, the day it was made, its version, where its listings stand, and its status and QA result. Click a title to open the product. **Load more** shows the next 50.
+- **Product types:** every built-in type, then any you built yourself (Templates → Your product types). Each line shows the category, this computer's price (and the built-in one when you changed it in Settings) and how many you've made. **Details** opens the description, the pack rule, when an Etsy listing gets an AI disclosure, and a table of every setting with its default, what's allowed and what it does.
+
+**Verification report tab**
+- **Tests:** the last recorded run of the whole test suite (`npm run verify`), where it ran, and whether the code has changed since.
+- **Docs against the code:** each check, how many statements it looked at and how many disagree. Disagreements in Constitution Articles 1 to 6 are listed first, because only you change those. A disagreement doesn't say which side is right.
+- **Product types, AI providers, Marketplaces, Backups and tests:** what *this* computer has actually done. **Done here** means it has (a type made and passed QA, an AI that answered, a listing posted or recorded). **Partly** means it was tried but didn't finish (a type made but never passed QA, an AI that only failed, an export made but nothing posted). **Not yet** means never.
+
+**The same, as files.** `docs/PRODUCT_CATALOG.md` and `docs/VERIFICATION_REPORT.md` hold the same catalog and report, without the parts only your computer knows. `npm run reports` rewrites them, and so does every web build except on `main`.
 
 ---
 
@@ -1105,3 +1124,4 @@ While writing this guide I found four gaps and mismatches. Three were fixed on 2
 Still open:
 
 4. **The two Etsy keys in Settings → Integrations are marked "not used yet."** Etsy is export-package only for now. Wiring them up waits on your go-ahead.
+5. **Catalog & checks is a new screen in the sidebar (2026-12-21).** Constitution Article 3's list of sidebar screens doesn't name it, or Missions. Only you change Article 3, so the [verification report](../VERIFICATION_REPORT.md) lists it for you.

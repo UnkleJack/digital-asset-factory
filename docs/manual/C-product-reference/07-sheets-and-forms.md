@@ -77,3 +77,6 @@ Everything else (columns, row labels, sections) is fixed by the kind, so what yo
 - **Family meal planner (preset, Kitchen group):** weekly meal plan, 4 copies, Busy parents, Botanical Sage.
 - **Maker order book (preset, Small business group):** order tracker, 10 pages, Small business owners, Bold Modern.
 - **Gym workout log (preset, Health and fitness group):** workout log, 12 pages, General adults, Bold Modern.
+
+---
+**Previous:** [Bundle](06-bundle.md) · **Next:** [Game assets](08-game-assets.md)

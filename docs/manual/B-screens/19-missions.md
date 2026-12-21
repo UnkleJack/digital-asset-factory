@@ -58,4 +58,4 @@ Return to the [Dashboard](01-dashboard.md).
 - [ ] I know missions give no XP.
 
 ---
-**Previous:** [Settings](18-settings-and-integrations.md) · **Next:** [Arcade chapters](arcade/01-hub-characters-and-worlds.md)
+**Previous:** [Settings](18-settings-and-integrations.md) · **Next:** [Catalog & checks](20-catalog-and-checks.md)

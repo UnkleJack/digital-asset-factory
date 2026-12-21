@@ -31,6 +31,7 @@ import { Analytics } from './pages/Analytics.tsx';
 import { Settings } from './pages/Settings.tsx';
 import { Packing } from './pages/Packing.tsx';
 import { Imports } from './pages/Imports.tsx';
+import { CatalogPage } from './pages/Catalog.tsx';
 import { Arcade } from './arcade/Arcade.tsx';
 import { MissionsPage, ScreenInstructions } from './pages/Missions.tsx';
 import { Nav } from './nav.tsx';
@@ -87,6 +88,7 @@ function BackOffice() {
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/missions" element={<MissionsPage />} />
+          <Route path="/catalog" element={<CatalogPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

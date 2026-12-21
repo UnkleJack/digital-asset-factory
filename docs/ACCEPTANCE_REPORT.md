@@ -1,5 +1,7 @@
 # Acceptance Report — Pass 3
 
+> **Historical record (Pass 3, 2026-10-22).** The current report is [VERIFICATION_REPORT.md](VERIFICATION_REPORT.md), written from the code by `npm run reports`, with the live version on the app's **Catalog & checks** screen.
+
 Date: 2026-10-22 · Machine: macOS 27.0.1 arm64, Node 26.10.0, Chrome 155 · No AI or marketplace credentials were available.
 
 Statuses follow [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md): **PASS** = executed and observed;
