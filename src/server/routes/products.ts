@@ -29,7 +29,7 @@ import { validation, notFound, conflict } from '../../core/errors.ts';
 import { SettingsSchema } from '../../config/settings.ts';
 import { sha256 } from '../../core/hash.ts';
 import { licenseTextFor } from '../../engine/packaging/service.ts';
-import { previewEdit } from '../../engine/specification/editPreview.ts';
+import { previewEdit, previewLook } from '../../engine/specification/editPreview.ts';
 import { aiRewriteWords, suggestLook } from '../../engine/specification/aiAssist.ts';
 
 /** Saved with words the AI rewrote in Edit content, so the version says AI helped (provenance). */
@@ -285,6 +285,22 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
   s.post('/api/versions/:id/edit-preview', async (req) => {
     const b = parse(z.object({ content: z.unknown(), pages: z.number().int().min(1).max(6).optional() }), req.body, 'edit preview');
     return previewEdit(app, (req.params as P).id, b.content, b.pages);
+  });
+  // Change design or paper's live preview: this version's first page with the picked design and paper, nothing saved.
+  s.get('/api/versions/:id/look-preview.png', async (req, reply) => {
+    const id = (req.params as P).id;
+    const q = parse(z.object({ ds: z.string().max(80).optional(), size: z.string().max(20).optional(), orientation: z.string().max(20).optional(), grayscale: z.enum(['0', '1']).optional() }), req.query, 'look preview');
+    const paper = { ...(q.size && { size: q.size }), ...(q.orientation && { orientation: q.orientation }), ...(q.grayscale && { grayscale: q.grayscale === '1' }) };
+    const dsStamp = q.ds ? app.db.value<string>('SELECT updated_at FROM design_systems WHERE id = ?', q.ds) ?? '' : '';
+    const key = `look:${id}:${q.ds ?? ''}:${dsStamp}:${JSON.stringify(paper)}`;
+    let png = previewCache.get(key);
+    if (!png) {
+      png = await previewLook(app, id, { designSystemId: q.ds, paper: paper as never });
+      if (previewCache.size > 200) previewCache.clear();
+      previewCache.set(key, png);
+    }
+    reply.header('Content-Type', 'image/png');
+    return reply.send(png);
   });
   s.post('/api/versions/:id/edit', async (req) => {
     const b = parse(z.object({ content: z.unknown().optional(), params: z.record(z.string(), z.unknown()).optional(), paper: PaperSchema.partial().optional(), designSystemId: z.string().optional(), note: z.string().max(500).optional(), aiAssist: AiAssistSchema.optional() }), req.body, 'edit');

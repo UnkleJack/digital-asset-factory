@@ -3,10 +3,12 @@
 // with edited words, using the version's own design, paper and artwork. Nothing is saved.
 import type { AppContext } from '../../app/context.ts';
 import { productType } from '../producttypes/registry.ts';
-import { versionContext } from './service.ts';
+import { versionContext, buildContextFromSpec } from './service.ts';
+import { getProduct, getSpec, getVersion } from '../../db/repos.ts';
+import { PaperSchema, type Paper } from '../templates/library.ts';
 import { renderProduct } from '../rendering/renderProduct.ts';
 import { loadArtwork } from '../../jobs/pipeline.ts';
-import { validation } from '../../core/errors.ts';
+import { validation, conflict } from '../../core/errors.ts';
 
 export interface EditPreview {
   /** PNG pages as data URLs. */
@@ -28,4 +30,25 @@ export async function previewEdit(app: AppContext, versionId: string, content: u
     pageCount: out.doc.diagnostics.pageCount,
     overflow: out.doc.diagnostics.overflow.filter((o) => o.text).slice(0, 10).map((o) => ({ page: o.page + 1, text: o.text })),
   };
+}
+
+/**
+ * Change design or paper's live preview (owner, 2026-12-26: "none of the items picked from the pull down menus update
+ * the preview"). Draws this version's own first page with the design, paper size, orientation and ink-saver picked in
+ * the window, using the words it already has, exactly as "Re-render as new version" would. Nothing is saved.
+ */
+export async function previewLook(app: AppContext, versionId: string, look: { designSystemId?: string; paper?: Partial<Paper> }): Promise<Buffer> {
+  const version = getVersion(app.db, versionId);
+  if (version.content === null || version.content === undefined) throw conflict('This version has no words yet, so there is nothing to preview. Wait for it to finish, or regenerate it.');
+  const product = getProduct(app.db, version.product_id);
+  const spec = getSpec(app.db, version.spec_id);
+  const paper = PaperSchema.safeParse({ ...spec.paper, ...(look.paper ?? {}) });
+  if (!paper.success) throw validation('Invalid paper settings', paper.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+  const designSystemId = look.designSystemId || spec.design_system_id;
+  if (!app.db.get('SELECT 1 FROM design_systems WHERE id = ?', designSystemId)) throw validation('Unknown design system');
+  const def = productType(product.product_type);
+  const ctx = buildContextFromSpec(app, { ...spec, paper: paper.data, design_system_id: designSystemId }, product.title, version.revision_notes);
+  const content = def.contentSchema.parse(version.content);
+  const out = await renderProduct(def, ctx, content, loadArtwork(app, versionId), app.renderer, { fontsDir: app.paths.fontsDir, previewPages: 1, previewDpi: 60 });
+  return out.doc.previews[0];
 }
