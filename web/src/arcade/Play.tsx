@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { api, errorText, useApi } from '../api.ts';
+import { api, ApiError, errorText, useApi } from '../api.ts';
 import { useFocusMainWhenReady } from './input.ts';
 import { ArcadeTabs, type ArcadeCharacter } from './Worlds.tsx';
 import { NotePicks, TitleBox } from '../NotePicks.tsx';
@@ -221,7 +221,8 @@ export function QaReview({ productId, character, onBack, onDone }: { productId: 
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // The AI's tip on a vague reason. It is advice: REJECT ANYWAY sends the reason as written.
+  const [tip, setTip] = useState<string | null>(null);
   const [hold, setHold] = useState<number | null>(null);
   const holdStart = useRef<number | null>(null);
   useFocusMainWhenReady(!!data || !!error);
@@ -238,20 +239,19 @@ export function QaReview({ productId, character, onBack, onDone }: { productId: 
   const send = async (path: string, body: Record<string, unknown>, after?: (r: any) => void) => {
     setBusy(true);
     setProblem(null);
+    setTip(null);
     try {
       const r = await api(`/arcade/review/${encodeURIComponent(productId)}/${path}`, { body: { characterId: character?.id ?? null, openedAt: data.openedAt, ...body } });
       after?.(r);
     } catch (err) {
-      setProblem(errorText(err));
+      if (err instanceof ApiError && err.code === 'reason_tip') setTip(err.message);
+      else setProblem(errorText(err));
     } finally {
       setBusy(false);
     }
   };
   const doApprove = (heldMs?: number) => send('approve', { likedNote: liked, acceptWarnings: accept, oneThingWrong: oneThing || undefined, heldMs }, () => onDone());
-  const doReject = () => send('reject', { reason }, (r) => {
-    if (r.queued) setNotice(r.message);
-    else onDone();
-  });
+  const doReject = (anyway = false) => send('reject', { reason, anyway }, () => onDone());
   const holdSeconds = data.friction.holdSeconds;
   const startHold = () => { holdStart.current = Date.now(); setHold(0); };
   const endHold = () => {
@@ -316,7 +316,13 @@ export function QaReview({ productId, character, onBack, onDone }: { productId: 
             </label>
           ) : null}
           {problem ? <p className="form-error" role="alert">{problem}</p> : null}
-          {notice ? <p className="lock-line" role="status">{notice}</p> : null}
+          {tip ? (
+            <div role="status">
+              <p className="lock-line">TIP: {tip}</p>
+              <p className="fine">Change your reason and send it again, or reject it as it is. Only a reason with no tip counts toward the +1 credit.</p>
+              <div className="row-actions"><button type="button" className="arc-btn" data-nav disabled={busy} onClick={() => void doReject(true)}>REJECT ANYWAY</button></div>
+            </div>
+          ) : null}
           <div className="row-actions">
             {data.friction.swapButtons ? [rejectBtn, approveBtn] : [approveBtn, rejectBtn]}
             <button type="button" className="arc-btn danger" data-nav disabled={busy} onClick={() => setDeleting((d) => !d)}>DELETE</button>
@@ -348,7 +354,7 @@ export function QaReview({ productId, character, onBack, onDone }: { productId: 
       ) : null}
 
       {data.history.length ? (
-        <p className="fine center-text">EARLIER: {data.history.map((h) => `${h.outcome.replace('_', ' ')} ${day(h.decided_at)}${h.reason_status === 'waiting' ? ' (reason waiting for the AI)' : ''}`).join(' · ')}</p>
+        <p className="fine center-text">EARLIER: {data.history.map((h) => `${h.outcome.replace('_', ' ')} ${day(h.decided_at)}`).join(' · ')}</p>
       ) : null}
       <div className="row-actions">
         <button type="button" className="arc-btn" data-nav onClick={onBack}>BACK</button>

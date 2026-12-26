@@ -3,9 +3,9 @@ import { assetPreview, FileLink } from '../previews.tsx';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api, assetUrl, useApi, usePagedApi } from '../api.ts';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, ShowDone, usePreview, useReveal } from '../compact.tsx';
-import { ActionButton, Async, Card, CheckList, Empty, Modal, PageHead, Pill, useToast } from '../ui.tsx';
+import { ActionButton, Async, Card, CheckList, Empty, Modal, PageHead, Pill, useAdvice, useToast } from '../ui.tsx';
 import { BoxDrawer, SavedBoxes, type DraftBox } from '../reviewBoxes.tsx';
-import { WaitingNotes, sentText } from '../waitingNotes.tsx';
+import { OldNotes } from '../oldNotes.tsx';
 import { ReasonPicks } from '../reasons.tsx';
 import { ago, bytes, fmtDate, generatorLabel, label, money, pct, usd } from '../format.ts';
 import { ProfitLine } from '../profit.tsx';
@@ -19,7 +19,7 @@ export function Batches() {
     <div className="page">
       <PageHead title="Batch approval" sub="Approve or reject finished products. Nothing leaves the app without an approval here." />
       <div className="row" style={{ marginBottom: 12 }}><select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">All batches</option><option value="ready_for_review">Ready for review</option><option value="collecting">Still producing</option><option value="closed">Closed</option></select>{!status && <ShowDone value={done} onChange={setDone} text="Show closed batches" />}</div>
-      <WaitingNotes />
+      <OldNotes />
       <WarningsToAccept />
       <OnHold />
       <SetAsideList />
@@ -146,11 +146,13 @@ function BatchItems({ items, reload }: { items: any[]; reload: () => void }) {
 /** Page previews and the main listing image, loaded only when asked for. */
 function ItemPreviews({ it }: { it: any }) {
   const [open, setOpen] = useState(false);
-  const count = Math.min(4, it.previews.length) + (it.listingImages[0] ? 1 : 0);
+  // A bundle shows pages from every product in it; anything else shows its first four.
+  const pages = it.product.product_type === 'bundle' ? it.previews : it.previews.slice(0, 4);
+  const count = pages.length + (it.listingImages[0] ? 1 : 0);
   return (
     <div>
       <PreviewButton open={open} disabled={!count} onClick={() => setOpen(!open)} label={`Show previews (${count})`} />
-      {open && <PreviewPane assets={[...it.previews.slice(0, 4).map((p: any) => p.id), it.listingImages[0]]} alt={it.product.title} />}
+      {open && <PreviewPane assets={[...pages.map((p: any) => p.id), it.listingImages[0]]} alt={it.product.title} />}
     </div>
   );
 }
@@ -199,6 +201,7 @@ function WarningRow({ versionId, w }: { versionId: string; w: any }) {
 
 function ItemCard({ it, reload }: { it: any; reload: () => void }) {
   const toast = useToast();
+  const advise = useAdvice();
   const [markets, setMarkets] = useState<string[]>(it.listings.filter((l: any) => !l.validation.issues.length).map((l: any) => l.marketplace));
   const [modal, setModal] = useState<null | 'revise' | 'reject' | 'regen' | 'hold'>(null);
   const [notes, setNotes] = useState('');
@@ -216,14 +219,15 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
   const warnBlocked = hasWarnings && !accept;
   const decide = async (decision: string, extra: Record<string, unknown> = {}) => {
     const noted = decision !== 'approved' && typeof extra.notes === 'string' && extra.notes.trim() !== '';
-    if (noted) setChecking(true);
-    let r;
-    try {
-      r = await api(`/batch-items/${it.item.id}/decision`, { body: { decision, ...extra } });
-    } finally {
-      if (noted) setChecking(false);
-    }
-    toast(sentText(r, decision === 'approved' ? 'Approved' : decision === 'rejected' ? 'Rejected' : 'New version is being produced'));
+    await advise(async (anyway) => {
+      if (noted && !anyway) setChecking(true);
+      try {
+        return await api(`/batch-items/${it.item.id}/decision`, { body: { decision, ...extra, anyway } });
+      } finally {
+        setChecking(false);
+      }
+    }, decision === 'rejected' ? 'Reject anyway' : decision === 'revision_requested' ? 'Send back anyway' : 'Regenerate anyway');
+    toast(decision === 'approved' ? 'Approved' : decision === 'rejected' ? 'Rejected' : 'New version is being produced');
     setModal(null);
     setNotes('');
     setBoxes([]);
@@ -319,14 +323,14 @@ function ItemCard({ it, reload }: { it: any; reload: () => void }) {
         </Modal>
       )}
       {modal && modal !== 'hold' && (
-        <Modal title={modal === 'revise' ? 'Return for revision' : modal === 'regen' ? 'Regenerate' : 'Reject'} onClose={() => setModal(null)} footer={<><button onClick={() => setModal(null)}>Cancel</button>{modal === 'reject' && !it.setAside && <ActionButton onClick={async () => { await setAside(); setModal(null); setNotes(''); setBoxes([]); }} title="Can't get a reason past the check? Take it off the list instead. No reason needed, and it isn't a rejection.">Set aside instead</ActionButton>}{modal === 'reject' && it.current && !busy && <ActionButton onClick={startOver} title="Keeps failing? Reject this version, see why it kept failing, and start fresh with new settings if you like. No reason needed and nothing is checked. It counts as a rejection, but the AI learns nothing from it.">Start over</ActionButton>}<ActionButton className={modal === 'reject' ? 'danger' : 'primary'} disabled={modal !== 'regen' && notes.trim().length < 3} title={modal !== 'regen' && notes.trim().length < 3 ? 'Write a reason first' : ''} onClick={() => decide(modal === 'revise' ? 'revision_requested' : modal === 'regen' ? 'regenerate_requested' : 'rejected', { notes, ...(boxes.length && { boxes: boxes.map(({ previewId, x, y, w, h }) => ({ previewId, x, y, w, h })) }) })}>{modal === 'revise' ? 'Send back with notes' : modal === 'regen' ? 'Regenerate' : 'Reject version'}</ActionButton></>}>
+        <Modal title={modal === 'revise' ? 'Return for revision' : modal === 'regen' ? 'Regenerate' : 'Reject'} onClose={() => setModal(null)} footer={<><button onClick={() => setModal(null)}>Cancel</button>{modal === 'reject' && !it.setAside && <ActionButton onClick={async () => { await setAside(); setModal(null); setNotes(''); setBoxes([]); }} title="Don't want to decide this one? Take it off the list instead. No reason needed, and it isn't a rejection.">Set aside instead</ActionButton>}{modal === 'reject' && it.current && !busy && <ActionButton onClick={startOver} title="Keeps failing? Reject this version, see why it kept failing, and start fresh with new settings if you like. No reason needed and nothing is checked. It counts as a rejection, but the AI learns nothing from it.">Start over</ActionButton>}<ActionButton className={modal === 'reject' ? 'danger' : 'primary'} disabled={modal !== 'regen' && notes.trim().length < 3} title={modal !== 'regen' && notes.trim().length < 3 ? 'Write a reason first' : ''} onClick={() => decide(modal === 'revise' ? 'revision_requested' : modal === 'regen' ? 'regenerate_requested' : 'rejected', { notes, ...(boxes.length && { boxes: boxes.map(({ previewId, x, y, w, h }) => ({ previewId, x, y, w, h })) }) })}>{modal === 'revise' ? 'Send back with notes' : modal === 'regen' ? 'Regenerate' : 'Reject version'}</ActionButton></>}>
           <p className="small muted" style={{ marginTop: 0 }}>{modal === 'revise' ? 'Your notes are given to the generator for the next version.' : modal === 'regen' ? 'A fresh version is produced with a new random seed.' : 'The version is marked rejected and can never be published.'}</p>
-          {checking && <p className="small" role="status"><span className="spinner" /> Checking your note with the AI. This usually takes 15 to 30 seconds. If the AI is slow, your note goes into the waiting line instead and nothing changes until it passes.</p>}
+          {checking && <p className="small" role="status"><span className="spinner" /> The AI is reading your note. This usually takes 15 to 30 seconds. If it's too slow or can't be reached, your note goes through without a tip.</p>}
           <BoxDrawer previews={it.previews} boxes={boxes} setBoxes={setBoxes} />
-          {modal === 'reject' && it.current && !busy && <p className="small" style={{ marginTop: 0 }}><b>Keeps failing?</b> Press <b>Start over</b> instead. It rejects this version with no reason needed and no check, then shows you why every version so far failed, so you can change the design or paper and start fresh. Anything you wrote below is kept as a note for you only. It counts as a rejection, but the AI doesn't learn from it.</p>}
+          {modal === 'reject' && it.current && !busy && <p className="small" style={{ marginTop: 0 }}><b>Keeps failing?</b> Press <b>Start over</b> instead. It rejects this version with no reason needed, then shows you why every version so far failed, so you can change the design or paper and start fresh. Anything you wrote below is kept as a note for you only. It counts as a rejection, but the AI doesn't learn from it.</p>}
           {modal !== 'regen' && <ReasonPicks notes={notes} setNotes={setNotes} />}
           <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={modal === 'revise' ? 'What should change? Say which part and what, e.g. "make the title on the cover bigger"' : modal === 'reject' ? 'Why are you rejecting it? Say which part and what is wrong, e.g. "the title on the cover is too small to read"' : 'Notes (optional)'} />
-          <p className="small muted" style={{ marginBottom: 0 }}>{modal === 'regen' ? 'Anything you write here is checked first:' : 'Pick a common reason to start, then finish it in your own words. It is checked first:'} it has to say which part is wrong and what is wrong with it, not just “too blurry”. A box you draw counts as the which part, so “too blurry” with a box around the blurry lines is fine. “The whole PDF is blank” counts too, and so does asking to fix a failed QA check. If it sends you back, answer its tip: your next try is judged against that tip. Vague notes and keyboard-mash get sent back and nothing changes.</p>
+          <p className="small muted" style={{ marginBottom: 0 }}>{modal === 'regen' ? 'Anything you write here guides the next version.' : 'Pick a common reason to start, then finish it in your own words.'} The AI learns most from which part is wrong and what is wrong with it, e.g. “the title on the cover is too small”. If your note is vague you get a tip first, and you can always send it anyway.</p>
         </Modal>
       )}
       {startingOver && <StartOverWindow versionId={startingOver} onClose={() => setStartingOver(null)} onDone={() => { setStartingOver(null); reload(); }} />}

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { MARKETPLACES } from '../../../src/core/marketplaces.ts';
 import { Link, useNavigate } from 'react-router';
-import { WaitingNotes, sentText } from '../waitingNotes.tsx';
+import { OldNotes } from '../oldNotes.tsx';
 import { api, errorText, readFileText, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
-import { ActionButton, Async, Card, Empty, PageHead, Pill, useToast } from '../ui.tsx';
+import { ActionButton, Async, Card, Empty, PageHead, Pill, useAdvice, useToast } from '../ui.tsx';
 import { label, money, pct, usd } from '../format.ts';
 import { RankBars, WeeklyBars, WeeklyLines, type Series } from '../charts.tsx';
 
@@ -38,7 +38,7 @@ export function Analytics() {
   return (
     <div className="page">
       <PageHead title="Analytics" sub="Production and sales numbers. Sales from different sources are never added together." actions={<ActionButton onClick={async () => { const r = await api('/recommendations/refresh', { body: {} }); toast(`${r.created} new recommendation(s)`); recs.reload(); }}>Refresh recommendations</ActionButton>} />
-      <WaitingNotes />
+      <OldNotes />
       <Recommendations recs={recs} />
       <Async state={st}>{(m) => (
         <>
@@ -119,7 +119,7 @@ type Rec = { id: string; kind: string; title: string; rationale: string; evidenc
 
 /**
  * Suggestions the app makes from QA, reviews, publications and sales (owner, 2026-12-08/09): Accept does the
- * work, Dismiss hides one for good (with an optional reason, checked by the AI), and both go into the notes the
+ * work, Dismiss hides one for good (with an optional reason, which the AI may have a tip about), and both go into the notes the
  * AI reads. Dismissed ones sit behind "Show dismissed", each with Undo.
  */
 function Recommendations({ recs }: { recs: ReturnType<typeof useApi<Rec[]>> }) {
@@ -132,7 +132,7 @@ function Recommendations({ recs }: { recs: ReturnType<typeof useApi<Rec[]>> }) {
       <details className="small" style={{ marginBottom: 8 }}><summary className="muted">What are these, and what do Accept and Dismiss do?</summary>
         <p style={{ margin: '6px 0 0' }}>The app looks at your QA history, review decisions, recorded publications and sales, and suggests what to do next: make more of a type that sells, fix a product type that keeps failing QA, bundle a group of approved products, retire a listing that gets no views, or try a type you have never made. The app refreshes every few hours (Settings → Selling → Analytics), and <b>Refresh recommendations</b> does it now.</p>
         <p style={{ margin: '6px 0 0' }}><b>Accept</b> starts the work. <i>Produce more</i> and <i>Try a small run</i> open the New product window filled in; nothing is made or spent until you press Start. <i>Improve the template</i> adds a pinned rule to Notes for the AI from the failures it saw, then shows that type's items on Rework. A bundle suggestion opens <b>Build a pack</b> with those products already picked. A retire suggestion marks the listing retired here (take it down on Etsy or Gumroad yourself). Once accepted, a suggestion keeps count of what came of it since: products made, approved, and recorded orders.</p>
-        <p style={{ margin: '6px 0 0' }}>There is one card per thing: a refresh updates a card's numbers instead of adding a second one, and takes a card away by itself once its reason no longer holds. <b>Dismiss</b> hides a suggestion for good, even if its numbers change later. You can add a reason; the AI checks it like your other notes. <b>Undo</b> under Show dismissed brings one back.</p>
+        <p style={{ margin: '6px 0 0' }}>There is one card per thing: a refresh updates a card's numbers instead of adding a second one, and takes a card away by itself once its reason no longer holds. <b>Dismiss</b> hides a suggestion for good, even if its numbers change later. You can add a reason; if it's vague the AI gives you a tip, and it goes through either way. <b>Undo</b> under Show dismissed brings one back.</p>
         <p style={{ margin: '6px 0 0' }}>Both choices go into <Link to="/ai-notes">Notes for the AI</Link>, so new ideas and products lean toward what you took up and away from what you turned down.</p>
       </details>
       <Async state={recs}>{() => (showDismissed ? dismissed : list).length === 0 ? <Empty title={showDismissed ? 'Nothing dismissed' : 'No recommendations yet'}>{showDismissed ? 'Dismissed suggestions show up here.' : 'They need evidence: QA history, review decisions, recorded publications and sales data.'}</Empty> : (
@@ -144,6 +144,7 @@ function Recommendations({ recs }: { recs: ReturnType<typeof useApi<Rec[]>> }) {
 
 function RecRow({ r, reload }: { r: Rec; reload: () => void }) {
   const toast = useToast();
+  const advise = useAdvice();
   const nav = useNavigate();
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState('');
@@ -158,8 +159,8 @@ function RecRow({ r, reload }: { r: Rec; reload: () => void }) {
     reload();
   };
   const dismiss = async () => {
-    const res = await api<{ queued?: boolean; message?: string }>(`/recommendations/${r.id}/decision`, { body: { status: 'dismissed', ...(reason.trim() && { reason }) } });
-    toast(sentText(res, 'Dismissed for good. Undo is under Show dismissed.'));
+    await advise((anyway) => api(`/recommendations/${r.id}/decision`, { body: { status: 'dismissed', anyway, ...(reason.trim() && { reason }) } }), 'Dismiss anyway');
+    toast('Dismissed for good. Undo is under Show dismissed.');
     setDismissing(false);
     reload();
   };

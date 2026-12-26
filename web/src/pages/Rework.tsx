@@ -5,9 +5,9 @@ import { usePreviews } from '../previews.tsx';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, ShowDone, usePreview } from '../compact.tsx';
 import { ActionButton, AssetImg, Async, Card, Empty, PageHead, Pill } from '../ui.tsx';
 import { ago, label } from '../format.ts';
-import { WaitingNotes, sentText } from '../waitingNotes.tsx';
+import { OldNotes } from '../oldNotes.tsx';
 import { SavedBoxes, type SavedBox } from '../reviewBoxes.tsx';
-import { useToast } from '../ui.tsx';
+import { useAdvice, useToast } from '../ui.tsx';
 import { REWORK_REASON as REASON, regenerateLabel, regenerateReworkItem } from '../regenerate.ts';
 import { StartOverWindow } from '../startOver.tsx';
 
@@ -51,7 +51,7 @@ export function Rework() {
   return (
     <div className="page">
       <PageHead title="Rework" sub="Everything rejected or failed. Press Fix it to see the pages beside your notes and fix it in one click." />
-      <WaitingNotes />
+      <OldNotes />
       <div className="row" style={{ marginBottom: 12 }}><ShowDone value={showFixed} onChange={setShowFixed} text="Show items marked fixed or set aside" /></div>
       {only && <p className="small">Showing only <b>{label(only)}</b>. <button className="small" onClick={() => setSp(new URLSearchParams())}>Show everything</button></p>}
       <Async state={st}>{(d) => (
@@ -122,6 +122,7 @@ function Section({ title, help, items, reload, empty }: { title: string; help: s
  */
 function Workbench({ item, onDone }: { item: Item; onDone: () => void }) {
   const toast = useToast();
+  const advise = useAdvice();
   const { openPreview } = usePreviews();
   const [notes, setNotes] = useState([item.notes, ...item.myNotes.map((n) => n.notes)].filter(Boolean).join('\n'));
   const busy = item.latest?.status === 'in_progress';
@@ -138,11 +139,11 @@ function Workbench({ item, onDone }: { item: Item; onDone: () => void }) {
       <div className="wb-actions">
         {item.latest && !item.current && <p className="small" style={{ marginTop: 0 }}>This is an older version. The product is now on v{item.latest.versionNo} ({label(item.latest.status)}); fixes start from that one.</p>}
         {busy && <div className="banner info">A newer version is being made right now. Check it in Batch approval when it is ready.</div>}
-        <label className="f">What should change <span className="field-help">These notes (and the boxes) guide the new version. The AI checks them first: say which part and what is wrong. Leave empty for a fresh try.</span>
+        <label className="f">What should change <span className="field-help">These notes (and the boxes) guide the new version. Saying which part and what is wrong works best. Leave empty for a fresh try.</span>
           <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} />
         </label>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <ActionButton className="primary" disabled={busy} onClick={async () => { toast((await regenerateReworkItem(item.versionId, notes)).message); onDone(); }}>{regenerateLabel(notes)}</ActionButton>
+          <ActionButton className="primary" disabled={busy} onClick={async () => { toast((await advise((anyway) => regenerateReworkItem(item.versionId, notes, anyway), 'Regenerate anyway')).message); onDone(); }}>{regenerateLabel(notes)}</ActionButton>
           <Link className="btn" to={`/products/${item.productId}?open=content`}>Edit the words</Link>
           <Link className="btn" to={`/products/${item.productId}?open=design`}>Change design or paper</Link>
           <Link className="btn" to={`/products/${item.productId}?open=variation`}>Make a variation</Link>
@@ -158,10 +159,11 @@ function Workbench({ item, onDone }: { item: Item; onDone: () => void }) {
 function AddNote({ versionId, onSaved }: { versionId: string; onSaved: () => void }) {
   const [text, setText] = useState('');
   const toast = useToast();
+  const advise = useAdvice();
   return (
     <div className="stack" style={{ marginTop: 6, gap: 6 }}>
       <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="What's wrong, or what you'd like next time. Be specific: the AI reads all your notes for repeat problems." maxLength={4000} />
-      <div className="row"><ActionButton className="small primary" disabled={text.trim().length < 3} onClick={async () => { const r = await api(`/rework/${versionId}/note`, { body: { notes: text } }); toast(sentText(r, 'Note saved')); onSaved(); }}>Save note</ActionButton></div>
+      <div className="row"><ActionButton className="small primary" disabled={text.trim().length < 3} onClick={async () => { await advise((anyway) => api(`/rework/${versionId}/note`, { body: { notes: text, anyway } }), 'Save it anyway'); toast('Note saved'); onSaved(); }}>Save note</ActionButton></div>
     </div>
   );
 }

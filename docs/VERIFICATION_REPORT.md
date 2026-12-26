@@ -9,7 +9,7 @@ This file is written by the app from its own code, the docs it checks and the la
 | | |
 | --- | --- |
 | Tests | all passed: 518 passed, 0 failed, 4 skipped of 522; type check clean. Run on 2026-12-21 on Linux (a cloud session), Node 26.15.1. The code has changed since that run, so run `npm run verify` again before trusting it. |
-| Docs checked | 73 current docs, 1123 statements looked at |
+| Docs checked | 73 current docs, 1127 statements looked at |
 | Docs that disagree with the code | 3 findings, 3 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
 | The code today | 52 product types, 19 sidebar screens, migrations 001 to 029, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
@@ -33,7 +33,7 @@ Each check reads the true value from the code and compares what the docs say. A 
 | Check | Looked at | Findings |
 | --- | --- | --- |
 | Docs the owner expects to exist | 5 | none |
-| Files and folders named in the docs exist | 288 | none |
+| Files and folders named in the docs exist | 292 | none |
 | Links between docs lead somewhere | 487 | none |
 | Every `npm run` command in the docs exists | 94 | none |
 | The Node version the docs ask for | 6 | none |

@@ -52,7 +52,7 @@ export class ProviderError extends AppError {
   readonly provider: string;
   /**
    * When trying again makes sense (ISO time), if known: e.g. when a rate-limited provider's rest ends.
-   * Jobs and waiting review notes don't try again before it (jobs/queue.ts, approval/reasonQueue.ts).
+   * Jobs don't try again before it (jobs/queue.ts).
    */
   retryAt?: string;
   /**

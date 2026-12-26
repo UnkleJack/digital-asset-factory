@@ -109,7 +109,7 @@ test('why it kept failing: every version, newest first, only what was recorded, 
   const [r2, r1] = h.rows;
   assert.equal(r2.error, 'Renderer timed out on page 2');
   assert.deepEqual(r2.qa, [{ check: 'margins:page-2', severity: 'hard', message: 'Text runs into the print margin on page 2' }]);
-  assert.deepEqual(r2.refused.map((n) => [n.text, n.message]), [['it continually fails, so start over', "That's not specific enough yet. What part of the planner continually fails?"]]);
+  assert.deepEqual(r2.refused.map((n) => [n.text, n.message]), [['it continually fails, so start over', 'This could be more specific. What part of the planner continually fails?']]);
   assert.deepEqual(r2.decisions.map((d) => [d.decision, d.notes, d.startedOver]), [['rejected', 'back to the drawing board', true]]);
   assert.equal(r2.nothingRecorded, false);
   assert.deepEqual(r1.decisions.map((d) => [d.decision, d.notes]), [['regenerate_requested', 'the puzzle grid is too small to read']]);

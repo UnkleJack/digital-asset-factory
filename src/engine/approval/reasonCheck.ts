@@ -2,11 +2,11 @@
 // specific writing the Factory can learn from: it must say which part is wrong and what is wrong with it.
 //
 // Every note goes through the AI (owner, 2026-11-09). Plain keyboard-mash is refused before the AI sees it.
-// When the AI can't be reached (no key, out of quota, offline) the answer is "unavailable" and the caller
-// queues the note (reasonQueue.ts) to be checked once the AI is back.
+// The verdict is advice (owner, 2026-12-26): reasonQueue.ts shows a refusal as a tip the owner can skip, and when the
+// AI can't be reached (no key, out of quota, offline) the answer is "unavailable" and the note is used unchecked.
 import { z } from 'zod';
 import type { AppContext } from '../../app/context.ts';
-import { errorMessage, retryAtOf } from '../../core/errors.ts';
+import { errorMessage } from '../../core/errors.ts';
 import { structuredCall, quickCheckMode, CUT_OFF_RETRY_TOKENS } from '../generation/service.ts';
 
 export type ReasonKind = 'rejected' | 'revision_requested' | 'regenerate_requested' | 'note' | 'lesson' | 'dismiss';
@@ -23,8 +23,7 @@ const ASKED_FOR: Record<ReasonKind, string> = {
 export type ReasonVerdict =
   | { status: 'ok' }
   | { status: 'refused'; message: string; checkedBy: 'ai' | 'built-in' }
-  /** retryAt: when the AI is known to be free again (e.g. the end of a rest after a rate limit), if known. */
-  | { status: 'unavailable'; why: string; retryAt?: string };
+  | { status: 'unavailable'; why: string };
 
 const Verdict = z.object({
   intelligible: z.boolean(),
@@ -36,8 +35,6 @@ const FRIENDLY = 'Please write an actual reason in plain words, so the AI can le
 
 /**
  * A dismissed suggestion is not about a defect in a product, so the "which part is wrong" rule must not be applied to it.
- * Dropping a refused note used to come through here too; since 2026-12-11 a drop reason is never checked at all
- * (dropQueuedNote in reasonQueue.ts), because the owner could not get even a plain reason past the AI.
  */
 export function boxExemption(kind: ReasonKind): string {
   if (kind === 'dismiss') {
@@ -58,7 +55,7 @@ The owner also drew ${boxes.length === 1 ? 'a box' : `${boxes.length} boxes`} ar
 }
 
 /**
- * When a refused note is rewritten (Send again), the AI is shown the tip it gave last time, and a rewrite that gives
+ * When a note is rewritten after a tip, the AI is shown the tip it gave last time, and a rewrite that gives
  * what that tip asked for passes (owner, 2026-12-11). Before this each rewrite was judged from scratch and the AI kept
  * asking for something new: "make it with 19 or more images, add the documentation" was refused although the AI's own
  * example had been "the assignment pages need 19+ images, or the documentation section is missing".
@@ -124,12 +121,11 @@ If either is false, put one short friendly sentence in "tip" asking for the miss
     });
     const d = r.data;
     if (d.intelligible && d.usable) return { status: 'ok' };
-    const lead = !d.intelligible ? "That doesn't read as real words." : "That's not specific enough yet.";
+    const lead = !d.intelligible ? "That doesn't read as real words." : "This could be more specific.";
     return { status: 'refused', message: `${lead} ${d.tip.trim() || FRIENDLY}`, checkedBy: 'ai' };
   } catch (err) {
-    app.log.warn('Reason check: AI unavailable, the note will wait in the queue', { err: errorMessage(err) });
-    const retryAt = retryAtOf(err);
-    return { status: 'unavailable', why: errorMessage(err).slice(0, 300), ...(retryAt ? { retryAt } : {}) };
+    app.log.warn('Reason check: AI unavailable, the note is used without a tip', { err: errorMessage(err) });
+    return { status: 'unavailable', why: errorMessage(err).slice(0, 300) };
   }
 }
 

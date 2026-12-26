@@ -88,13 +88,16 @@ test('Accept on a retire suggestion marks the listing retired in the Factory', (
   assert.equal(app.db.value('SELECT status FROM listings WHERE id = ?', listingId), 'retired');
 });
 
-test('a dismissal reason is checked first: mash is refused, and with no AI it waits in line and nothing changes', async () => {
+test('a dismissal reason gets a tip first and goes through anyway; with no AI it goes straight through', async () => {
   const id = addRec('run_experiment', 'Try a small run of x', null, null, { untried: ['x'] });
+  const status = (r: string) => app.db.value('SELECT status FROM recommendations WHERE id = ?', r);
   await assert.rejects(submitWithReason(app, { action: 'rec_dismiss', recId: id, notes: 'asdfasdf' }), /real words/);
-  const r = await submitWithReason(app, { action: 'rec_dismiss', recId: id, notes: 'Kids products are not my market, I sell to adults' });
-  assert.equal(r.queued, true, 'no AI provider in tests, so the reason waits for the check');
-  assert.equal(app.db.value('SELECT status FROM recommendations WHERE id = ?', id), 'open', 'still open until the reason passes');
-  await assert.rejects(submitWithReason(app, { action: 'rec_dismiss', recId: id, notes: 'Second try at the same thing' }), /already waiting/);
+  assert.equal(status(id), 'open');
+  await submitWithReason(app, { action: 'rec_dismiss', recId: id, notes: 'asdfasdf' }, { anyway: true });
+  assert.equal(status(id), 'dismissed');
+  const other = addRec('run_experiment', 'Try a small run of y', null, null, { untried: ['y'] });
+  await submitWithReason(app, { action: 'rec_dismiss', recId: other, notes: 'Kids products are not my market, I sell to adults' });
+  assert.equal(status(other), 'dismissed', 'no AI provider in tests, so nothing to wait for');
 });
 
 test('choices feed the AI notes, and an accepted suggestion counts what came of it since', () => {

@@ -4,6 +4,7 @@ import { productType } from '../engine/producttypes/registry.ts';
 import { versionContext, contentSignature } from '../engine/specification/service.ts';
 import { generateContent, generateArtwork, type CallTrace } from '../engine/generation/service.ts';
 import { renderProduct } from '../engine/rendering/renderProduct.ts';
+import { addMemberPages, memberPreviews, type BundleMember } from '../engine/bundling/pages.ts';
 import { runDeliverableQa, runReleaseQa } from '../engine/qa/service.ts';
 import { packageVersion } from '../engine/packaging/service.ts';
 import { prepareListings, isMarketplace, MARKETPLACES, type Marketplace } from '../engine/listing/service.ts';
@@ -98,13 +99,17 @@ export async function runStage(app: AppContext, job: JobRow): Promise<unknown> {
       const s = app.settings.get('rendering');
       const art = loadArtwork(app, versionId);
       const out = await renderProduct(def, ctx, version.content, art, app.renderer, { fontsDir: app.paths.fontsDir, previewPages: s.previewPages, previewDpi: s.previewDpi });
+      // A bundle's PDF goes on with every page of every product in it.
+      const merged = def.id === 'bundle' ? await addMemberPages(app, out.doc.pdf, (ctx.params as { members: BundleMember[] }).members) : null;
+      const pageCount = merged?.pageCount ?? out.doc.pdfPageCount;
       app.assets.removeVersionRole(versionId, ['preview']);
       for (const a of app.assets.forVersion(versionId, 'deliverable')) if (!a.kind.startsWith('artwork_')) app.db.run('DELETE FROM assets WHERE id = ?', a.id);
-      app.assets.write(`${dir}/${product.slug}.pdf`, out.doc.pdf, { productId: product.id, versionId, kind: 'pdf', role: 'deliverable', mime: 'application/pdf', pageCount: out.doc.pdfPageCount, widthPt: out.doc.pdfPageSizesPt[0]?.w, heightPt: out.doc.pdfPageSizesPt[0]?.h, provenance: { generator: 'chrome-pdf', chrome: out.doc.chromeVersion, designSystemId: spec.design_system_id } });
+      app.assets.write(`${dir}/${product.slug}.pdf`, merged?.pdf ?? out.doc.pdf, { productId: product.id, versionId, kind: 'pdf', role: 'deliverable', mime: 'application/pdf', pageCount, widthPt: out.doc.pdfPageSizesPt[0]?.w, heightPt: out.doc.pdfPageSizesPt[0]?.h, provenance: { generator: 'chrome-pdf', chrome: out.doc.chromeVersion, designSystemId: spec.design_system_id } });
       out.doc.previews.forEach((png, i) => app.assets.write(`${dir}/previews/page-${String(i + 1).padStart(2, '0')}.png`, png, { productId: product.id, versionId, kind: 'preview_png', role: 'preview', mime: 'image/png', pageIndex: i, provenance: { generator: 'chrome-screenshot', dpi: s.previewDpi } }));
+      if (merged) for (const p of memberPreviews(app, merged.sections, out.doc.previews.length)) app.assets.write(`${dir}/previews/page-${String(p.page + 1).padStart(2, '0')}.png`, p.png, { productId: product.id, versionId, kind: 'preview_png', role: 'preview', mime: 'image/png', pageIndex: p.page, provenance: { generator: 'chrome-screenshot', bundleMember: p.from } });
       for (const f of out.extraFiles) app.assets.write(`${dir}/${f.fileName}`, f.data, { productId: product.id, versionId, kind: f.kind, role: f.role, mime: f.mime, provenance: f.provenance ?? { generator: f.kind === 'xlsx' ? 'exceljs' : f.kind.startsWith('unity_') ? 'unity-package-writer' : 'csv-writer', productType: def.id } });
       updateVersion(app.db, versionId, { stage: 'rendered', render_diagnostics: { ...out.doc.diagnostics, chromeVersion: out.doc.chromeVersion, pdfPageSizesPt: out.doc.pdfPageSizesPt.slice(0, 3), expectedPages: out.expectedPages } });
-      result = { pages: out.doc.pdfPageCount, expected: out.expectedPages };
+      result = { pages: pageCount, expected: out.expectedPages };
       break;
     }
     case 'qa': {

@@ -33,7 +33,7 @@ Decisions: `approved`, `rejected`, `revision_requested`, `regenerate_requested`.
 
 Approval is blocked when QA status is failed or pending; the version is not `ready` or `approved`; it is not packaged; there are warnings you have not accepted; no listing is ticked; a listing is invalid. A decision on a non-current version returns "A newer version of this product exists". Approvals become invalid when the version is rejected or superseded, or when the files or listing text change (fingerprint).
 
-**Batch:** `collecting`, `ready_for_review`, `closed`. **Reason queue (notes waiting for the AI check):** `waiting`, `applied`, `refused`, `failed`, `dismissed`; retries every 60 seconds.
+**Batch:** `collecting`, `ready_for_review`, `closed`. **Reason queue (only notes from before 2026-12-26):** `waiting` (used as written at the next start), `applied`, `refused`, `failed`, `dismissed`.
 
 ## Listing
 

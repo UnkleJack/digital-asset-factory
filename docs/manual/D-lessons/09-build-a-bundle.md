@@ -21,20 +21,20 @@ A four-product "Student Starter Pack".
 
 ## Expected results (live)
 - The pack is its own product ("Bundle" type), status Ready, QA Passed, price **$12.99**.
-- Its ZIP holds a contents-guide PDF and each member in its own folder (weekly planner, timetable, goal planner, and the mandala pack with its six SVGs), plus license, instructions and manifest.
+- Its PDF has a cover, "What's inside" and every page of every member. Its ZIP holds that PDF and each member in its own folder (weekly planner, timetable, goal planner, and the mandala pack with its six SVGs), plus license, instructions and manifest.
 - The members stay for sale on their own.
 
 ![The finished pack's product page](../images/product-bundle.png)
 
 ## What to inspect
-Open the "What's inside" guide: one blurb per member. Do the members belong together? Is $12.99 sensible next to the members' separate prices ($5.99 + $2.99 + $4.49 + $3.99)?
+Open the PDF: "What's inside" has one blurb and the page numbers per member, and all their pages follow. Do the members belong together? Is $12.99 sensible next to the members' separate prices ($5.99 + $2.99 + $4.49 + $3.99)?
 
 ## Common mistakes
 Fewer than two members; unapproved members; unrelated items; nesting packs (not allowed).
 
 ## Completion criteria
 - [ ] Pack created, Ready, QA Passed.
-- [ ] I read the contents guide and the member folders in the ZIP.
+- [ ] I looked through the pack's PDF and the member folders in the ZIP.
 - [ ] I reviewed and decided on the pack.
 
 ## What I learned

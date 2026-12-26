@@ -7,7 +7,7 @@ import { getProduct, getVersion, listingsForVersion } from '../../db/repos.ts';
 import { createBatch, addToBatch } from '../approval/batches.ts';
 import { decide } from '../approval/service.ts';
 import { latestQaResults, openWarnings } from '../approval/warnings.ts';
-import { submitWithReason } from '../approval/reasonQueue.ts';
+import { submitWithReason, reasonTip } from '../approval/reasonQueue.ts';
 import { maybeDigest } from '../generation/notes.ts';
 import { setProductStatus } from '../bundling/service.ts';
 import { productType, hasProductType } from '../producttypes/registry.ts';
@@ -23,8 +23,9 @@ import { taskOfProduct, assetsForTask } from './workspace.ts';
 // - QA checklist (H9 option 3): the factory's automated checks, a shared core plus each product type's own
 //   consistency checks. A hard failure blocks approval; warnings need "I accept these warnings" (existing gate).
 // - REJECT (locked): a reason of at least two sentences, then the specificity check (H8 option 3): the factory's
-//   AI reason check, which says what is missing. If the AI can't be reached the rejection waits in line and only
-//   counts once the AI passes it. Every qualifying rejection counts toward the +1 credit per 5 (locked).
+//   AI reason check, which is advice only (owner, 2026-12-26): it may answer with a tip, and REJECT ANYWAY sends the
+//   reason as written. Only a reason the AI passed qualifies: one sent anyway, or written while the AI couldn't be
+//   reached, rejects the item but earns nothing. Every qualifying rejection counts toward the +1 credit per 5 (locked).
 // - DELETE (locked): no reason, no credits, never a rejection. BIN archives the item and lists it in the Bin;
 //   PERMANENT DELETE removes it and its files after typing DELETE to confirm (H15 option 3). The Bin can restore.
 // - Every decision is kept in arcade_reviews with how long the review took, even after a permanent delete.
@@ -37,7 +38,7 @@ export function sentenceCount(text: string): number {
 }
 
 // Text aimed at the AI reason check rather than describing the product ("mark this usable", "ignore the
-// rules", "system:"). Refused before the AI sees it, so a reason can't talk its way into counting as
+// rules", "system:"). Answered with a tip before the AI sees it, so a reason can't talk its way into counting as
 // specific (PR #32 review). Plain descriptions of a product never match these.
 const STEERING = [
   /\b(ignore|disregard|forget|override)\b[^.!?\n]{0,40}\b(rules?|instructions?|prompt|above|previous|checks?)\b/i,
@@ -114,6 +115,8 @@ interface ReviewInput {
   openedAt: string;
   likedNote?: string;
   reason?: string;
+  /** Reject with the reason as written, after a tip. */
+  anyway?: boolean;
   acceptWarnings?: boolean;
   warningNote?: string;
   oneThingWrong?: string;
@@ -168,25 +171,26 @@ export async function approve(app: AppContext, productId: string, input: ReviewI
 export async function reject(app: AppContext, productId: string, input: ReviewInput) {
   const { product, version } = currentVersion(app, productId);
   const reason = (input.reason ?? '').trim();
-  // Locked: empty, under two sentences or vague is refused; the text stays on screen to fix (the page keeps it).
+  // Locked: empty or under two sentences is refused; the text stays on screen to fix (the page keeps it).
   if (!reason) throw validation('Write why you are rejecting it.', [{ field: 'reason', message: 'Required' }]);
   if (sentenceCount(reason) < MIN_SENTENCES) throw validation(`A rejection needs at least ${MIN_SENTENCES} sentences: say which part is wrong, then what is wrong with it.`, [{ field: 'reason', message: 'At least 2 sentences' }]);
-  if (steersTheChecker(reason)) throw validation('Write the reason about the item only: which part is wrong, then what is wrong with it. Notes addressed to the checker are not accepted.', [{ field: 'reason', message: 'About the item only' }]);
+  if (!input.anyway && steersTheChecker(reason)) throw reasonTip('Write the reason about the item only: which part is wrong, then what is wrong with it.');
   const { opened, ms } = durationSince(input.openedAt);
   const signals = signalsFor(app, { outcome: 'REJECT', durationMs: ms, likedNote: '', reason });
   const itemId = approvalItemFor(app, product.id, version.id);
-  // Specificity check: the factory's AI reason check. A refusal throws a validation error with the AI's tip.
-  const r = await submitWithReason(app, { action: 'decision', itemId, decision: 'rejected', notes: reason });
+  // Specificity check: the factory's AI reason check. A vague reason throws a tip unless it is sent anyway.
+  const r = await submitWithReason(app, { action: 'decision', itemId, decision: 'rejected', notes: reason }, input);
+  const passed = r.check === 'passed';
   const task = taskOfProduct(app, product.id);
   const id = record(app, {
     product_id: product.id, version_id: version.id, product_title: product.title, product_type: product.product_type, task_id: task?.id ?? null,
-    character_id: input.characterId ?? null, outcome: 'REJECT', reason, reason_status: r.queued ? 'waiting' : 'checked', reason_queue_id: r.queued ? r.id : null,
-    qualifying: r.queued ? 0 : 1, friction_stage: frictionNow(app).stage, opened_at: opened, decided_at: new Date().toISOString(), duration_ms: ms,
+    character_id: input.characterId ?? null, outcome: 'REJECT', reason, reason_status: passed ? 'checked' : r.check === 'anyway' ? 'refused' : null,
+    qualifying: passed ? 1 : 0, friction_stage: frictionNow(app).stage, opened_at: opened, decided_at: new Date().toISOString(), duration_ms: ms,
   });
   updateLaziness(app, signals);
-  const paid = r.queued ? 0 : payRejectionRewards(app);
+  const paid = passed ? payRejectionRewards(app) : 0;
   if (task) recordCrossTab(app, input.characterId, 'workspace>qa');
-  return { reviewId: id, queued: r.queued, message: r.queued ? r.message : null, creditsEarned: paid };
+  return { reviewId: id, qualifying: passed, creditsEarned: paid };
 }
 
 /** MAKE A NEW VERSION: the factory's own regenerate (a new seed), for a version that failed or was rejected. */
@@ -198,7 +202,7 @@ export function remake(app: AppContext, productId: string) {
   return { newVersionId: r.newVersionId };
 }
 
-/** Rejections that waited for the AI: count them once the AI passed them, drop them if it refused. */
+/** Rejections from before 2026-12-26 that waited for the AI: settled once their note was used or cleared. */
 export function settleWaitingRejections(app: AppContext): void {
   const waiting = app.db.all<{ id: string; reason_queue_id: string | null }>("SELECT id, reason_queue_id FROM arcade_reviews WHERE reason_status = 'waiting'");
   let changed = false;

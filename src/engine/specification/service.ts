@@ -1,3 +1,4 @@
+import { withMemberPageCounts } from '../bundling/pages.ts';
 import { loadModelFile } from '../models/service.ts';
 import { buyerTitle } from '../../core/titles.ts';
 import type { AppContext } from '../../app/context.ts';
@@ -78,7 +79,7 @@ export function buildContextFromSpec(app: AppContext, spec: SpecRow, title: stri
   const audience = aud ? { name: aud.name, profile: AudienceProfileSchema.parse(JSON.parse(aud.profile)) } : null;
   return {
     title,
-    params: spec.params,
+    params: spec.product_type === 'bundle' ? withMemberPageCounts(app, spec.params) : spec.params,
     paper: spec.paper,
     tokens: applyAudienceAndPaper(tokens, audience?.profile ?? null, spec.paper),
     audience,

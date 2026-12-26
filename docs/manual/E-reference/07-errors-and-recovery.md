@@ -33,8 +33,8 @@ How to read an error: the app returns a short **code** and a **message**. The me
 | "This version has N QA warning(s). Fix it, or review it and tick "I accept these warnings" to approve." | Accept or fix |
 | "A newer version of this product exists. Review the newest version instead." | Open the newest |
 | "This version is still being produced." | Wait |
-| "Say why you are rejecting it: which part is wrong and what is wrong with it." | Write a specific reason |
-| "The AI can't be reached right now, so your note is waiting in line. Nothing has changed yet." ✓ | Add an AI key, or Drop it |
+| "Say why you are rejecting it: which part is wrong and what is wrong with it." | Write a reason; the box can't be empty |
+| "This could be more specific. …" (A tip from the AI) | Advice only: go back and edit, or send it anyway |
 | "has no valid approval for its current files and listing text. Approve it in Batch approval first." | Re-approve after your edit |
 | "has QA warnings you haven't accepted yet." | Accept in review |
 

@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { structuredCall, textMode } from '../generation/service.ts';
 import { AI_SYSTEM_BASE, type LicenseTier } from '../producttypes/types.ts';
 import { ProviderError } from '../../core/errors.ts';
+import { pagesWithoutLicense } from './pages.ts';
 import { warningsCleared } from '../approval/warnings.ts';
 
 /** One thing standing between a product and a bundle, with where to go to fix it. */
@@ -46,7 +47,7 @@ export function checkBundleMembers(app: AppContext, productIds: string[]) {
     if (!warningsCleared(app, v.id)) { bad('warnings', `"${p.title}" has QA warnings you haven't accepted yet. Tick "I accept these warnings" in batch review before bundling it.`, v.id); continue; }
     const files = app.assets.forVersion(v.id, 'deliverable').filter((a) => !['package_zip', 'license', 'instructions'].includes(a.kind));
     const pdf = files.find((a) => a.kind === 'pdf');
-    members.push({ productId: p.id, versionId: v.id, title: p.title, productType: p.product_type, pageCount: pdf?.page_count ?? 0, files: files.map((f) => f.rel_path.split('/').pop()!) });
+    members.push({ productId: p.id, versionId: v.id, title: p.title, productType: p.product_type, pageCount: pdf ? pagesWithoutLicense(pdf) : 0, files: files.map((f) => f.rel_path.split('/').pop()!) });
   }
   return { members, problems };
 }
