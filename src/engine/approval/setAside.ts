@@ -12,8 +12,7 @@ import { clearHold } from './holds.ts';
  * Setting an item aside takes it off Batch approval and off Rework straight away. No reason is asked for and nothing is
  * checked by the AI. It is NOT a decision: it writes no approval_decisions row, so it is never counted as a rejection,
  * never reaches the notes the AI reads, and never invalidates an approval. Nothing is deleted and the product is not
- * archived. Notes still waiting for, or refused by, the reason check for this item are dropped with it, so they don't
- * sit in the Waiting notes list or go through later. "Put back" brings the item back exactly as it was. Deciding the
+ * archived. Old notes the reason check refused (before 2026-12-26) for this item are dropped with it. "Put back" brings the item back exactly as it was. Deciding the
  * item later (from the Set aside list) also ends it.
  */
 
@@ -27,9 +26,8 @@ export function setAsideFor(app: AppContext, versionId: string): SetAsideInfo | 
 }
 
 /**
- * Drops the notes still waiting for, or refused by, the reason check for one version (decisions are queued against
- * its batch items; notes and Rework regenerates against the version), so they don't go through later. Used by Set
- * aside and Start over. Returns how many were dropped.
+ * Drops the old notes the reason check left behind for one version (from before 2026-12-26: decisions were queued
+ * against its batch items; notes and Rework regenerates against the version). Used by Set aside and Start over. Returns how many were dropped.
  */
 export function dropOpenNotes(app: AppContext, versionId: string, reason: string, now = new Date().toISOString()): number {
   return app.db.run(

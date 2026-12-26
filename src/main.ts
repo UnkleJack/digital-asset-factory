@@ -11,7 +11,7 @@ import { runDigest, isDigestDue } from './engine/digest/service.ts';
 import { buildServer } from './server/app.ts';
 import { SUITE_NAME } from './core/brand.ts';
 import { verificationRoot, verificationCleanupDue, planVerificationCleanup, applyVerificationCleanup } from './ops/cleanVerification.ts';
-import { processReasonQueue, RETRY_SECONDS } from './engine/approval/reasonQueue.ts';
+import { applyWaitingNotes } from './engine/approval/reasonQueue.ts';
 import { processBoxQueue } from './engine/approval/reviewBoxes.ts';
 import { spawn } from 'node:child_process';
 import { serviceStatus, serviceTarget } from './ops/macService.ts';
@@ -118,14 +118,12 @@ const checkVerificationCleanup = () => {
   }
 };
 const cleanupTimer = setInterval(checkVerificationCleanup, 3_600_000);
-// Review notes that waited because the AI couldn't be reached: every 60 seconds, if the AI is back, check them.
-// Boxes drawn on reject notes that wait for the picture-reading AI are tried again on the same beat.
-const reasonTimer = setInterval(() => {
-  processReasonQueue(app)
-    .catch((err) => app.log.warn('Checking waiting review notes failed', { err: (err as Error).message }))
-    .then(() => processBoxQueue(app))
-    .catch((err) => app.log.warn('Reading waiting review boxes failed', { err: (err as Error).message }));
-}, RETRY_SECONDS * 1000);
+// Review notes that were waiting for the AI before the reason check became advice only: use them as written.
+applyWaitingNotes(app);
+// Boxes drawn on reject notes that wait for the picture-reading AI are tried again every 60 seconds.
+const boxTimer = setInterval(() => {
+  processBoxQueue(app).catch((err) => app.log.warn('Reading waiting review boxes failed', { err: (err as Error).message }));
+}, 60_000);
 setTimeout(checkVerificationCleanup, 120_000);
 app.log.info(`${SUITE_NAME} is running at http://127.0.0.1:${port}`, { dataDir: paths.dataDir, chrome: app.renderer.available() });
 if (!app.renderer.available()) app.log.warn('Google Chrome or Microsoft Edge was not found; rendering jobs will fail until one is installed or Settings → Making → Rendering → Chrome path is set.');
@@ -146,7 +144,7 @@ async function shutdown(signal: string) {
   clearInterval(recTimer);
   clearInterval(digestTimer);
   clearInterval(cleanupTimer);
-  clearInterval(reasonTimer);
+  clearInterval(boxTimer);
   scheduler.stop();
   await server.close().catch(() => undefined);
   // Wait for worker to finish up to GRACE_MS, then proceed regardless.

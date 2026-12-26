@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { checkHelp } from './explain.ts';
-import { assetUrl, errorText, thumbUrl } from './api.ts';
+import { ApiError, assetUrl, errorText, thumbUrl } from './api.ts';
 import { label } from './format.ts';
 
 type Toast = { id: number; text: string; kind: 'ok' | 'bad' };
@@ -22,6 +22,46 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 export const useToast = () => useContext(ToastCtx);
+
+/** Thrown when you choose to go back and edit: nothing was sent, and there is nothing to report. */
+class WentBack extends Error {}
+
+type Send = <T>(send: (anyway: boolean) => Promise<T>, anywayLabel: string) => Promise<T>;
+const AdviceCtx = createContext<Send>((send) => send(false));
+
+/**
+ * The reason check is advice only (owner, 2026-12-26). Every box whose note the AI looks at sends it through
+ * useAdvice(): when the server answers with a tip, this window shows it with two ways on, edit the note or send it
+ * exactly as it is. `send` is called with false first, and with true for "send it anyway".
+ */
+export function AdviceProvider({ children }: { children: ReactNode }) {
+  const [tip, setTip] = useState<null | { text: string; label: string }>(null);
+  const answer = useRef<(anyway: boolean) => void>(() => undefined);
+  const advise = useCallback(async (send: (anyway: boolean) => Promise<any>, anywayLabel: string) => {
+    try {
+      return await send(false);
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== 'reason_tip') throw e;
+      const anyway = await new Promise<boolean>((resolve) => { answer.current = resolve; setTip({ text: e.message, label: anywayLabel }); });
+      setTip(null);
+      if (!anyway) throw new WentBack();
+      return send(true);
+    }
+  }, []) as Send;
+  return (
+    <AdviceCtx.Provider value={advise}>
+      {children}
+      {tip && (
+        <Modal title="A tip from the AI" onClose={() => answer.current(false)} footer={<><button onClick={() => answer.current(false)}>Go back and edit</button><button className="primary" autoFocus onClick={() => answer.current(true)}>{tip.label}</button></>}>
+          <p style={{ marginTop: 0 }}>{tip.text}</p>
+          <p className="small muted" style={{ marginBottom: 0 }}>This is only advice. A specific note helps the AI learn, but yours goes through either way.</p>
+        </Modal>
+      )}
+    </AdviceCtx.Provider>
+  );
+}
+
+export const useAdvice = () => useContext(AdviceCtx);
 
 const TONE: Record<string, string> = {
   ready: 'ok', approved: 'ok', passed: 'ok', succeeded: 'ok', completed: 'ok', published_verified: 'ok', meets_threshold: 'ok', active: 'ok', accepted: 'ok', measured: 'ok', closed: 'info',
@@ -88,7 +128,7 @@ export function ActionButton({ onClick, children, className = '', confirm, disab
         await onClick();
         if (successText) toast(successText);
       } catch (e) {
-        toast(errorText(e), 'bad');
+        if (!(e instanceof WentBack)) toast(errorText(e), 'bad');
       } finally {
         setBusy(false);
       }

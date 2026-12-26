@@ -80,7 +80,7 @@ export type FailureRow = {
   error: string | null;
   /** What you decided on it (not approvals), with your note. */
   decisions: { decision: string; notes: string; startedOver: boolean; at: string }[];
-  /** Notes the reason check refused, with what the AI said. */
+  /** Notes the AI had a tip about, with the tip. */
   refused: { text: string; message: string; at: string }[];
   /** True when nothing above was recorded for this version. */
   nothingRecorded: boolean;
@@ -101,7 +101,7 @@ export function failureHistory(app: AppContext, versionId: string): { productTit
     const decisions = app.db.all<{ decision: string; notes: string; started_over: number; decided_at: string }>(
       "SELECT decision, notes, started_over, min(decided_at) AS decided_at FROM approval_decisions WHERE version_id = ? AND decision <> 'approved' GROUP BY decision, notes, started_over ORDER BY decided_at", v.id,
     ).map((d) => ({ decision: d.decision, notes: d.notes, startedOver: d.started_over === 1, at: d.decided_at }));
-    // Refused straight away in a popup (kept in the audit log since 2026-12-14), and refused later from the waiting line.
+    // Tips given in a popup (kept in the audit log since 2026-12-14), and old notes refused from the waiting line.
     const now = app.db.all<{ details: string; at: string }>("SELECT details, at FROM audit_events WHERE action = 'reason.refused' AND entity_type = 'version' AND entity_id = ? ORDER BY at", v.id)
       .map((r) => { const d = json<{ text?: string; message?: string }>(r.details, {}); return { text: d.text ?? '', message: d.message ?? '', at: r.at }; });
     const queued = app.db.all<{ text: string; message: string; created_at: string }>(

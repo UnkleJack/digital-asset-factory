@@ -33,7 +33,7 @@ Several finished products in Batch approval. Read [What to check before you appr
 Your reasons: are they specific? Did you tick only marketplaces you will use?
 
 ## Common mistakes
-Approving without reading the PDF; vague notes; leaving items on hold forever (they are not decided); rejecting without an AI key.
+Approving without reading the PDF; vague notes; leaving items on hold forever (they are not decided).
 
 ## Completion criteria
 - [ ] Every item has an approval, a hold, a send-back or a reject.

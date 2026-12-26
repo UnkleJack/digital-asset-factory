@@ -28,7 +28,7 @@
 - **Maze (4 pages):** 5-page PDF only; SVGs internal.
 - **Home inventory:** 9-page PDF, XLSX, CSV, ZIP.
 - **Imported coloring (3 pictures):** 4-page PDF, three PNGs, ZIP.
-- **Pack (4 members):** contents-guide PDF plus one folder per member inside the ZIP.
+- **Pack (4 members):** one PDF with a cover, "What's inside" and every page of every member, plus one folder per member inside the ZIP.
 
 ## Customer ZIP contents
 The deliverables, `LICENSE.txt` (personal, classroom or commercial wording from Settings with your shop name and the year), `HOW-TO-USE.txt` (what is included, how to print, printing tips) and `MANIFEST.txt`.

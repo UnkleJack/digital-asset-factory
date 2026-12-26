@@ -1,7 +1,6 @@
 // When the AI providers fail (owner's bundle attempt, 2026-12-09): retired model names left in saved settings are
 // swapped out, a provider that is only resting after a rate limit makes the failure temporary, jobs wait for the
-// rest to end without using up their tries, waiting review notes back off and stop, and the error says what the
-// owner has to do.
+// rest to end without using up their tries, and the error says what the owner has to do.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
@@ -14,7 +13,6 @@ import { Pacer, clockTime } from '../src/engine/generation/pacing.ts';
 import { structuredCall } from '../src/engine/generation/service.ts';
 import { ProviderError } from '../src/core/errors.ts';
 import { enqueue, claim, fail, getJob, MAX_RATE_LIMIT_WAITS } from '../src/jobs/queue.ts';
-import { submitWithReason, processReasonQueue, listReasonQueue, retryQueuedNote, nextTryAt, MAX_AUTO_TRIES, STOPPED_AT } from '../src/engine/approval/reasonQueue.ts';
 import { mockServer } from './mockServers.ts';
 import { tempDir } from './helpers.ts';
 
@@ -168,57 +166,6 @@ test('rate-limit waits are limited, then the normal tries count again', async ()
       waits++;
     }
     assert.equal(waits, MAX_RATE_LIMIT_WAITS + 1, 'free waits, then the one real try');
-  } finally {
-    await app.close();
-  }
-});
-
-// ---- Waiting review notes --------------------------------------------------------------------------------
-
-test('waiting notes back off from 1 minute to 1 hour, respect the rest, and stop after the cap', () => {
-  const now = Date.parse('2026-12-09T04:00:00Z');
-  const mins = (iso: string) => (Date.parse(iso) - now) / 60_000;
-  assert.equal(mins(nextTryAt(1, undefined, now)), 1);
-  assert.equal(mins(nextTryAt(2, undefined, now)), 2);
-  assert.equal(mins(nextTryAt(5, undefined, now)), 16);
-  assert.equal(mins(nextTryAt(12, undefined, now)), 60, 'never more than an hour apart');
-  assert.ok(mins(nextTryAt(1, '2026-12-09T04:24:00Z', now)) > 24, 'not before the rest ends');
-  assert.equal(nextTryAt(MAX_AUTO_TRIES, undefined, now), STOPPED_AT);
-});
-
-test('one AI call per round when the AI is down, and a note stops by itself after the cap until Try again', async () => {
-  const app = bootstrap({ dataDir: tempDir(), secrets: new MemorySecretStore(), logConsole: false, pacing: false });
-  try {
-    let calls = 0;
-    let up = false;
-    const standIn = {
-      ...app.providers.text, id: 'standin', isConfigured: async () => true, model: () => 'm',
-      generateStructured: async (req: { schema: { parse: (x: unknown) => unknown } }) => {
-        calls++;
-        if (!up) throw new ProviderError('AI', 'server', 'down');
-        return { data: req.schema.parse({ intelligible: true, usable: true, tip: '' }), usage: { inputTokens: 1, outputTokens: 1, images: null }, model: 'm', servedByFallback: false };
-      },
-    };
-    (app as unknown as { providers: unknown }).providers = { ...app.providers, text: standIn };
-    await submitWithReason(app, { action: 'lesson_add', text: 'Keep checklist items under 8 words' });
-    await submitWithReason(app, { action: 'lesson_add', text: 'Keep page titles under 4 words' });
-    calls = 0;
-    app.db.run("UPDATE reason_queue SET next_try_at = '2000-01-01T00:00:00.000Z'");
-    const out = await processReasonQueue(app);
-    assert.equal(calls, 1, 'the second note is not sent: it would fail the same way');
-    assert.equal(out.stillWaiting, 2);
-    assert.deepEqual(app.db.all<{ attempts: number }>('SELECT attempts FROM reason_queue ORDER BY created_at').map((r) => r.attempts), [2, 1], 'only the tried note used a try');
-
-    app.db.run('UPDATE reason_queue SET attempts = ?', MAX_AUTO_TRIES - 1);
-    app.db.run("UPDATE reason_queue SET next_try_at = '2000-01-01T00:00:00.000Z'");
-    assert.equal((await processReasonQueue(app)).stopped, 1);
-    const stopped = listReasonQueue(app).find((q) => q.stopped)!;
-    assert.equal(stopped.nextTryAt, null);
-    assert.match(stopped.lastError!, /down/);
-
-    up = true;
-    assert.deepEqual(await retryQueuedNote(app, stopped.id), { status: 'applied' });
-    assert.equal(app.db.value('SELECT count(*) FROM note_lessons'), 1);
   } finally {
     await app.close();
   }

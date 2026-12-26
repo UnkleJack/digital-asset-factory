@@ -127,8 +127,10 @@ export async function runDeliverableQa(app: AppContext, versionId: string): Prom
       const doc = await PDFDocument.load(app.assets.read(pdfAsset));
       const { w, h } = paperDimsMm(spec.paper);
       const [ew, eh] = [mmToPt(w), mmToPt(h)];
-      const wrong = doc.getPages().map((p, i) => ({ i, ...p.getSize() })).filter((p) => Math.abs(p.width - ew) > 1.5 || Math.abs(p.height - eh) > 1.5);
-      add('pdf_valid', 'hard', doc.getPageCount() === expected && wrong.length === 0, `PDF opens; ${doc.getPageCount()} pages (expected ${expected}); ${wrong.length ? `${wrong.length} pages with wrong size` : `all pages ${spec.paper.size} ${spec.paper.orientation}`}`, { pages: doc.getPageCount(), expected, wrongSizes: wrong.slice(0, 5) });
+      // A bundle's own pages use its paper; the products' pages keep the paper they were made and checked on.
+      const own = def.id === 'bundle' ? expected - (ctx.params as { members: { pageCount: number }[] }).members.reduce((a, m) => a + m.pageCount, 0) : doc.getPageCount();
+      const wrong = doc.getPages().slice(0, own).map((p, i) => ({ i, ...p.getSize() })).filter((p) => Math.abs(p.width - ew) > 1.5 || Math.abs(p.height - eh) > 1.5);
+      add('pdf_valid', 'hard', doc.getPageCount() === expected && wrong.length === 0, `PDF opens; ${doc.getPageCount()} pages (expected ${expected}); ${wrong.length ? `${wrong.length} pages with wrong size` : `all ${def.id === 'bundle' ? 'of the bundle\'s own ' : ''}pages ${spec.paper.size} ${spec.paper.orientation}`}`, { pages: doc.getPageCount(), expected, wrongSizes: wrong.slice(0, 5) });
       // Clickable planners: every link the layout meant to add must be in the file and must land on a page.
       const wantLinks = version.content ? def.expectedLinks?.(ctx, version.content) : undefined;
       if (wantLinks !== undefined) {

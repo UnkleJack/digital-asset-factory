@@ -53,7 +53,7 @@ Every type can get a listing on: Etsy, Gumroad, Other shops. A new product start
 
 ### Bundle
 
-`bundle` · A collection of QA-passed products packaged together with a contents guide.
+`bundle` · A collection of QA-passed products in one PDF, with a cover and a contents page. Each product also comes in its own folder.
 
 | | |
 | --- | --- |

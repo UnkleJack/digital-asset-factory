@@ -305,8 +305,8 @@ export function getRecommendation(app: AppContext, id: string): DecideRow & { ti
 }
 
 /**
- * Accept or dismiss a suggestion. A dismissal's optional reason must already have passed the AI reason check
- * (reasonQueue.ts sends it here once it has).
+ * Accept or dismiss a suggestion. A dismissal's optional reason has already been through the AI reason check
+ * (reasonQueue.ts), which is advice only.
  */
 export function decideRecommendation(app: AppContext, id: string, status: 'accepted' | 'dismissed', actor: AuditActor = 'user', dismissReason = ''): { action: AcceptAction } {
   const r = getRecommendation(app, id);

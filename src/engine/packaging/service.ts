@@ -100,7 +100,7 @@ export async function listingImages(app: AppContext, ctx: TypeContext<unknown>, 
     <div style="position:absolute;left:0;right:0;bottom:0;padding:60px 110px;background:${t.palette.primary};color:${t.palette.paper};display:flex;justify-content:space-between;align-items:center"><span class="h" style="color:${t.palette.paper};font-size:72px">Print-ready detail</span><span style="font-size:44px">${ctx.shopName}</span></div>`;
   // One preview page on its own, big enough to read, so buyers can see exactly what they get.
   const pageW = Math.min(1500, Math.floor(1560 / ratio));
-  const pageView = (src: string, i: number) => html`<div style="position:absolute;left:0;right:0;top:90px;text-align:center"><span class="badge">PAGE ${i + 1}${pageCount ? ` OF ${pageCount}` : ''}</span></div>
+  const pageView = (src: string, i: number) => html`<div style="position:absolute;left:0;right:0;top:90px;text-align:center"><span class="badge">PAGE ${(previews[i]?.page_index ?? i) + 1}${pageCount ? ` OF ${pageCount}` : ''}</span></div>
     <div class="sheet" style="left:${n((2000 - pageW) / 2, 0)}px;top:250px;width:${pageW}px;height:${n(pageW * ratio, 0)}px"><img src="${src}" style="object-fit:contain"></div>`;
   const cardList = (items: string[]) => html`<div style="display:flex;flex-direction:column;gap:30px">${items.map((f) => html`<div class="li"><i></i><span>${f}</span></div>`)}</div>`;
   const howItWorks = html`<div style="position:absolute;inset:150px 170px;display:flex;flex-direction:column;justify-content:center;gap:70px">

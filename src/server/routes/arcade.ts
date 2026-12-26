@@ -82,6 +82,7 @@ const ReviewBody = z.object({
   openedAt: z.string().max(40),
   likedNote: z.string().max(2000).optional(),
   reason: z.string().max(4000).optional(),
+  anyway: z.boolean().optional(),
   acceptWarnings: z.boolean().optional(),
   warningNote: z.string().max(2000).optional(),
   oneThingWrong: z.string().max(500).optional(),

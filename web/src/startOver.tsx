@@ -6,7 +6,7 @@ import { ago, label } from './format.ts';
 /*
  * "Start over" window (owner, 2026-12-14). Opens on Batch approval after Start over has rejected a version that kept
  * failing. On top: why it kept failing, one row per version, newest first, showing only what the app recorded (failed
- * QA checks, the error when making it crashed, your decisions and notes, notes the AI refused). A version with none of
+ * QA checks, the error when making it crashed, your decisions and notes, notes the AI had a tip about). A version with none of
  * that says so; nothing is guessed. Below: the design and paper, then Start fresh, which makes a new version with
  * these settings (unchanged is fine), a new random seed and words the AI writes again. Closing leaves the rejected
  * version on Rework.
@@ -34,7 +34,7 @@ export function FailureHistory({ rows }: { rows: Row[] }) {
           {r.error && <div className="small"><b>Making it crashed:</b> {r.error}</div>}
           {r.qa.map((q, i) => <div key={`q${i}`} className="small"><b>QA {q.severity === 'hard' ? 'failed' : 'warning'}, {label(q.check.replace(/:.*/, ''))}:</b> {q.message}</div>)}
           {r.decisions.map((d, i) => <div key={`d${i}`} className="small"><b>{d.startedOver ? 'You started over' : DECISION[d.decision] ?? label(d.decision)}</b>{d.notes ? `: “${d.notes}”` : ''}</div>)}
-          {r.refused.map((n, i) => <div key={`n${i}`} className="small"><b>Note turned away:</b> “{n.text}” <span className="muted">The app said: {n.message}</span></div>)}
+          {r.refused.map((n, i) => <div key={`n${i}`} className="small"><b>Note the AI had a tip about:</b> “{n.text}” <span className="muted">The app said: {n.message}</span></div>)}
         </div>
       ))}
     </div>

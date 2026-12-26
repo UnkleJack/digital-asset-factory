@@ -21,7 +21,7 @@ An asset at READY FOR QA REVIEW.
 - **QA CHECKLIST (30 OF 30 PASS):** the factory's real checks, each with a tick. Live list included "Thinnest line about 0.46 mm when printed 192 mm wide (minimum 0.2 mm)".
 - A warning-accept box appears if there are yellow flags. **WHAT I LIKED (optional)** note. A **QUICK CHECK** and an optional **HOLD 5s TO APPROVE** (a laziness-failsafe stage; its weights are blank so it is off until you set them).
 - **APPROVE** finishes the task. Live: the asset showed **APPROVED**, the world moved from 0% to 60% and the Codex quest ticked.
-- **REJECT** needs a reason of **at least two sentences** saying which part is wrong and what is wrong, and the AI checks it is specific. Every 5 qualifying rejections earn **+1 credit** (earned credits are separate from the main meter).
+- **REJECT** needs a reason of **at least two sentences** saying which part is wrong and what is wrong, and the AI gives a tip if it is vague. **REJECT ANYWAY** sends it as it is. Every 5 rejections the AI had no tip for earn **+1 credit** (earned credits are separate from the main meter).
 - **DELETE** asks where: **SEND TO BIN** (restorable) or **DELETE FOREVER** after typing DELETE. **Deleting never counts as a rejection and never earns credits.**
 - **MAKE A NEW VERSION**, **BACK**, **FULL REVIEW IN THE BACK OFFICE**.
 
@@ -33,7 +33,7 @@ An asset at READY FOR QA REVIEW.
 
 ![After APPROVE: the asset shows APPROVED](../../images/arcade-qa-approved.png)
 
-> **Consequences.** APPROVE records your decision for this version. DELETE FOREVER is irreversible and removes files. A rejection with no working AI key cannot be checked and waits in line.
+> **Consequences.** APPROVE records your decision for this version. DELETE FOREVER is irreversible and removes files. A rejection with no working AI key goes through, but earns nothing toward a credit.
 
 The top of QA Review shows the page thumbnails and the checklist. The reason box, **APPROVE**, **REJECT** and **DELETE** are further down the same screen (scroll). REJECT needs a reason of two sentences:
 
@@ -53,14 +53,14 @@ Approve: task becomes complete; world progress rises. Reject: a new version is r
 Sample asset approved: world "Sample Launch Week" 0% → 60% (a 3-point task of 5 effort points).
 
 ## 9. Common mistakes
-- One-sentence or vague rejections (refused).
+- One-sentence rejections (refused), and vague ones (they go through but earn no credit).
 - Using DELETE to dodge a hard rejection (it earns nothing, by rule).
 - Typing DELETE casually: it is permanent.
 
 ## 10. Troubleshooting
 | Symptom | Fix |
 | --- | --- |
-| Reject note waits in line | No AI is reachable; add a key |
+| Rejections earn no credit | The AI gave a tip on them, or no AI is reachable; write which part is wrong and what is wrong with it, or add a key |
 | Can't approve | QA failed or warnings not accepted |
 
 ## 11. What happens next

@@ -4,8 +4,8 @@ import { api, useApi, usePagedApi } from '../api.ts';
 import { CompactList, CompactRow } from '../compact.tsx';
 import { ActionButton, Async, Card, Empty, PageHead, Pill } from '../ui.tsx';
 import { ago, label } from '../format.ts';
-import { WaitingNotes, sentText } from '../waitingNotes.tsx';
-import { useToast } from '../ui.tsx';
+import { OldNotes } from '../oldNotes.tsx';
+import { useAdvice, useToast } from '../ui.tsx';
 
 const KINDS: { id: string; text: string }[] = [
   { id: '', text: 'All notes' },
@@ -23,7 +23,7 @@ export function AiNotes() {
   return (
     <div className="page">
       <PageHead title="Notes for the AI" sub="Your review notes, and the repeat problems the AI learned from them." />
-      <WaitingNotes />
+      <OldNotes />
       <Lessons />
       <SuggestionChoices />
       <AllNotes />
@@ -33,6 +33,7 @@ export function AiNotes() {
 
 function Lessons() {
   const toast = useToast();
+  const advise = useAdvice();
   const status = useApi<any>('/ai-notes/status', { poll: 10000 });
   const lessons = useApi<any[]>('/ai-lessons', { poll: 10000 });
   const [text, setText] = useState('');
@@ -58,7 +59,7 @@ function Lessons() {
       )}</Async>
       <div className="row" style={{ marginTop: 10 }}>
         <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add your own rule, e.g. Keep checklist items under 8 words" maxLength={300} style={{ flex: 1 }} />
-        <ActionButton disabled={text.trim().length < 3} onClick={async () => { const r = await api('/ai-lessons', { body: { text } }); toast(sentText(r, 'Added')); setText(''); reload(); }}>Add</ActionButton>
+        <ActionButton disabled={text.trim().length < 3} onClick={async () => { await advise((anyway) => api('/ai-lessons', { body: { text, anyway } }), 'Add it anyway'); toast('Added'); setText(''); reload(); }}>Add</ActionButton>
       </div>
     </Card>
   );
@@ -66,6 +67,7 @@ function Lessons() {
 
 function LessonRow({ l, onChange }: { l: any; onChange: () => void }) {
   const toast = useToast();
+  const advise = useAdvice();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(l.text);
   return (
@@ -73,7 +75,7 @@ function LessonRow({ l, onChange }: { l: any; onChange: () => void }) {
       main={editing ? <input type="text" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} style={{ width: '100%' }} /> : <span>{l.pinned && <b title="Pinned: kept when the AI re-reads">📌 </b>}{l.text}</span>}
       sub={[l.source === 'ai' ? `AI · noted ${l.times} time${l.times === 1 ? '' : 's'}` : 'Yours (the AI never replaces it)', `updated ${ago(l.updated_at)}`].join(' · ')}
       actions={editing ? <>
-        <ActionButton className="small primary" onClick={async () => { const r = await api(`/ai-lessons/${l.id}`, { method: 'PATCH', body: { text } }); toast(sentText(r, 'Saved')); setEditing(false); onChange(); }}>Save</ActionButton>
+        <ActionButton className="small primary" onClick={async () => { await advise((anyway) => api(`/ai-lessons/${l.id}`, { method: 'PATCH', body: { text, anyway } }), 'Save it anyway'); toast('Saved'); setEditing(false); onChange(); }}>Save</ActionButton>
         <button className="small" onClick={() => { setText(l.text); setEditing(false); }}>Cancel</button>
       </> : <>
         <button className="small" onClick={() => setEditing(true)}>Edit</button>

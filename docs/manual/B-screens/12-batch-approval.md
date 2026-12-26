@@ -21,7 +21,8 @@ Have finished products. Read [What to check before you approve](../../guide/CHEC
 **The list.** Needs-you batches by default. Tick **Show closed batches** or pick a status (Ready for review, Still producing, Closed). Columns: Batch, Status, Items, **Awaiting decision**, Created.
 
 **Three panels that appear only when they apply**
-- **Notes waiting on the AI (N).** Every note you write when rejecting or returning something is checked by the AI first, and *the item stays as it was until its note passes*. If the AI cannot be reached the note waits and retries every 60 seconds. **Drop it…** discards a waiting or refused note. The reason you type there is kept as a record only: the AI never checks it, so anything goes and it works while the AI is down. See the warning below.
+- **A tip from the AI.** The AI reads every note you write when rejecting or returning something. If the note is vague you get a tip with two buttons: **Go back and edit**, or send it anyway (**Reject anyway**, **Send back anyway**, **Regenerate anyway**). Sent anyway, it goes through exactly as you wrote it. If the AI cannot be reached there is no tip and the note goes straight through.
+- **Older notes that were never used (N).** Only shown if the AI refused notes before 2026-12-26, when it still could. **Use it** sends the note as it is; **Clear it** throws it away.
 - **N items on hold for research.** Items parked with a note. **Open** and **Release**. The "Awaiting decision" column leaves held items out ("0 · 1 on hold").
 - **Approved items with warnings you haven't accepted.** Items approved before the warning gate existed. They stay approved but cannot be packed or published until you accept the warnings.
 
@@ -67,7 +68,7 @@ Each item is one slim line. **Review** opens it; **Close** folds it. An open ite
 - Regenerating the habit tracker (no note) created **v2**; v1 became *superseded* and appears on Rework under "Rejected by you" as an older version.
 - Rejecting with the one-word note "bad" and **no AI key** returned: *"The AI can't be reached right now, so your note is waiting in line. Nothing has changed yet."* The item stayed as it was.
 
-> **Important:** with no working AI key, a **Reject** or **Return for revision** note cannot be checked, so it waits in line and the rejection is not recorded. Regenerate with a blank note and Approve still work. Set up an AI key before you rely on rejecting.
+> **Note:** with no working AI key there are no tips. Reject, Return for revision, Regenerate and Approve all work.
 
 ## 8. Practical example (sample)
 Reject note that passes: "The page 3 mandala is too fine to color: the outer ring lines are under a millimetre apart." One that fails: "bad".
@@ -84,7 +85,7 @@ Reject note that passes: "The page 3 mandala is too fine to color: the outer rin
 | Approve greyed out | Hover; QA failed, no marketplace ticked, or warnings not accepted |
 | "A newer version of this product exists" | Review the newest version instead |
 | "This version is still being produced" | Wait for it to finish |
-| Note stuck in "Notes waiting on the AI" | Add an AI key, or **Drop it…** |
+| The AI keeps giving tips on your reason | Press **Reject anyway** (or **Send back anyway**). A tip never blocks you |
 
 ## 11. What happens next
 Approved items go to [Factory floor](08-factory-floor.md) and [Publishing status](16-publishing-status.md); rejected and failed ones to [Rework](13-rework.md).

@@ -225,15 +225,13 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
   s.get('/api/products/:id/related', async (req) => relatedProducts(app, (req.params as P).id));
 
   s.post('/api/products/:id/variations', async (req) => {
-    const b = parse(z.object({ content: z.unknown().optional(), title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional(), note: z.string().max(2000).optional() }), req.body, 'variation');
+    const b = parse(z.object({ content: z.unknown().optional(), title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional(), note: z.string().max(2000).optional(), anyway: z.boolean().optional() }), req.body, 'variation');
     const productId = (req.params as P).id;
-    const { note, ...rest } = b;
+    const { note, anyway, ...rest } = b;
     const input: VariationRequest = { content: rest.content, title: rest.title, marketplaces: rest.marketplaces, fonts: rest.fonts, axes: { designSystemId: rest.designSystemId, audienceId: rest.audienceId, themeId: rest.themeId, paper: rest.paper, params: rest.params, newSeed: rest.newSeed, licenseTier: rest.licenseTier } };
-    // A note to the AI is checked first, like every other note box (owner, 2026-12-08). With the AI down the
-    // variation waits in line and is made once the note passes; a refused note throws and nothing is made.
+    // The AI looks at a note first and may answer with a tip, like every other note box (owner, 2026-12-08).
     if (note && note.trim().length >= 3) {
-      const r = await submitWithReason(app, { action: 'variation', productId, notes: note.trim(), input });
-      return r.queued ? r : r.result;
+      return (await submitWithReason(app, { action: 'variation', productId, notes: note.trim(), input }, { anyway })).result;
     }
     return variationForReview(app, productId, input);
   });
