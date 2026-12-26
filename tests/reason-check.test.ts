@@ -10,6 +10,7 @@ import { buildServer } from '../src/server/app.ts';
 import { checkReason, obviousGibberish } from '../src/engine/approval/reasonCheck.ts';
 import { submitWithReason, processReasonQueue, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote } from '../src/engine/approval/reasonQueue.ts';
 import { createProduct } from '../src/engine/specification/service.ts';
+import { createBatch, addToBatch } from '../src/engine/approval/batches.ts';
 import { ApiError, errorText } from '../web/src/api.ts';
 import { tempDir } from './helpers.ts';
 
@@ -171,6 +172,78 @@ test('Send again: the AI judges the rewrite against its own earlier tip; first-t
   assert.match(last, /This is a rewrite/);
   assert.match(last, /assignment pages need 19\+ images/, 'the earlier tip went with the rewrite');
   assert.match(last, /do not ask for a different or extra detail/);
+});
+
+/** A system-prompt-recording stand-in AI whose answer can be changed between calls. */
+function recordingAi(first: unknown): { systems: string[]; set: (a: unknown) => void } {
+  const systems: string[] = [];
+  let answer = first;
+  const standIn = {
+    ...app.providers.text,
+    id: 'standin',
+    isConfigured: async () => true,
+    model: () => 'stand-in-model',
+    generateStructured: async (req: { schema: { parse: (x: unknown) => unknown }; system: string }) => {
+      systems.push(req.system);
+      return { data: req.schema.parse(answer), usage: { inputTokens: 10, outputTokens: 10, images: null }, model: 'stand-in-model', servedByFallback: false };
+    },
+  } as unknown as TextProviderLike;
+  (app as unknown as { providers: { text: TextProviderLike } }).providers = { ...app.providers, text: standIn };
+  return { systems, set: (a) => { answer = a; } };
+}
+
+/** A version that failed QA on one check, sitting in a batch for review. */
+function failedQaItem(): { itemId: string; versionId: string } {
+  const { version } = createProduct(app, { productType: 'word-search', params: { puzzles: 1 } });
+  app.db.run("UPDATE product_versions SET status = 'qa_failed', qa_status = 'failed' WHERE id = ?", version.id);
+  const now = new Date().toISOString();
+  app.db.insert('qa_runs', { id: `qar_${version.id}`, version_id: version.id, kind: 'deliverable', status: 'failed', hard_failures: 1, warnings: 0, started_at: now, finished_at: now });
+  app.db.insert('qa_results', { id: `qrs_${version.id}a`, qa_run_id: `qar_${version.id}`, check_code: 'layout_overflow', severity: 'hard', passed: 0, message: '4 element(s) have clipped or overflowing content', details: '{}' });
+  app.db.insert('qa_results', { id: `qrs_${version.id}b`, qa_run_id: `qar_${version.id}`, check_code: 'spelling', severity: 'warning', passed: 1, message: 'ok', details: '{}' });
+  const batch = createBatch(app, 'Retry tips', 'manual');
+  addToBatch(app, batch, version.id);
+  return { itemId: app.db.value<string>('SELECT id FROM approval_items WHERE version_id = ?', version.id)!, versionId: version.id };
+}
+
+test('Reject popup: a retry is judged against the tip from the last refusal on that version, within 30 minutes (owner, 2026-12-26)', async () => {
+  const ai = recordingAi({ intelligible: true, usable: false, tip: 'Which part is missing content? e.g. the cover page is blank.' });
+  const a = failedQaItem();
+  await assert.rejects(submitWithReason(app, { action: 'decision', itemId: a.itemId, decision: 'rejected', notes: 'There is no content, there should be.' }), /cover page is blank/);
+  assert.doesNotMatch(ai.systems[0]!, /This is a rewrite/, 'the first try is judged as before');
+
+  // Second try on the same item: the AI sees what it asked for last time.
+  ai.set(PASS);
+  await submitWithReason(app, { action: 'decision', itemId: a.itemId, decision: 'rejected', notes: 'The cover page and every page after it are blank.' });
+  assert.match(ai.systems[1]!, /This is a rewrite/);
+  assert.match(ai.systems[1]!, /cover page is blank/);
+  assert.equal(app.db.value('SELECT status FROM product_versions WHERE id = ?', a.versionId), 'rejected');
+
+  // Another version never gets someone else's tip.
+  const b = failedQaItem();
+  ai.set({ intelligible: true, usable: false, tip: 'Which part? e.g. the word list on page 2.' });
+  await assert.rejects(submitWithReason(app, { action: 'decision', itemId: b.itemId, decision: 'rejected', notes: 'make it better' }));
+  assert.doesNotMatch(ai.systems[2]!, /This is a rewrite/);
+
+  // A refusal older than 30 minutes is a fresh start.
+  app.db.run("UPDATE audit_events SET at = '2000-01-01T00:00:00.000Z' WHERE action = 'reason.refused' AND entity_id = ?", b.versionId);
+  await assert.rejects(submitWithReason(app, { action: 'decision', itemId: b.itemId, decision: 'rejected', notes: 'make it better please' }));
+  assert.doesNotMatch(ai.systems[3]!, /This is a rewrite/);
+});
+
+test('the AI sees the failed QA checks, and the whole product counts as a part (owner, 2026-12-26)', async () => {
+  const ai = recordingAi(PASS);
+  const a = failedQaItem();
+  await submitWithReason(app, { action: 'decision', itemId: a.itemId, decision: 'rejected', notes: 'Fix the QA check' });
+  const s = ai.systems[0]!;
+  assert.match(s, /failed these automatic QA checks/);
+  assert.match(s, /layout_overflow \(failed\): 4 element\(s\) have clipped or overflowing content/);
+  assert.doesNotMatch(s, /- spelling/, 'passed checks are not listed');
+  assert.match(s, /"fix the QA check"/);
+  assert.match(s, /The whole product counts as a part/);
+
+  // A note with no QA failures behind it gets no QA list.
+  await checkReason(app, 'the whole PDF is blank', 'rejected', {});
+  assert.doesNotMatch(ai.systems.at(-1)!, /failed these automatic QA checks/);
 });
 
 test('suggestion dismissals keep their own exemption; product notes keep the strict rule', async () => {

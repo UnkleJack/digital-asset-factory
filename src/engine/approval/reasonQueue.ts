@@ -10,7 +10,7 @@ import { audit } from '../../logging/logger.ts';
 import { quickCheckMode } from '../generation/service.ts';
 import { addReviewNote, addLesson, updateLesson, maybeDigest } from '../generation/notes.ts';
 import { decide, type Decision } from './service.ts';
-import { checkReason, type ReasonKind, type BoxHint } from './reasonCheck.ts';
+import { checkReason, type ReasonKind, type BoxHint, type QaFailure } from './reasonCheck.ts';
 import { discardBoxes, whereOnPage } from './reviewBoxes.ts';
 import { reworkRegenerate, variationForReview, type VariationRequest } from './workbench.ts';
 import { decideRecommendation, getRecommendation } from '../analytics/service.ts';
@@ -63,7 +63,7 @@ function targetOf(a: ReasonAction): string | null {
 }
 
 /** Product title and type, and any boxes drawn with the note, so the check knows what the note is about. */
-function contextOf(app: AppContext, a: ReasonAction): { title?: string; productType?: string; boxes?: BoxHint[] } {
+function contextOf(app: AppContext, a: ReasonAction): { title?: string; productType?: string; boxes?: BoxHint[]; qaFailures?: QaFailure[] } {
   const boxes = a.action === 'decision' && a.boxIds?.length
     ? app.db.all<{ page: number; x: number; y: number; w: number; h: number }>('SELECT page, x, y, w, h FROM review_boxes WHERE id IN (SELECT value FROM json_each(?)) ORDER BY page', JSON.stringify(a.boxIds)).map((b) => ({ page: b.page, where: whereOnPage(b) }))
     : [];
@@ -75,7 +75,34 @@ function contextOf(app: AppContext, a: ReasonAction): { title?: string; productT
     : a.action === 'variation' ? app.db.value<string>('SELECT current_version_id FROM products WHERE id = ?', a.productId) : undefined;
   if (!versionId) return withBoxes({});
   const r = app.db.get<{ title: string; product_type: string }>('SELECT p.title, p.product_type FROM product_versions v JOIN products p ON p.id = v.product_id WHERE v.id = ?', versionId);
-  return withBoxes(r ? { title: r.title, productType: r.product_type } : {});
+  const qaFailures = a.action === 'variation' ? [] : failedQaChecks(app, versionId);
+  return withBoxes({ ...(r ? { title: r.title, productType: r.product_type } : {}), ...(qaFailures.length ? { qaFailures } : {}) });
+}
+
+/** The checks the version failed in its latest QA run of each kind, worst first. */
+function failedQaChecks(app: AppContext, versionId: string): QaFailure[] {
+  return app.db.all<{ check_code: string; severity: string; message: string }>(
+    `SELECT r.check_code, r.severity, r.message FROM qa_results r JOIN qa_runs q ON q.id = r.qa_run_id
+      WHERE q.version_id = ? AND r.passed = 0 AND q.started_at = (SELECT max(q2.started_at) FROM qa_runs q2 WHERE q2.version_id = q.version_id AND q2.kind = q.kind)
+      ORDER BY r.severity = 'hard' DESC, r.check_code LIMIT 10`, versionId,
+  ).map((x) => ({ check: x.check_code, severity: x.severity, message: x.message }));
+}
+
+/** How long a refusal in a popup counts as "last time" for the next try on the same version. */
+const RETRY_WINDOW_MS = 30 * 60 * 1000;
+
+/**
+ * The tip the AI gave when a note on this version was refused in a popup in the last 30 minutes (owner, 2026-12-26).
+ * The 2026-12-11 rule (a rewrite that answers the tip passes) only reached Send again on the waiting-notes list; the
+ * Reject, Return for revision and Regenerate popups judged every retry from scratch, so each retry got a new ask.
+ */
+function recentPopupTip(app: AppContext, versionId: string | null): string | undefined {
+  if (!versionId) return undefined;
+  const since = new Date(Date.now() - RETRY_WINDOW_MS).toISOString();
+  const row = app.db.get<{ details: string }>("SELECT details FROM audit_events WHERE action = 'reason.refused' AND entity_type = 'version' AND entity_id = ? AND at >= ? ORDER BY at DESC LIMIT 1", versionId, since);
+  if (!row) return undefined;
+  const d = json<{ message?: string }>(row.details, {});
+  return d.message?.trim() || undefined;
 }
 
 /** Checks that what the note is attached to exists, so a queued note can't point at nothing. */
@@ -114,10 +141,13 @@ export async function submitWithReason<T = unknown>(app: AppContext, a: ReasonAc
     throw conflict('A dismissal of this suggestion is already waiting for the AI to check its reason.');
   }
   const ctx = contextOf(app, a);
-  const v = await checkReason(app, textOf(a), kindOf(a), ctx);
+  const versionId = a.action === 'decision' ? app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', a.itemId) ?? null : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : null;
+  // A retry after a refusal in a popup is judged against the tip the AI gave last time, like Send again.
+  const earlierTip = recentPopupTip(app, versionId);
+  const v = await checkReason(app, textOf(a), kindOf(a), { ...ctx, ...(earlierTip ? { earlierTip } : {}) });
   if (v.status === 'refused') {
-    // Kept so Start over's "why it kept failing" list can show it (owner, 2026-12-14). Nothing else reads it.
-    const versionId = a.action === 'decision' ? app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', a.itemId) : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : null;
+    // Kept so Start over's "why it kept failing" list can show it (owner, 2026-12-14), and so the next try in the popup
+    // is judged against this tip (recentPopupTip).
     if (versionId) audit(app.db, 'user', 'reason.refused', 'version', versionId, { kind: kindOf(a), text: textOf(a).trim().slice(0, 2000), message: v.message });
     throw validation(v.message, [{ field: 'notes', message: v.message }]);
   }
