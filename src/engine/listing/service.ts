@@ -184,7 +184,7 @@ export async function prepareListings(app: AppContext, versionId: string, market
         schema: ListingCopy,
         system: `${AI_SYSTEM_BASE}\n- Describe the product honestly. Never claim it is a bestseller, popular, award-winning, or guaranteed to produce results.\n- State clearly that it is a digital download and no physical item ships.${ctx.licenseTier && ctx.licenseTier !== 'personal' ? `\n- Say plainly that it comes with a ${ctx.licenseTier} use license (the license file is included in the download). Do not describe what the license allows beyond that.` : ''}\n- Do not mention AI or how the item was made.`,
         prompt: `Write a ${m === 'generic' ? 'web shop' : m} listing for a digital product.
-Product title: ${product.title}
+Product title: ${ctx.title}
 Type: ${def.name}. Paper: ${ctx.paper.size} ${ctx.paper.orientation}.
 Audience: ${ctx.audience?.name ?? 'general adults'}. Theme: ${ctx.theme?.name ?? 'none'}.
 Features: ${hints.features.join('; ')}
@@ -198,7 +198,7 @@ Constraints: title at most ${rules.titleMax} characters and front-loaded with th
       copy = r.data;
       provenance = r.provenance;
     } else {
-      copy = deterministicCopy(product.title, hints, rules, def.name, ctx.licenseTier);
+      copy = deterministicCopy(ctx.title, hints, rules, def.name, ctx.licenseTier);
       provenance = { generator: 'deterministic', library: 'listing-template@1', note: mode.reason };
     }
     const notes: string[] = [];

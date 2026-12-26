@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import { buyerTitle } from '../../core/titles.ts';
 import { zipSync, strToU8 } from 'fflate';
 import type { AppContext } from '../../app/context.ts';
 import { productType } from '../producttypes/registry.ts';
@@ -147,7 +148,7 @@ export async function rebuildListingImages(app: AppContext, versionId: string): 
   if (!previews.length) return 0;
   const pdf = app.assets.forVersion(versionId, 'deliverable').find((a) => a.kind === 'pdf');
   const hints = def.listingHints(ctx, version.content);
-  const images = await listingImages(app, ctx, product.title, hints, previews, pdf?.page_count ?? previews.length, listingImageTarget(app));
+  const images = await listingImages(app, ctx, ctx.title, hints, previews, pdf?.page_count ?? previews.length, listingImageTarget(app));
   app.assets.removeVersionRole(versionId, ['listing_image']);
   writeListingImages(app, app.assets.versionDir(version.id), product.id, versionId, images);
   return images.length;
@@ -171,7 +172,7 @@ export async function packageVersion(app: AppContext, versionId: string): Promis
   const { text: licenseText, settingsKey } = licenseTextFor(app, tier, year);
   const license = app.assets.write(`${dir}/LICENSE.txt`, licenseText, { productId: product.id, versionId, kind: 'license', role: 'deliverable', mime: 'text/plain', provenance: { generator: 'license-template', settingsKey, tier, year, textSha: sha256(licenseText) } });
   // Every PDF ends with the license and how-to-use page, so a buyer who keeps only the PDF still has the terms.
-  await appendLicensePage(app, ctx, rendered, product.title, licenseText, hints.usage);
+  await appendLicensePage(app, ctx, rendered, ctx.title, licenseText, hints.usage);
   const existing = app.assets.forVersion(versionId, 'deliverable').filter((a) => !PACKAGE_KINDS.has(a.kind));
   const pdf = existing.find((a) => a.kind === 'pdf')!;
 
@@ -185,13 +186,13 @@ export async function packageVersion(app: AppContext, versionId: string): Promis
     for (const m of (spec.params as { members: { versionId: string; productId: string }[] }).members) {
       const mp = getProduct(app.db, m.productId);
       for (const a of app.assets.forVersion(m.versionId, 'deliverable').filter((x) => !PACKAGE_KINDS.has(x.kind))) {
-        fileList.push({ name: `${mp.slug}/${basename(a.rel_path)}`, detail: mp.title, data: app.assets.read(a), zipPath: `${mp.slug}/${basename(a.rel_path)}` });
+        fileList.push({ name: `${mp.slug}/${basename(a.rel_path)}`, detail: buyerTitle(mp.title), data: app.assets.read(a), zipPath: `${mp.slug}/${basename(a.rel_path)}` });
       }
     }
   }
-  const instructions = instructionsText(ctx, product.title, hints, [...fileList.map((f) => ({ name: f.name, detail: f.detail })), { name: 'LICENSE.txt', detail: 'usage terms' }]);
+  const instructions = instructionsText(ctx, ctx.title, hints, [...fileList.map((f) => ({ name: f.name, detail: f.detail })), { name: 'LICENSE.txt', detail: 'usage terms' }]);
   const howTo = app.assets.write(`${dir}/HOW-TO-USE.txt`, instructions, { productId: product.id, versionId, kind: 'instructions', role: 'deliverable', mime: 'text/plain', provenance: { generator: 'instructions-template@1' } });
-  const manifestTxt = [`${product.title} — file list`, '', ...fileList.map((f) => `${sha256(f.data).slice(0, 16)}  ${f.zipPath}`), `${license.sha256.slice(0, 16)}  LICENSE.txt`, `${howTo.sha256.slice(0, 16)}  HOW-TO-USE.txt`, ''].join('\n');
+  const manifestTxt = [`${ctx.title} — file list`, '', ...fileList.map((f) => `${sha256(f.data).slice(0, 16)}  ${f.zipPath}`), `${license.sha256.slice(0, 16)}  LICENSE.txt`, `${howTo.sha256.slice(0, 16)}  HOW-TO-USE.txt`, ''].join('\n');
   const entries: Record<string, [Uint8Array, { mtime: Date }]> = {};
   for (const f of fileList) entries[f.zipPath] = [f.data, { mtime: ZIP_MTIME }];
   entries['LICENSE.txt'] = [strToU8(licenseText), { mtime: ZIP_MTIME }];
@@ -201,15 +202,15 @@ export async function packageVersion(app: AppContext, versionId: string): Promis
   app.assets.write(`${dir}/${product.slug}.zip`, zip, { productId: product.id, versionId, kind: 'package_zip', role: 'deliverable', mime: 'application/zip', provenance: { generator: 'fflate', entries: Object.keys(entries) } });
 
   const previews = app.assets.forVersion(versionId, 'preview');
-  const images = await listingImages(app, ctx, product.title, hints, previews, pdf.page_count ?? 0, listingImageTarget(app));
+  const images = await listingImages(app, ctx, ctx.title, hints, previews, pdf.page_count ?? 0, listingImageTarget(app));
   writeListingImages(app, dir, product.id, versionId, images);
 
   // The marketing kit: pins and text for promoting the product. Kept as internal files, so it is never part of the download.
   const paperLabel = PAPER_LABEL[ctx.paper.size];
-  const marketing: MarketingInput = { title: product.title, shopName: ctx.shopName, slug: product.slug, features: hints.features, included: hints.included, usage: hints.usage, keywords: hints.keywords, pageCount: pdf.page_count ?? 0, paperLabel, previewCount: previews.length };
+  const marketing: MarketingInput = { title: ctx.title, shopName: ctx.shopName, slug: product.slug, features: hints.features, included: hints.included, usage: hints.usage, keywords: hints.keywords, pageCount: pdf.page_count ?? 0, paperLabel, previewCount: previews.length };
   const [pa, pb] = PAPER_SIZES_MM[ctx.paper.size];
   const pinRatio = ctx.paper.orientation === 'landscape' ? pa / pb : pb / pa;
-  const pins = await pinImages(app, ctx, product.title, hints, previews, pinRatio, pdf.page_count ?? 0, paperLabel);
+  const pins = await pinImages(app, ctx, ctx.title, hints, previews, pinRatio, pdf.page_count ?? 0, paperLabel);
   pins.forEach((png, i) => app.assets.write(`${dir}/marketing/pin-${i + 1}.png`, png, { productId: product.id, versionId, kind: 'marketing_pin', role: 'internal', mime: 'image/png', widthPx: 1000, heightPx: 1500, pageIndex: i, provenance: { generator: 'marketing-pin@1', chrome: true, source: 'page previews' } }));
   for (const [name, text] of [['pinterest-copy.txt', pinterestCopy(marketing)], ['launch-email.txt', launchEmail(marketing)], ['social-and-video.txt', socialAndVideo(marketing)]] as const) {
     app.assets.write(`${dir}/marketing/${name}`, text, { productId: product.id, versionId, kind: 'marketing_text', role: 'internal', mime: 'text/plain', provenance: { generator: 'marketing-text@1' } });

@@ -1,4 +1,5 @@
 import { loadModelFile } from '../models/service.ts';
+import { buyerTitle } from '../../core/titles.ts';
 import type { AppContext } from '../../app/context.ts';
 import { productType } from '../producttypes/registry.ts';
 import type { TypeContext } from '../producttypes/types.ts';
@@ -96,7 +97,7 @@ export function versionContext(app: AppContext, versionId: string): { version: V
   const version = getVersion(app.db, versionId);
   const product = getProduct(app.db, version.product_id);
   const spec = getSpec(app.db, version.spec_id);
-  return { version, product, spec, ctx: buildContextFromSpec(app, spec, product.title, version.revision_notes) };
+  return { version, product, spec, ctx: buildContextFromSpec(app, spec, buyerTitle(product.title), version.revision_notes) };
 }
 
 export function createProduct(app: AppContext, input: CreateProductInput, actor: AuditActor = 'user'): { product: ProductRow; version: VersionRow; spec: SpecRow } {
