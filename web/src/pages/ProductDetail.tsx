@@ -302,8 +302,23 @@ function DesignEditor({ version, spec, onClose, onDone }: { version: any; spec: 
         <label className="f">Orientation<select value={paper.orientation} onChange={(e) => setPaper({ ...paper, orientation: e.target.value })}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
         <label className="check"><input type="checkbox" checked={paper.grayscale} onChange={(e) => setPaper({ ...paper, grayscale: e.target.checked })} />Ink-saver grayscale</label>
       </div>
-      {ds && <img src={`/api/design-systems/${ds}/preview.png`} alt="Design preview" style={{ width: 200, marginTop: 12, border: '1px solid var(--border)', borderRadius: 6 }} />}
+      <LookPreview versionId={version.id} ds={ds} paper={paper} />
     </Modal>
+  );
+}
+
+// Change design or paper's live preview (owner, 2026-12-26): this product's own first page, redrawn whenever the design,
+// paper, orientation or ink-saver changes. It used to show a stock habit-tracker sample of the design only.
+function LookPreview({ versionId, ds, paper }: { versionId: string; ds: string; paper: { size: string; orientation: string; grayscale: boolean } }) {
+  const src = `/api/versions/${versionId}/look-preview.png?${new URLSearchParams({ ds: ds ?? '', size: paper.size, orientation: paper.orientation, grayscale: paper.grayscale ? '1' : '0' })}`;
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const loading = loaded !== src && failed !== src;
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div className="small muted" style={{ marginBottom: 4 }}>{loading ? <><span className="spinner" /> Drawing the first page with these choices…</> : failed === src ? 'The preview could not be drawn. Re-render still works.' : 'First page with these choices (preview only, nothing is saved)'}</div>
+      {failed !== src && <img src={src} alt="First page with the chosen design and paper" onLoad={() => setLoaded(src)} onError={() => setFailed(src)} style={{ maxWidth: paper.orientation === 'landscape' ? 320 : 220, maxHeight: 320, border: '1px solid var(--border)', borderRadius: 6, opacity: loading ? 0.5 : 1 }} />}
+    </div>
   );
 }
 
