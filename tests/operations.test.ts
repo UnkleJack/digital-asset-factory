@@ -1,6 +1,8 @@
 import { test, after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { unzipSync } from 'fflate';
+import { strFromU8, unzipSync } from 'fflate';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { buyerTitle, variationTitle } from '../src/core/titles.ts';
 import { bootstrap, type App } from '../src/app/bootstrap.ts';
 import { MemorySecretStore } from '../src/config/secrets.ts';
 import { createWorker } from '../src/jobs/handlers.ts';
@@ -15,7 +17,7 @@ import { createBundle, checkBundleMembers, createVariation } from '../src/engine
 import { recordManualPublication } from '../src/engine/publishing/service.ts';
 import { decide } from '../src/engine/approval/service.ts';
 import { createBatch, addToBatch } from '../src/engine/approval/batches.ts';
-import { getVersion, listingsForVersion } from '../src/db/repos.ts';
+import { getProduct, getVersion, listingsForVersion } from '../src/db/repos.ts';
 import type { Worker } from '../src/jobs/worker.ts';
 import { mockServer, anthropicMessage } from './mockServers.ts';
 import { tempDir, idle } from './helpers.ts';
@@ -221,6 +223,42 @@ test('bundles include member files; variations must change a real axis', async (
   await idle(app);
   assert.equal(getVersion(app.db, v.versionId).status, 'ready');
   assert.ok(app.db.get("SELECT 1 FROM product_relationships WHERE from_product_id = ? AND kind = 'variation_of'", v.productId));
+
+  // The "(design, paper variation)" label is for the owner's screens. Nothing a buyer gets carries it (owner, 2026-12-25).
+  assert.match(getProduct(app.db, v.productId).title, / \(design, paper variation\)$/, 'the back office still tells them apart');
+  const files = app.assets.forVersion(v.versionId);
+  const vZip = unzipSync(app.assets.read(files.find((a) => a.kind === 'package_zip')!));
+  const pdfText = async (bytes: Uint8Array) => {
+    const doc = await getDocument({ data: new Uint8Array(bytes) }).promise;
+    const parts: string[] = [((await doc.getMetadata()).info as { Title?: string }).Title ?? ''];
+    for (let i = 1; i <= doc.numPages; i++) parts.push((await (await doc.getPage(i)).getTextContent()).items.map((t) => ('str' in t ? t.str : '')).join(' '));
+    return parts.join('\n');
+  };
+  const buyerText = [
+    ...Object.entries(vZip).filter(([k]) => k.endsWith('.txt')).map(([, d]) => strFromU8(d)),
+    ...files.filter((a) => a.kind === 'marketing_text').map((a) => app.assets.read(a).toString('utf8')),
+    ...app.db.all<{ title: string; description: string }>('SELECT title, description FROM listings WHERE version_id = ?', v.versionId).flatMap((l) => [l.title, l.description]),
+    await pdfText(app.assets.read(files.find((a) => a.kind === 'pdf' && a.role === 'deliverable')!)),
+  ];
+  assert.ok(buyerText.length >= 7);
+  for (const t of buyerText) assert.doesNotMatch(t, /variation\)/);
+  // Nor does a pack that contains the variation.
+  app.db.update('product_versions', v.versionId, { status: 'approved' });
+  const b2 = createBundle(app, { productIds: [p2.product.id, v.productId], title: 'Office Bundle', marketplaces: ['etsy'] });
+  await idle(app);
+  const b2Files = app.assets.forVersion(b2.versionId);
+  assert.doesNotMatch(await pdfText(app.assets.read(b2Files.find((a) => a.kind === 'pdf' && a.role === 'deliverable')!)), /variation\)/);
+  assert.doesNotMatch(app.assets.read(b2Files.find((a) => a.kind === 'instructions')!).toString('utf8'), /variation\)/);
+});
+
+test('only the variation label is taken off a title', () => {
+  assert.equal(buyerTitle('Assignment Tracker (design variation)'), 'Assignment Tracker');
+  assert.equal(buyerTitle('Coloring Pages (audience, theme, paper variation)'), 'Coloring Pages');
+  assert.equal(buyerTitle('Tracker (design variation) (AI note variation)'), 'Tracker', 'a variation of a variation');
+  for (const mine of ['Weekly Planner (A4)', 'Theme and Variation Music Log', 'Planner (blue variation)']) assert.equal(buyerTitle(mine), mine);
+  const long = variationTitle('Word '.repeat(24).trim(), ['design', 'paper']);
+  assert.ok(long.length <= 120);
+  assert.doesNotMatch(buyerTitle(long), /variation/, 'a long title is shortened, not the label');
 });
 
 test('fonts can be chosen per product: a matching design system is reused or created, renders, and drives variations', async () => {

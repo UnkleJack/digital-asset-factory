@@ -1,4 +1,5 @@
 import type { AppContext } from '../../app/context.ts';
+import { variationTitle, type VariationAxis } from '../../core/titles.ts';
 import { createProduct, contentSignature } from '../specification/service.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
 import { getProduct, getVersion, getSpec, updateVersion } from '../../db/repos.ts';
@@ -88,7 +89,7 @@ export function createVariation(app: AppContext, productId: string, input: { axe
   const ax = input.fonts ? { ...input.axes, designSystemId: designSystemWithFonts(app, input.axes.designSystemId ?? spec.design_system_id, input.fonts, actor) } : input.axes;
   const paper = { ...spec.paper, ...(ax.paper ?? {}) };
   const params = { ...spec.params, ...(ax.params ?? {}) };
-  const changed: string[] = [];
+  const changed: VariationAxis[] = [];
   if (ax.designSystemId && ax.designSystemId !== spec.design_system_id) changed.push('design');
   if (ax.audienceId !== undefined && ax.audienceId !== spec.audience_id) changed.push('audience');
   if (ax.themeId !== undefined && ax.themeId !== spec.theme_id) changed.push('theme');
@@ -122,7 +123,7 @@ export function createVariation(app: AppContext, productId: string, input: { axe
     brief: spec.brief, briefFields: spec.brief_fields, licenseTier: ax.licenseTier ?? spec.license_tier,
   }, actor);
   if (product.title === src.title) {
-    app.db.update('products', product.id, { title: `${src.title} (${changed.join(', ')} variation)`.slice(0, 120) });
+    app.db.update('products', product.id, { title: variationTitle(src.title, changed) });
   }
   if (words !== undefined) {
     const vSpec = getSpec(app.db, version.spec_id);

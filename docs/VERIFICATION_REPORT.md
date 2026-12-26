@@ -8,7 +8,7 @@ This file is written by the app from its own code, the docs it checks and the la
 
 | | |
 | --- | --- |
-| Tests | all passed: 518 passed, 0 failed, 4 skipped of 522; type check clean. Run on 2026-12-21 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
+| Tests | all passed: 518 passed, 0 failed, 4 skipped of 522; type check clean. Run on 2026-12-21 on Linux (a cloud session), Node 26.15.1. The code has changed since that run, so run `npm run verify` again before trusting it. |
 | Docs checked | 73 current docs, 1123 statements looked at |
 | Docs that disagree with the code | 3 findings, 3 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
@@ -24,7 +24,7 @@ Recorded 2026-12-21T10:02:57.200Z on Linux (a cloud session) with Node 26.15.1, 
 
 Type check (`npm run typecheck`): no errors.
 
-Those results are for exactly this code.
+**The code has changed since then.** Run `npm run verify` to bring this section up to date.
 
 ## Docs against the code
 

@@ -1,4 +1,5 @@
 import type { AppContext } from '../../app/context.ts';
+import { buyerTitle } from '../../core/titles.ts';
 import type { AuditActor } from '../../logging/logger.ts';
 import { audit } from '../../logging/logger.ts';
 import { conflict, notFound, validation } from '../../core/errors.ts';
@@ -92,7 +93,7 @@ export function pinQueue(app: AppContext, filter: PinFilter = 'waiting'): Queued
     const posts = new Map(app.db.all<{ pin_no: number; listing_id: string; board: string; link: string; pin_url: string | null; posted_at: string }>('SELECT * FROM pin_posts WHERE version_id = ?', versionId).map((p) => [p.pin_no, p]));
     const category = hasProductType(first.product_type) ? productType(first.product_type).category : '';
     const pins: QueuedPin[] = assets.map(({ id, pinNo }) => {
-      const c = copy.pins[pinNo - 1] ?? { title: first.title.slice(0, 100), description: '', tracking: `?utm_source=pinterest&utm_medium=pin&utm_campaign=pin-${pinNo}` };
+      const c = copy.pins[pinNo - 1] ?? { title: buyerTitle(first.title).slice(0, 100), description: '', tracking: `?utm_source=pinterest&utm_medium=pin&utm_campaign=pin-${pinNo}` };
       const p = posts.get(pinNo);
       return {
         pinNo, assetId: id, title: c.title, description: c.description,
