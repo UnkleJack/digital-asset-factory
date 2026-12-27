@@ -661,6 +661,17 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .nav a.btn.nav-new:hover { background: var(--primary); color: var(--primary-ink); filter: brightness(1.1); }
 .nav-fold { width: 100%; background: transparent; border: 0; border-radius: 6px; justify-content: flex-start; cursor: pointer; }
 .nav-fold:disabled { opacity: 1; cursor: default; }
+/* A short laptop window: tighten the menu so the Backstage heading isn't cut off by Log off. */
+@media (max-height: 880px) and (min-width: 761px) {
+  .sidebar { padding-top: 12px; }
+  .sidebar a:not(.btn), .sidebar .nav-fold { padding-top: 5px; padding-bottom: 5px; }
+  .sidebar .nav-section { padding-top: 10px; padding-bottom: 3px; }
+  .sidebar .btn.nav-new { margin-bottom: 6px; }
+}
+@media (max-height: 800px) and (min-width: 761px) {
+  .sidebar a:not(.btn), .sidebar .nav-fold { padding-top: 4px; padding-bottom: 4px; }
+  .sidebar .nav-section { padding-top: 7px; padding-bottom: 1px; }
+}
 .menu-bar { display: none; }
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
