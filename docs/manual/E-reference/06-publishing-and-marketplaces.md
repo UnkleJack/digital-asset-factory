@@ -6,20 +6,20 @@
 
 | Marketplace | Direct posting? | What you do |
 | --- | --- | --- |
-| **Etsy** | **No.** Not built (needs an approved Etsy API app, OAuth and a real-shop check). The two Etsy keys in Settings are unused. | Export package, post it yourself, **Record publication** |
+| **Etsy** | **No.** Not built (needs an approved Etsy API app, OAuth and a real-shop check). The two Etsy keys in Settings are unused. | Export package, post it yourself, **I posted it myself** |
 | **Gumroad** | A real API client exists, **never confirmed against a live account**, **off by default** | Either direct posting (after enabling) or export plus record |
 | **Generic / other shop** | No. Export-only | Export ZIP with a `catalog.csv` row |
 
 Others on the roadmap (Payhip, Whop, Sellfy, Shopify, Creative Market, Teachers Pay Teachers, Ko-fi, Podia, Bonanza) all work today only through the export package. Notion, Kindle Direct Publishing, Shopify and translations are deferred (Constitution item K).
 
 ## Gumroad direct publishing
-Switches (Settings → Integrations → Gumroad, also in Marketplaces): **Allow posting products to Gumroad from this app** (off by default), **Post automatically when I approve a batch item** (off), **Publish immediately** (on; off makes drafts). Each file is uploaded, then the product is created with title, price, tags and description, then enabled. Cover images cannot be set through the API. Test the token with **Test token** (read-only). **Pull sales now** imports the last 90 days of sales into Sales, once per sale id.
+Switches (Settings → Integrations → Gumroad, also in Marketplaces): **Allow posting products to Gumroad from this app** (off by default), **Post automatically when I approve something in Review** (off), **Publish immediately** (on; off makes drafts). Each file is uploaded, then the product is created with title, price, tags and description, then enabled. Cover images cannot be set through the API. Test the token with **Test token** (read-only). **Pull sales now** imports the last 90 days of sales into Sales, once per sale id.
 
 ## The approval gate
 Export, publish and record all need a valid, non-withdrawn approval whose fingerprint (a hash of the files, listing text and marketplace) matches now, **and** any QA warnings accepted. Otherwise it says the listing changed since you approved it, or was never approved, and to approve it in Review first.
 
 ## Unknown outcomes
-A timeout or server error while creating a Gumroad product sets the listing to **Needs reconciliation** and is **never retried automatically**. You check the marketplace, then **It IS live** (with the address) or **It was NOT published**. This makes duplicates impossible.
+A timeout or server error while creating a Gumroad product sets the listing to **Needs reconciliation** and is **never retried automatically**. You check the marketplace, then press **Did it go up?** and answer **It's live** (with the address) or **It isn't there**. This makes duplicates impossible.
 
 ## Listing rules and fees
 Default Etsy rules: title 10 to 140 characters; description at least 150; 13 tags of at most 20 characters; 1 to 10 images; 5 files of at most 20 MB; minimum price 20 cents. Some could not be confirmed from Etsy's pages (you can edit them).

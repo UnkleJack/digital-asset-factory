@@ -1,6 +1,6 @@
 # Lesson 12: Export or publish a finished product
 
-**Verification:** Export package, the two direct-publish refusals, a wrong-site link and Record publication were exercised live (VERIFIED). **Gumroad direct posting was NOT run** and has never been proven against a live account (NOT VERIFIED). No real listing was created.
+**Verification:** Export package, the two direct-publish refusals, a wrong-site link and **I posted it myself** were exercised live (VERIFIED). **Gumroad direct posting was NOT run** and has never been proven against a live account (NOT VERIFIED). No real listing was created.
 
 ## Learning objective
 Get an approved product onto a marketplace and make Foundry remember it.

@@ -11,7 +11,7 @@ Every few days the app searches the web for what is selling on the platforms you
 To feed Stage 1 (Research) with ideas backed by evidence, without you browsing marketplaces by hand.
 
 ## 3. When to use it
-Weekly, to read the result and press **Save to Research** on ideas you like. Use [Ideas](04-research-and-opportunities.md) for ideas you already have.
+Weekly, to read the result and press **Save to Ideas** on ideas you like. Use [Ideas](04-research-and-opportunities.md) for ideas you already have.
 
 ## 4. Before you begin
 It needs three things, listed on the screen under **Before the first run**:
@@ -26,7 +26,7 @@ It needs three things, listed on the screen under **Before the first run**:
 - **Checks before searching:** a digest checks that email is set up before it spends any searches, and stops early if no search site answers its first search (or two in a row later on).
 - **What to research** (press **Save** in the card corner): automatic sending on/off, every N days, send-to address, ideas to brainstorm, searches per platform, monthly cap, **Platforms to scan** (chips: etsy, gumroad, creative market, teachers pay teachers and others; up to 15), **Your taste** (what you like or never want; critique scores ideas against it), **Competitor shops** (platform, web address starting with http, optional name and **Family**, then **Add**).
 - **Competitor families:** the aim is about 12 shops per family. A digest looks at 10 shops and moves on through the list next time.
-- **Past digests:** each row has date, trigger, searches used and status (sent, failed, running). **Open** shows: what is selling per platform, competitor strengths and gaps, and proposed ideas with **Save to Research**.
+- **Past digests:** each row has date, trigger, searches used and status (sent, failed, running). **Open** shows: what is selling per platform, competitor strengths and gaps, and proposed ideas with **Save to Ideas**.
 
 **Honest numbers:** a number (sales, revenue) is shown only if it appears on a page the app found, with a link. Anything inferred is labelled "AI inference". Many platforms publish no seller sales, so some digests have few hard numbers. That is honest, not a bug.
 
@@ -36,7 +36,7 @@ It needs three things, listed on the screen under **Before the first run**:
 3. Pick platforms. Write **Your taste**.
 4. Add competitor shops.
 5. Press **Save**, then **Run a digest now**.
-6. When the status becomes **sent**, press **Open**, read it, and press **Save to Research** on ideas you like.
+6. When the status becomes **sent**, press **Open**, read it, and press **Save to Ideas** on ideas you like.
 
 > **Consequence:** each run uses search credits and AI calls. Keep the monthly cap at or under your free allowance.
 

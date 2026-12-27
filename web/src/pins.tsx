@@ -20,7 +20,7 @@ export function PinQueue() {
       <details className="how-it-works" style={{ marginTop: 0 }}>
         <summary><b>How the Pin queue works</b></summary>
         <ul>
-          <li>Every packaged product has three pins (1000 × 1500) in its marketing kit. A product shows up here once it has a <b>live listing address</b>: press <b>Record publication</b> above after you post it, or publish it to Gumroad directly.</li>
+          <li>Every packaged product has three pins (1000 × 1500) in its marketing kit. A product shows up here once it has a <b>live listing address</b>: press <b>I posted it myself</b> above after you post it, or publish it to Gumroad directly.</li>
           <li>For each pin: <b>Download image</b>, then in Pinterest press <b>Create → Pin</b>, drop the image in, and paste the title, description and link with the <b>Copy</b> buttons. The link already has the tracking ending on it, so your shop stats show which pin brought the visit.</li>
           <li>Then press <b>Mark posted</b> here. The app only remembers that you posted it. It never posts anything to Pinterest, so the Publishing lock doesn't apply.</li>
           <li>Board names come from <Link to="/settings?tab=selling#part-pinterest">Settings → Selling → Pinterest boards</Link>. Pinterest treats the same picture with the same link posted twice as repetitive, so post each pin once.</li>

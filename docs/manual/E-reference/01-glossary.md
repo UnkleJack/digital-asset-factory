@@ -66,7 +66,7 @@ Alphabetical. Each term is also explained where it first appears. **Verification
 - **Provider.** A company that runs AI models (NVIDIA, Gemini...). Text and image providers are separate.
 - **QA.** Quality assurance: automatic checks.
 - **Rate limit.** A provider saying "too many requests". The provider is rested (default 15 minutes).
-- **Record publication.** Tell Foundry you posted a listing yourself, with its address.
+- **I posted it myself.** Tell Foundry you posted a listing yourself, with its address.
 - **Render.** Turn pages into a PDF.
 - **Fix.** The screen for what the machine stopped or you turned down (was Rework).
 

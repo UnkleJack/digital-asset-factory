@@ -72,7 +72,7 @@ While products are being made you can watch them on [Jobs log](#12-jobs-log), bu
 
 ### Weekly
 
-- Read the [emailed digest](#3-ideas) and press **Save to Research** on the ideas you like.
+- Read the [emailed digest](#3-ideas) and press **Save to Ideas** on the ideas you like.
 - Enter or import sales on [Sales](#11-sales), then press **Refresh recommendations**.
 - Make a backup: **Settings → Backups → Back up now** ([chapter 16](#backups)).
 
@@ -279,7 +279,7 @@ Click any product title anywhere in the app to open its page.
 
 **Top right**
 - **Suggest ideas with AI** opens a small window. Set **How many** (1 to 10) and an optional **Focus**, then press **Suggest**. The new ideas are labelled "AI idea". They carry no demand data, because the AI is told not to invent search volumes or sales, so add real research before you rely on them.
-- **Add opportunity** opens the idea form: Title, Product type, Audience, Theme, Search keywords (comma separated), Description, "What would make it different?" and the **Peak season months** (leave them unticked if the idea is evergreen). Press **Save**, and the new idea opens.
+- **Add an idea** opens the idea form: Title, Product type, Audience, Theme, Search keywords (comma separated), Description, "What would make it different?" and the **Peak season months** (leave them unticked if the idea is evergreen). Press **Save**, and the new idea opens.
 
 **Tabs:** Ideas, Emailed digest, Research data, How scoring works.
 
@@ -294,7 +294,7 @@ Click any product title anywhere in the app to open its page.
 ![An opened idea](images/04b-opportunity.png)
 
 **Inside an idea**
-- **Edit** opens the same form as Add opportunity.
+- **Edit** opens the same form as Add an idea.
 - **Re-score** works the score out again from the current evidence.
 - **Approve for production** marks the idea so production plans always pick it, whatever its score.
 - **Reject** marks it rejected, so plans skip it.
@@ -333,7 +333,7 @@ Click any product title anywhere in the app to open its page.
 **Past digests card.** One row per digest, with its date, what started it, how many searches it used and its status (sent, failed or running). **Open** shows the digest and **Hide** folds it away again. An opened digest has:
 1. **What's selling:** findings per platform. Each finding is marked "number checked", "cited" or "AI inference", and has source links where there are any. Gaps are listed underneath.
 2. **Competitors:** each shop's strengths (+) and gaps (−).
-3. **Ideas:** how many were brainstormed, how many survived critique and how many are proposed. Each proposed idea shows its buyer, money, prices, what to make first, risks and evidence. **Save to Research** copies the idea into the Ideas tab. **All candidates and the critique** opens the full critique of every idea.
+3. **Ideas:** how many were brainstormed, how many survived critique and how many are proposed. Each proposed idea shows its buyer, money, prices, what to make first, risks and evidence. **Save to Ideas** copies the idea into the Ideas tab. **All candidates and the critique** opens the full critique of every idea.
 
 ### Research data tab
 

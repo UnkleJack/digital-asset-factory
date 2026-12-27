@@ -22,7 +22,7 @@ A published listing (recorded in Listings & posting → Posting) to attach numbe
 - **Refresh recommendations:** looks for suggestions in your QA history, review decisions, recorded publications and sales. Each has kind, title, reasoning, evidence and confidence; **Accept** or **Dismiss** records your choice. They are suggestions only. Live, with no sales: "No recommendations yet. They need evidence."
 - **Last 12 weeks** (charts, added 2026-12-06; weeks run Monday to Sunday). Hover a week for its numbers, or open **Show as a table** under a chart.
   - **Products made and approved, per week:** bars for versions made, approved and rejected.
-  - **QA failure rate by product type:** one bar per type, with "failed of runs" beside it.
+  - **How often the checks stop each product type:** one bar per type, with "failed of runs" beside it.
   - **Orders per week, by source** and **Revenue per week, by source:** one line per source. Sources are never added together; **estimates are dashed**. A week with nothing recorded is drawn at 0.
 - **Production (last 30 days):** versions produced, average time to review-ready, estimated AI cost, failed jobs, and **review decisions** by type.
 - **Sales and engagement by source:** totals per source (marketplace API, CSV import, **Entered manually**, estimate) and metric. Below: published listings per marketplace.

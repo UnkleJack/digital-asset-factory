@@ -24,7 +24,7 @@ export function Publishing({ lock }: { lock: ReturnType<typeof usePublishingLock
         <ul>
           <li><b>Export package</b> makes a ZIP with the product files and the listing text, ready for you to upload to the marketplace yourself. It doesn't download by itself: press <b>Download</b> next to it to save the ZIP to your Downloads folder. Etsy and your own web shop are export-only, because the app has no posting code for them yet.</li>
           <li><b>Publish directly</b> posts the listing for you. Only Gumroad can do this today. It is greyed out when: Publishing is locked (top of the page); the marketplace has no posting code (Etsy, your own shop); Gumroad posting is switched off in Settings → Integrations; the listing isn't approved; or it is already published. Hover the button to see which.</li>
-          <li><b>Record publication</b> is for something you posted by hand: paste the address of the live listing, and the app marks it published (manual, not verified). It never contacts the marketplace and doesn't check the address.</li>
+          <li><b>I posted it myself</b> is for something you posted by hand: paste the address of the live listing, and the app marks it published (manual, not verified). It never contacts the marketplace. It checks that the address belongs to that shop, not that the page is live.</li>
         </ul>
       </details>
       <Async state={markets}>{(list) => (
@@ -72,7 +72,7 @@ function RecordModal({ listing, onClose, onDone }: { listing: any; onClose: () =
   const [err, setErr] = useState<string | null>(null);
   return (
     <Modal title="Tell the app it's live" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><button className="primary" onClick={async () => { try { await api(`/listings/${listing.id}/record`, { body: { externalUrl: url } }); onDone(); } catch (e) { setErr(errorText(e)); } }}>Save</button></>}>
-      <p className="small" style={{ marginTop: 0 }}>Once you've put the listing on {label(listing.marketplace)} yourself, paste its web address here. The app takes your word for it: it doesn't check that the page is live.</p>
+      <p className="small" style={{ marginTop: 0 }}>Once you've put the listing on {label(listing.marketplace)} yourself, paste its web address here. The app checks that the address belongs to that shop, but not that the page is live.</p>
       <label className="f">Web address of the listing<input value={url} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} /></label>
       {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
     </Modal>

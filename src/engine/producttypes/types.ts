@@ -181,7 +181,7 @@ export function briefClause(brief: string | undefined): string {
 
 /**
  * The reviewer's notes from the previous version, fenced like the owner's brief: the AI applies them to the wording
- * but they can't change the rules or the required output format (a note is free text typed in Batch approval).
+ * but they can't change the rules or the required output format (a note is free text typed in Review).
  */
 export const REVISION_NOTES_MAX = 2000;
 const REVISION_LINE_MAX = 300;

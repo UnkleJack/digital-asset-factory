@@ -25,7 +25,7 @@ Nothing. The test results appear once someone has run `npm run verify` and commi
 - **Product types, AI providers, Marketplaces, Backups and tests:** one row each with **Done here**, **Partly** or **Not yet** and the detail behind it.
 
 ## 6. Step-by-step
-1. Open **Catalog & checks** from the Learn group.
+1. Open **Catalog & checks** from the Backstage group.
 2. Type part of a name in **Find a product or type**.
 3. Press **Details** on a type to see its settings.
 4. Switch to **Verification report** and read **Yours to decide** first.

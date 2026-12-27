@@ -91,7 +91,7 @@ The digest is sent *from* the business Gmail *to* the address on the Digest page
 2. **Settings → Advanced → Applications**: create an application (any name; for the redirect URI you can use `http://127.0.0.1`), then press **Generate access token**.
 3. Paste it into **Gumroad access token** → Save → **Test token**. It should show your account name.
 4. Tick **Allow posting products to Gumroad from this app** → Save.
-5. Optional: tick **Post automatically when I approve a batch item**.
+5. Optional: tick **Post automatically when I approve something in Review**.
 6. Optional: untick **Publish immediately** to create drafts you switch on yourself in Gumroad.
 
 Gumroad's API can't set cover images, so add one in Gumroad if you want it.
@@ -157,7 +157,7 @@ Each digest has three parts: what's selling on each platform and where sellers f
 
 **About the numbers:** a number (sales, revenue, reviews) is only shown if it appears in the web page the app found, with a link to that page. Anything the AI inferred is labeled "AI inference". Many platforms don't publish seller sales at all, so some digests will have few hard numbers; that's honest, not a bug.
 
-Press **Save to Research** on an idea you like to turn it into an opportunity you can produce from.
+Press **Save to Ideas** on an idea you like to turn it into an opportunity you can produce from.
 
 ## 9. Sales tracking
 
@@ -208,7 +208,7 @@ Each marketplace gets direct posting one at a time, and only after the previous 
 | 11 | Bonanza | General marketplace | To check |
 | 12 | Redbubble / Zazzle / Spoonflower | Print-on-demand (physical goods) | A different model; later |
 
-Every platform already works today through the export package and **Record publication**.
+Every platform already works today through the export package and the **I posted it myself** button.
 
 ---
 
@@ -223,4 +223,4 @@ Every platform already works today through the export package and **Record publi
 - **"needs reconciliation"**: a publish request may or may not have gone through. Check the marketplace, then tell the app on the Publishing page. It never retries blindly, so you can't get duplicates.
 - **"skipped: reached today's limit"**: that provider hit its daily call limit; the next one in the order was used. Raise the limit in Settings → AI → Generation → pacing only if the provider's own free allowance is higher.
 - **The other computer shows "Remote access is turned off"**: on the hub, tick **Allow other computers**, make sure a token exists, and restart the app.
-- Logs: **Settings → Logs & audit**.
+- Logs: **Settings → System**, the Logs card.

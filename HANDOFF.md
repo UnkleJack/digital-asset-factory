@@ -8,7 +8,7 @@ It is kept short on purpose. Facts that change often (counts, test results, what
 
 ## Prompt
 
-You are continuing work on **Asset Foundry**. The suite has three parts: the production engine (**the Factory**, also called Digital Asset Factory or DAF), the back-office screens, and the arcade game **HAPPY DAFFY**. It is a local-first Node and TypeScript app (Fastify server, React screens built with Vite, SQLite). It makes printable digital products and game assets, checks them, prepares marketplace listings and export packages, and tracks what is sold. The owner approves every product in Batch approval before anything is exported or published.
+You are continuing work on **Asset Foundry**. The suite has three parts: the production engine (**the Factory**, also called Digital Asset Factory or DAF), the back-office screens, and the arcade game **HAPPY DAFFY**. It is a local-first Node and TypeScript app (Fastify server, React screens built with Vite, SQLite). It makes printable digital products and game assets, checks them, prepares marketplace listings and export packages, and tracks what is sold. The owner approves every product in Review before anything is exported or published.
 
 **Read first, in this order**
 1. [CONSTITUTION.md](CONSTITUTION.md). Names, standing rules, where things are (Article 7), current state (Article 8), what comes next and what is undecided (Article 9). Articles 1 to 6 are the owner's alone: report a problem with them, never edit them.

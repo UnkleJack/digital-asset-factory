@@ -54,7 +54,7 @@ export function Library() {
         <select value={status} onChange={(e) => update('status', e.target.value)} aria-label="Product status"><option value="active">Active</option><option value="archived">Archived</option><option value="retired">Retired</option><option value="">All</option></select>
       </div>
       <Async state={state}>{(d) => d.items.length === 0 ? (
-        <Empty title="No products here yet" action={<button className="primary" onClick={() => setCreating(true)}>Create a product</button>}>Create one directly, produce one from an opportunity in Research, or let a production plan make them.</Empty>
+        <Empty title="No products here yet" action={<button className="primary" onClick={() => setCreating(true)}>Create a product</button>}>Create one directly, make one from something on Ideas, or let a production plan make them.</Empty>
       ) : (
         <>
           <CompactList total={d.total} shown={d.items.length} onMore={state.more} noun="products">

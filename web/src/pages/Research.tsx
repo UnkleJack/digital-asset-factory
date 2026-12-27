@@ -154,7 +154,7 @@ function OpportunityForm({ onClose, onSaved, initial }: { onClose: () => void; o
     } catch (e) { setErr(errorText(e)); }
   };
   return (
-    <Modal title={initial ? 'Edit opportunity' : 'Add opportunity'} wide onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><button className="primary" onClick={save}>Save</button></>}>
+    <Modal title={initial ? 'Edit this idea' : 'Add an idea'} wide onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><button className="primary" onClick={save}>Save</button></>}>
       <div className="form">
         <label className="f">Title<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label className="f">Product type<select value={f.productType} onChange={(e) => setF({ ...f, productType: e.target.value })}><option value="">Choose…</option>{types.data?.filter((t) => t.id !== 'bundle' && !t.importOnly).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>

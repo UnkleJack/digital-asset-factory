@@ -1,6 +1,6 @@
 # Product page
 
-**Route:** `/products/:id` (click any product title) · **Verification:** tabs, files, QA and steps captured and read live (VERIFIED). **Edit content** and **Change design / paper** were NOT exercised (Walkthrough and code only).
+**Route:** `/products/:id` (click any product title) · **Verification:** tabs, files, QA and steps captured and read live (VERIFIED). **Edit the words** and **Change design / paper** were NOT exercised (Walkthrough and code only).
 
 ![Product page overview](../images/product-overview.png)
 
@@ -25,7 +25,7 @@ Have the product made (status Ready, or Failed if you are investigating).
 | Button | What it does | Consequence |
 | --- | --- | --- |
 | **Remake with a note** | Opens a window with a **Note to the AI** box. It shows on every active product. The note steers the new version's words and listing; leave it empty for a fresh try. The AI reads the note first and gives a tip if it is vague; you can send it anyway. A line under the box says what the AI can change on this kind of product: on mandalas, mazes, patterns and imports it only writes the listing (a remake with a note still draws fresh pages from a new random seed), and on no product can it change the page layout. | New version, through QA, into Review |
-| **Edit content** | Opens the visual word editor with a live preview. On products whose words the AI writes, **Ask the AI to rewrite** at the top takes a note (for example "make the weekly focus lines about fitness"); the AI rewrites the words in the form, keeps the rest, and nothing is saved until you press a Save button (**Undo the AI's rewrite** puts the old words back). **Save as new version** makes a new version, redraws, re-runs QA; when the AI rewrote the words, the version records that. | **Withdraws any approval** of the current version |
+| **Edit the words** | Opens the visual word editor with a live preview. On products whose words the AI writes, **Ask the AI to rewrite** at the top takes a note (for example "make the weekly focus lines about fitness"); the AI rewrites the words in the form, keeps the rest, and nothing is saved until you press a Save button (**Undo the AI's rewrite** puts the old words back). **Save as new version** makes a new version, redraws, re-runs QA; when the AI rewrote the words, the version records that. | **Withdraws any approval** of the current version |
 | **Change design / paper** | Pick another design system, paper, orientation or grayscale with a preview, or type how it should look in **Describe the look** and press **Suggest a look**: the AI picks a design and paper and fills in the boxes, and you change them or keep them. **Re-render as new version** keeps content, changes only the look. | New version; approval withdrawn |
 | **Make variation** | A separate product linked to this one. It must differ in design, audience, theme, paper, settings or an optional **Note to the AI** (the AI may give a tip first); a new title alone is not a variation. On products where the AI only writes the listing, a note alone doesn't count. | A variation always draws **new random art**; it keeps the brief |
 | **Bundle with…** | Opens Build a pack with this product ticked | Hidden on packs |
