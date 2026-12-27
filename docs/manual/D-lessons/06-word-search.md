@@ -15,7 +15,7 @@ The running app. No AI key.
 1. New product → **Kids Activities** → **Word search puzzles**.
 2. Title `Sample Ocean Word Search`. **Theme: Ocean.** Puzzles 4, Grid size 14, Words per puzzle 12, Difficulty medium, Solutions on.
    - The **Topic** field is not on the form; the built-in lists are chosen by matching the **Theme** name.
-3. Create. Open the product, QA tab.
+3. Create. Open the product, Checks tab.
 4. Read the word list on every puzzle page.
 
 ## Expected results

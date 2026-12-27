@@ -31,7 +31,7 @@ This file is written by the app from its own code (the product-type registry, th
 A product goes into a pack only when:
 
 - The product passed QA
-- You approved it in Batch approval
+- You approved it in Review
 - You ticked "I accept these warnings" for any yellow warnings
 
 Built-in settings (Settings → Making → Packing changes them on your computer): a pack is built at 8 products and needs at least 4; at most 3 of one type per pack; one product sits in at most 3 open carts and 4 packs, and waits 30 days before going into another pack with mostly the same tags; up to 6 carts are open at once. Packs are listed on: Etsy, Gumroad.

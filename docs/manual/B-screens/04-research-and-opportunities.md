@@ -1,10 +1,10 @@
-# Research & opportunities
+# Ideas (was Research & opportunities)
 
 **Route:** `/research` (three tabs) · **Menu:** Make · **Verification:** screen and tabs captured live (VERIFIED). Adding, scoring and producing from an idea was NOT exercised in this pass (code and Walkthrough only).
 
 This chapter also covers the three things that are *not* separate screens: **Opportunity details** (a pop-up), **Research data** (a tab) and **Scoring** (a tab).
 
-![Research & opportunities](../images/research.png)
+![Ideas](../images/research.png)
 
 ## 1. What this screen is
 A list of product ideas ("opportunities") with the evidence behind each and a score that shows its working.
@@ -77,7 +77,7 @@ Idea "Ocean Explorer Word Search": type Word search, theme Ocean, audience Kids.
 | CSV rows skipped | Read the row-numbered list and fix the columns |
 
 ## 11. What happens next
-The product appears in [Product library](05-product-library.md) and, when finished, [Batch approval](12-batch-approval.md).
+The product appears in [Products](05-product-library.md) and, when finished, [Review](12-batch-approval.md).
 
 ## 12. Completion checklist
 - [ ] I added or opened an idea.
@@ -85,4 +85,4 @@ The product appears in [Product library](05-product-library.md) and, when finish
 - [ ] I approved or produced it.
 
 ---
-**Previous:** [Research digest](03-research-digest.md) · **Next:** [Product library](05-product-library.md)
+**Previous:** [Emailed digest](03-research-digest.md) · **Next:** [Products](05-product-library.md)

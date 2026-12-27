@@ -19,7 +19,7 @@ Approved products. A pack **qualifies** at 15 or more items, ready to sell and f
 ## 5. Understand the interface
 
 **PACKS / PACK POOL.** Counters: *QUALIFYING: 0 · TOWARD NEXT BONUS: 0 OF 3 · BONUS: NOT SET*. The pack bonus amount is TBD, so **none is paid until you set it**. Two lists:
-- **ON THE FACTORY FLOOR (COLLECTING):** the same carts as the back-office [Factory floor](../08-factory-floor.md), each "ITEMS: 2 / 8, IN PROGRESS" with **BUILD PACK**.
+- **ON THE FACTORY FLOOR (COLLECTING):** the same carts as the back-office [Packs](../08-factory-floor.md), each "ITEMS: 2 / 8, IN PROGRESS" with **BUILD PACK**.
 - **PACKS:** each pack with items, status and a reason when not ready (live: "NOT READY: Waiting for your approval in QA Review."), plus **CONTENTS**, **REVIEW** and **FINALIZE PACK**.
 
 > **Consequence:** **FINALIZE PACK** (ready-to-sell packs only) **cannot be undone**; it puts the pack in the pool.

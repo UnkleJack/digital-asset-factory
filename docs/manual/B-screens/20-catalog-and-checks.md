@@ -1,6 +1,6 @@
 # Catalog & checks
 
-**Route:** `/catalog` (`/catalog?tab=report` opens the report) · **Menu:** Learn · **Verification:** both tabs checked in a throwaway copy with one sample product on 2026-12-21 (VERIFIED live). Not yet opened on the Mac.
+**Route:** `/catalog` (`/catalog?tab=report` opens the report) · **Menu:** Backstage · **Verification:** both tabs checked in a throwaway copy with one sample product on 2026-12-21 (VERIFIED live). Not yet opened on the Mac.
 
 ## 1. What this screen is
 Two tabs. **Product catalog** lists every product you have made on this computer and every product type the factory can make, with all of each type's settings. **Verification report** shows the last recorded test run, every place the docs disagree with the code, and what this computer has actually done: which types it has made, which AIs have answered, which marketplaces have had a listing, when it last backed up.

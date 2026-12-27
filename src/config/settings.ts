@@ -426,7 +426,7 @@ export const SettingsSchema = z.object({
   }).prefault({}),
   marketplaces: z.object({
     // Master Publishing lock (owner's decision, 2026-12-05). false = LOCKED: nothing is posted, exported or pulled.
-    // Locked is the default for now; the owner unlocks it deliberately (Publishing page or Settings → Selling → Marketplaces).
+    // Locked is the default for now; the owner unlocks it deliberately (Listings & posting or Settings → Selling → Marketplaces).
     publishingEnabled: z.boolean().default(false),
     etsy: z.object({
       enabled: z.boolean().default(true),

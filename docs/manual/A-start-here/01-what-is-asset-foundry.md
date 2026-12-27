@@ -41,7 +41,7 @@ Here is the whole journey. The right-hand column says who does the work.
 
 | # | Stage | What happens | Who does it |
 | --- | --- | --- | --- |
-| 1 | **Research** | You collect ideas. You can add them by hand, import keyword data, ask the AI for suggestions, or let the weekly Research digest email you ideas. | You (the digest and AI suggestions need keys) |
+| 1 | **Research** | You collect ideas. You can add them by hand, import keyword data, ask the AI for suggestions, or let the weekly emailed digest email you ideas. | You (the digest and AI suggestions need keys) |
 | 2 | **Opportunity evaluation** | The app turns the evidence you supplied into a score from 0 to 100. Missing data stays "unknown" and lowers the confidence; nothing is invented. | The app calculates, you decide |
 | 3 | **Product specification** | The settings for one product: type, title, design, audience, paper size and the type's own settings. | You (New product, or "Produce now" on an idea), or a production plan on a schedule |
 | 4 | **Content and artwork** | Text is written by an AI if you have a working key, otherwise by the built-in content library. Some artwork is drawn by the app's own code (mandalas, mazes, patterns), some by an image AI (illustrated coloring), some comes from your imports. | Automatic |
@@ -57,7 +57,7 @@ Two rules from the Constitution explain a lot of what you will see: **a person a
 
 ## What is automatic and what needs you
 
-- **Automatic:** content, artwork, rendering, QA, packaging, listing drafts, sorting approved products onto packing carts, and (while the app is open) scheduled production plans.
+- **Automatic:** content, artwork, rendering, QA, packaging, listing drafts, sorting approved products into packs, and (while the app is open) scheduled production plans.
 - **Needs your decision:** which products to make, approving or rejecting, which marketplaces, what to publish, and what a rejection note says.
 - **Only while the app is open:** production plans and the weekly clean-up. If the computer is off or asleep, a missed run is recorded and the latest one is caught up when you start the app.
 

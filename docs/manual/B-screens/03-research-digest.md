@@ -1,8 +1,8 @@
-# Research digest
+# Ideas (Emailed digest tab, was Research digest)
 
-**Route:** `/digest` · **Menu:** Learn · **Verification:** screen captured live (VERIFIED). A digest run needs real search and AI keys and was NOT run (NOT VERIFIED; the Constitution says the digest email has never had a live run).
+**Route:** `/digest` · **Menu:** Make → Ideas · **Verification:** screen captured live (VERIFIED). A digest run needs real search and AI keys and was NOT run (NOT VERIFIED; the Constitution says the digest email has never had a live run).
 
-![Research digest](../images/digest.png)
+![Emailed digest](../images/digest.png)
 
 ## 1. What this screen is
 Every few days the app searches the web for what is selling on the platforms you pick, studies competitor shops you list, brainstorms product ideas, puts them through three rounds of critique and emails you the result.
@@ -11,7 +11,7 @@ Every few days the app searches the web for what is selling on the platforms you
 To feed Stage 1 (Research) with ideas backed by evidence, without you browsing marketplaces by hand.
 
 ## 3. When to use it
-Weekly, to read the result and press **Save to Research** on ideas you like. Use [Research & opportunities](04-research-and-opportunities.md) for ideas you already have.
+Weekly, to read the result and press **Save to Research** on ideas you like. Use [Ideas](04-research-and-opportunities.md) for ideas you already have.
 
 ## 4. Before you begin
 It needs three things, listed on the screen under **Before the first run**:
@@ -22,7 +22,7 @@ It needs three things, listed on the screen under **Before the first run**:
 ## 5. Understand the interface
 - **Run a digest now** (top right). Takes a few minutes.
 - **Schedule:** last emailed, next due ("turned off" until enabled), running now.
-- **Search budget:** searches used this month against your cap (default cap 900), and the date it starts over (midnight UTC on the 1st). A digest uses its searches-per-platform setting for every platform plus 2 per competitor shop. Searches that got no answer (timed out or couldn't connect) don't count. The cap is a hard stop so a free search credit is never overspent. Once it's used up, scheduled digests wait for next month, Run now says why, and failed digests on Production jobs show "Waits for next month" instead of Retry.
+- **Search budget:** searches used this month against your cap (default cap 900), and the date it starts over (midnight UTC on the 1st). A digest uses its searches-per-platform setting for every platform plus 2 per competitor shop. Searches that got no answer (timed out or couldn't connect) don't count. The cap is a hard stop so a free search credit is never overspent. Once it's used up, scheduled digests wait for next month, Run now says why, and failed digests on the Jobs log show "Waits for next month" instead of Retry.
 - **Checks before searching:** a digest checks that email is set up before it spends any searches, and stops early if no search site answers its first search (or two in a row later on).
 - **What to research** (press **Save** in the card corner): automatic sending on/off, every N days, send-to address, ideas to brainstorm, searches per platform, monthly cap, **Platforms to scan** (chips: etsy, gumroad, creative market, teachers pay teachers and others; up to 15), **Your taste** (what you like or never want; critique scores ideas against it), **Competitor shops** (platform, web address starting with http, optional name and **Family**, then **Add**).
 - **Competitor families:** the aim is about 12 shops per family. A digest looks at 10 shops and moves on through the list next time.
@@ -41,7 +41,7 @@ It needs three things, listed on the screen under **Before the first run**:
 > **Consequence:** each run uses search credits and AI calls. Keep the monthly cap at or under your free allowance.
 
 ## 7. Expected results
-An email arrives; a row appears under Past digests; saved ideas show in Research & opportunities as "AI idea".
+An email arrives; a row appears under Past digests; saved ideas show in Ideas as "AI idea".
 
 ## 8. Practical example (sample)
 Platforms: etsy, teachers pay teachers. Taste: "Simple, calm printables for students. Never anything with brand names." Two competitor shops with family "Student planners".
@@ -60,7 +60,7 @@ Platforms: etsy, teachers pay teachers. Taste: "Simple, calm printables for stud
 | Digest status "failed" | Check Settings → System → Application log |
 
 ## 11. What happens next
-Saved ideas become opportunities: [Research & opportunities](04-research-and-opportunities.md).
+Saved ideas become opportunities: [Ideas](04-research-and-opportunities.md).
 
 ## 12. Completion checklist
 - [ ] Keys saved and test email arrived.
@@ -68,4 +68,4 @@ Saved ideas become opportunities: [Research & opportunities](04-research-and-opp
 - [ ] One digest run and read.
 
 ---
-**Previous:** [Production calendar](02-production-calendar.md) · **Next:** [Research & opportunities](04-research-and-opportunities.md)
+**Previous:** [Schedule](02-production-calendar.md) · **Next:** [Ideas](04-research-and-opportunities.md)

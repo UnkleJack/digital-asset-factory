@@ -34,7 +34,7 @@ export const SCREENS: Screen[] = [
     next: 'Open one to see its pages, files and listings.' },
   { to: '/research', label: 'Ideas', group: 'make', icon: '⌕', was: 'Research & opportunities, plus Research digest', also: ['/digest'],
     doing: 'Find out what is worth making, with the evidence for it.',
-    next: 'Make it turns an idea into a product. It is made, checked, then lands in Review.' },
+    next: 'Produce now turns an idea into a product. It is made, checked, then lands in Review.' },
   { to: '/calendar', label: 'Schedule', group: 'make', icon: '⏲', was: 'Production calendar',
     doing: 'Let the factory make products by itself on the days you pick.',
     next: 'Each run\'s products are checked, then wait for you in Review.' },

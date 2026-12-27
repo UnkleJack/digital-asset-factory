@@ -267,7 +267,7 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     if (b.notes?.trim() || b.warningNote?.trim()) void maybeDigest(app);
     if (b.decision !== 'approved' || publishingLocked(app)) return result;
     // Post approved listings in the background where the marketplace's adapter asks for it (today only Gumroad, when
-    // both of its switches are on); the outcome shows on the listing (Publishing page) and in the log.
+    // both of its switches are on); the outcome shows on the listing (Listings & posting) and in the log.
     const approved = app.db.all<{ id: string; marketplace: string }>("SELECT l.id, l.marketplace FROM approval_decisions d JOIN listings l ON l.id = d.listing_id WHERE d.id IN (SELECT value FROM json_each(?)) AND l.status NOT IN ('published_verified','published_manual','needs_reconciliation')", JSON.stringify(result.decisionIds));
     const listings = approved.filter((l) => adapterForApp(app, l.marketplace).publishOnApproval?.());
     if (!listings.length) return result;

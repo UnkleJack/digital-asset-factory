@@ -9,10 +9,10 @@ This file is written by the app from its own code, the docs it checks and the la
 | | |
 | --- | --- |
 | Tests | all passed: 518 passed, 0 failed, 4 skipped of 522; type check clean. Run on 2026-12-21 on Linux (a cloud session), Node 26.15.1. The code has changed since that run, so run `npm run verify` again before trusting it. |
-| Docs checked | 73 current docs, 1127 statements looked at |
-| Docs that disagree with the code | 3 findings, 3 of them in Constitution Articles 1 to 6 (yours to change) |
+| Docs checked | 73 current docs, 1137 statements looked at |
+| Docs that disagree with the code | 1 finding, 1 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
-| The code today | 52 product types, 19 sidebar screens, migrations 001 to 029, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
+| The code today | 52 product types, 17 sidebar screens, migrations 001 to 029, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
 
 ## Test results
 
@@ -33,15 +33,15 @@ Each check reads the true value from the code and compares what the docs say. A 
 | Check | Looked at | Findings |
 | --- | --- | --- |
 | Docs the owner expects to exist | 5 | none |
-| Files and folders named in the docs exist | 292 | none |
-| Links between docs lead somewhere | 487 | none |
+| Files and folders named in the docs exist | 306 | none |
+| Links between docs lead somewhere | 489 | none |
 | Every `npm run` command in the docs exists | 94 | none |
 | The Node version the docs ask for | 6 | none |
 | Migration numbers | 34 | none |
 | How many product types the docs say there are | 4 | none |
 | How many AI providers the docs say there are | 3 | none |
 | Settings named in the docs exist | 14 | none |
-| Sidebar screens: Constitution, walkthrough and manual | 84 | 2 |
+| Sidebar screens: Constitution, walkthrough and manual | 78 | none |
 | Every product type is listed in the Constitution and the manual | 104 | 1 |
 | "Not merged yet" notes that may be out of date | 0 | none |
 
@@ -49,8 +49,6 @@ Each check reads the true value from the code and compares what the docs say. A 
 
 Only you change these articles, so they are listed here and left alone.
 
-- **CONSTITUTION.md:49**: The sidebar (web/src/nav.tsx) has 19 screens, counting the Dashboard and leaving out the arcade link. It says: "\| **The back office** \| The 17 working screens in the sidebar: Dashboard, Production calendar, Research digest, Research & opportunities, Product library, Im..."
-- **CONSTITUTION.md:49**: In the sidebar but not in the list: Missions, Catalog & checks. It says: "Article 3 lists 17 screens"
 - **CONSTITUTION.md:62**: Registered but not listed: pixel-sprites, model-pack. It says: "Article 4 lists the registered product types"
 
 ## What is untested on the Mac

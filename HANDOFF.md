@@ -64,7 +64,8 @@ The table in Constitution Article 7 is the map, and [docs/ARCHITECTURE.md](docs/
 | Product types | `src/engine/producttypes/` (registry: `registry.ts`) |
 | Settings, with their defaults | `src/config/settings.ts` |
 | Database migrations | `src/db/migrations/` |
-| Screens | `web/src/pages/`, sidebar in `web/src/nav.tsx` |
+| Screens | `web/src/pages/`; every screen's name, menu group and "You're here to" text is in `web/src/screens.ts`, the menu itself in `web/src/nav.tsx` |
+| Plain words for anything kicked back | `web/src/kickback.ts`, the card in `web/src/fixCard.tsx` |
 | Catalog and verification report | `src/engine/catalog/`, `scripts/reports.ts`, `scripts/verify.ts` |
 
 ### What only the Mac can tell you

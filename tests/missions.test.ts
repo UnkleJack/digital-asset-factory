@@ -55,7 +55,7 @@ test('missions: instructions are the chapter text without pictures, links or the
   const r = await call('GET', '/api/arcade/missions/dashboard/instructions');
   assert.equal(r.status, 200);
   assert.equal(r.body.title, 'To do');
-  assert.match(r.body.text, /Being made right now/);
+  assert.match(r.body.text, /Moving along by itself/);
   assert.doesNotMatch(r.body.text, /!\[/);
   assert.doesNotMatch(r.body.text, /\]\(/);
   assert.doesNotMatch(r.body.text, /## /);

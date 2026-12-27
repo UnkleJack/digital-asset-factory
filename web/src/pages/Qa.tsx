@@ -15,7 +15,7 @@ export function QaPage() {
   return (
     <div className="page">
       <PageHead page="/qa" sub="Red blocks approval. Yellow needs your OK." />
-      <div className="grid g2">
+      <div className="stack">
         <Card title="Checks that fail most often">
           <Async state={summary}>{(list) => list.filter((r) => r.failed > 0).length === 0 ? <Empty title="No failures recorded" /> : (
             <table className="t"><thead><tr><th>Check</th><th>Severity</th><th className="right">Failed / run</th></tr></thead><tbody>{list.filter((r) => r.failed > 0).slice(0, 15).map((r) => <tr key={r.check_code + r.severity}><td title={checkHelp(r.check_code)?.what}>{checkHelp(r.check_code)?.name ?? label(r.check_code.replace(/:.*/, ''))}{r.check_code.includes(':') ? <span className="muted small"> ({r.check_code.split(':')[1]})</span> : null}</td><td><Pill value={r.severity === 'hard' ? 'failed' : 'pending'} text={r.severity === 'hard' ? 'Hard' : 'Warning'} /></td><td className="right">{r.failed} / {r.total}</td></tr>)}</tbody></table>

@@ -12,7 +12,7 @@ import { parsePinterestCopy, withTracking } from '../packaging/marketing.ts';
  * owner posts each one on Pinterest by hand, then ticks "Mark posted". Nothing in here contacts Pinterest.
  *
  * A pin needs somewhere to send people, so only products with a published listing that has a live address are in the
- * queue: the address recorded under Publishing → Record publication, or the one Gumroad returned. The pin images and
+ * queue: the address recorded under Listings & posting → Posting → Record publication, or the one Gumroad returned. The pin images and
  * their text are the marketing kit's (src/engine/packaging/marketing.ts), unchanged.
  */
 

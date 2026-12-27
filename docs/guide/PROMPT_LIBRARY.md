@@ -1,6 +1,6 @@
 # Prompt library: trackers, planners, calendars and student lists
 
-Ready to paste into the Factory's Brief box and the three brief fields on the New product window. This page is a companion to [Presets and the Brief box](WALKTHROUGH.md#20-presets-and-the-brief-box). Every card uses a product type the Factory really has, and names the preset to start from where one exists. Where there is no preset, the card says so.
+Ready to paste into the Factory's Brief box and the three brief fields on the New product window. This page is a companion to [Presets and the Brief box](WALKTHROUGH.md#19-presets-and-the-brief-box). Every card uses a product type the Factory really has, and names the preset to start from where one exists. Where there is no preset, the card says so.
 
 ## How to use these
 

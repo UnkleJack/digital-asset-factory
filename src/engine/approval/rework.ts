@@ -56,6 +56,13 @@ export type ReworkItem = {
 };
 
 const YOUR_DECISIONS = "'rejected','revision_requested','regenerate_requested'";
+/**
+ * Stopped by the machine and already replaced by the version being made (or waiting in Review) now. Making a new
+ * version marks the old one superseded; without this it would vanish from the page the moment you press Remake, instead
+ * of moving to "Being remade" like the ones you sent back.
+ */
+const REPLACED = `(v.status = 'superseded' AND (v.error IS NOT NULL OR v.qa_status = 'failed')
+      AND EXISTS (SELECT 1 FROM product_versions c WHERE c.id = p.current_version_id AND c.version_no = v.version_no + 1 AND c.status IN ('in_progress','ready')))`;
 
 function qaFlags(app: AppContext, versionId: string): Pick<ReworkItem, 'checks' | 'severity' | 'problems' | 'listingId'> {
   const rows = app.db.all<{ check_code: string; severity: 'hard' | 'warning'; message: string }>(
@@ -81,7 +88,7 @@ function latestOf(app: AppContext, versionId: string | null): ReworkItem['latest
 }
 
 /**
- * Everything waiting to be reworked, in two groups: what the factory failed (production or QA) and what you
+ * Everything on the Fix page, in two groups: what the factory failed (production or QA) and what you
  * rejected, returned for revision or regenerated. Older versions are included. An item leaves the list when it is
  * marked fixed or set aside by hand; `showFixed` brings both back.
  */
@@ -92,16 +99,16 @@ export function reworkList(app: AppContext, opts: { showFixed?: boolean; product
   // One product only (its detail page). The id is bound, never pasted into the SQL.
   const productFilter = opts.productId ? 'AND v.product_id = ?' : '';
   const productArgs = opts.productId ? [opts.productId] : [];
-  const base = (extra = '') => `SELECT ${extra}v.id AS version_id, v.product_id, v.version_no, v.status, v.error, v.updated_at, p.title, p.product_type, p.current_version_id,
+  const base = (extra = '') => `SELECT ${extra}v.id AS version_id, v.product_id, v.version_no, v.status, v.qa_status, v.error, v.updated_at, p.title, p.product_type, p.current_version_id,
       (SELECT name FROM categories c WHERE c.id = p.category_id) AS category,
       (SELECT count(*) FROM product_versions v2 WHERE v2.product_id = p.id) AS versions,
       (SELECT a.id FROM assets a WHERE a.version_id = v.id AND a.role = 'preview' ORDER BY a.page_index LIMIT 1) AS thumb,
       m.marked_at, m.marked_by, s.set_at AS aside_at
     FROM product_versions v JOIN products p ON p.id = v.product_id LEFT JOIN rework_marks m ON m.version_id = v.id LEFT JOIN set_aside s ON s.version_id = v.id`;
-  type Row = { version_id: string; product_id: string; version_no: number; status: string; error: string | null; updated_at: string; title: string; product_type: string; current_version_id: string | null; category: string | null; versions: number; thumb: string | null; marked_at: string | null; marked_by: string | null; aside_at: string | null };
+  type Row = { version_id: string; product_id: string; version_no: number; status: string; qa_status: string; error: string | null; updated_at: string; title: string; product_type: string; current_version_id: string | null; category: string | null; versions: number; thumb: string | null; marked_at: string | null; marked_by: string | null; aside_at: string | null };
   const shape = (r: Row, reason: string, at: string, notes: string, marketplaces: string[]): ReworkItem => ({
     versionId: r.version_id, productId: r.product_id, title: r.title, productType: r.product_type, category: r.category, versionNo: r.version_no, versions: r.versions,
-    current: r.current_version_id === r.version_id, status: r.status, reason, at, notes, marketplaces, ...qaFlags(app, r.version_id), error: r.error, thumb: r.thumb, fixedAt: r.marked_at, fixedBy: r.marked_by, setAsideAt: r.aside_at, pages: app.db.all<{ id: string }>("SELECT id FROM assets WHERE version_id = ? AND role = 'preview' ORDER BY page_index LIMIT 6", r.version_id).map((a) => a.id), latest: latestOf(app, r.current_version_id), job: r.status === 'failed' ? failedJob(app, r.version_id) : null, myNotes: reviewNotesFor(app, r.version_id), boxes: boxesFor(app, r.version_id), startedOver: false,
+    current: r.current_version_id === r.version_id, status: r.status, reason, at, notes, marketplaces, ...qaFlags(app, r.version_id), error: r.error, thumb: r.thumb, fixedAt: r.marked_at, fixedBy: r.marked_by, setAsideAt: r.aside_at, pages: app.db.all<{ id: string }>("SELECT id FROM assets WHERE version_id = ? AND role = 'preview' ORDER BY page_index LIMIT 6", r.version_id).map((a) => a.id), latest: latestOf(app, r.current_version_id), job: reason === 'failed' ? failedJob(app, r.version_id) : null, myNotes: reviewNotesFor(app, r.version_id), boxes: boxesFor(app, r.version_id), startedOver: false,
   });
 
   const yours = app.db.all<Row & { decision: string; decided_at: string; notes: string; markets: string | null; started_over: number }>(
@@ -117,19 +124,19 @@ export function reworkList(app: AppContext, opts: { showFixed?: boolean; product
   ).map((r) => ({ ...shape(r, r.decision, r.decided_at, r.notes, r.markets ? r.markets.split(',') : []), startedOver: r.started_over === 1 }));
 
   const machine = app.db.all<Row>(
-    `${base()} WHERE v.status IN ('failed','qa_failed')
+    `${base()} WHERE (v.status IN ('failed','qa_failed') OR ${REPLACED})
       AND NOT EXISTS (SELECT 1 FROM approval_decisions d WHERE d.version_id = v.id AND d.decision IN (${YOUR_DECISIONS})) ${fixedFilter} ${productFilter}
       ORDER BY v.updated_at DESC`,
     ...productArgs,
-  ).map((r) => shape(r, r.status, r.updated_at, '', []));
+  ).map((r) => shape(r, r.status !== 'superseded' ? r.status : r.qa_status === 'failed' ? 'qa_failed' : 'failed', r.updated_at, '', []));
 
   return { machine, yours };
 }
 
 /**
- * The Rework items still waiting for one product, newest first (owner, 2026-12-07: "there should be a regenerate
+ * The Fix items still waiting for one product, newest first (owner, 2026-12-07: "there should be a regenerate
  * button on every item that needs to be edited, on their individual page"). Empty when nothing needs fixing, so the
- * product page shows Regenerate only for products on the Rework list.
+ * product page shows Regenerate only for products on the Fix list.
  */
 export function reworkForProduct(app: AppContext, productId: string): ReworkItem[] {
   const { machine, yours } = reworkList(app, { productId });
@@ -158,7 +165,7 @@ export function reworkCounts(app: AppContext): ReworkCounts {
        FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE p.status = 'active' AND ${WAITING} GROUP BY 1, 2`);
   const sum = (f: (r: { status: string; mine: number }) => boolean) => now.filter(f).reduce((n, r) => n + r.n, 0);
   const remaking = app.db.value<number>(
-    `SELECT count(*) FROM products p WHERE p.status = 'active' AND EXISTS (SELECT 1 FROM product_versions v WHERE v.product_id = p.id AND ${WAITING})
+    `SELECT count(*) FROM products p WHERE p.status = 'active' AND EXISTS (SELECT 1 FROM product_versions v WHERE v.product_id = p.id AND (${WAITING} OR (${REPLACED} AND NOT EXISTS (SELECT 1 FROM rework_marks m WHERE m.version_id = v.id) AND NOT EXISTS (SELECT 1 FROM set_aside s WHERE s.version_id = v.id))))
        AND NOT EXISTS (SELECT 1 FROM product_versions v WHERE v.id = p.current_version_id AND ${WAITING})`) ?? 0;
   return { needsYou: sum(() => true), remaking, stoppedByCheck: sum((r) => !r.mine && r.status === 'qa_failed'), couldntFinish: sum((r) => !r.mine && r.status === 'failed'), rejected: sum((r) => !!r.mine) };
 }

@@ -1,6 +1,6 @@
 # What to check before you approve
 
-QA (chapter 11 of the [walkthrough](WALKTHROUGH.md#11-qa-results)) runs a set of automatic checks on every version. A green QA run means the files are sound. It does not mean the product is good, and for some kinds of product it checks very little. This page lists, kind by kind, what QA really tests and what only your eyes can catch, so you know where to spend your time at review.
+QA (chapter 13 of the [walkthrough](WALKTHROUGH.md#13-what-the-checks-mean)) runs a set of automatic checks on every version. A green QA run means the files are sound. It does not mean the product is good, and for some kinds of product it checks very little. This page lists, kind by kind, what QA really tests and what only your eyes can catch, so you know where to spend your time at review.
 
 It was written from the checks in the code, not from memory. If a check is added or removed, this page needs to change with it.
 

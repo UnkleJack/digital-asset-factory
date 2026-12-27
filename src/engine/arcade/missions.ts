@@ -63,7 +63,7 @@ export const REPORT_MAX = 1000;
 // Order follows the guide, after any locked missions the owner put first. Ids are fixed so a renamed chapter keeps its done mark (update `chapter` only).
 export const MISSIONS: readonly MissionDef[] = [
   // Owner, 2026-11-09: student product types are both a build job and mission #1. Built 2026-11-10 (assignment
-  // tracker, timetable, reading log), so it is no longer locked as unbuilt; its instructions are guide chapter 19.
+  // tracker, timetable, reading log), so it is no longer locked as unbuilt; its instructions are guide chapter 18.
   {
     id: 'student-types',
     chapter: 'Student product types',
@@ -71,12 +71,7 @@ export const MISSIONS: readonly MissionDef[] = [
     // Owner, 2026-11-09: earned, not given. Clear the screens where new types get made first.
     requires: ['library', 'templates'],
   },
-  { id: 'arcade-link', chapter: 'HAPPY DAFFY arcade (menu link)', route: '/arcade' },
   { id: 'dashboard', chapter: 'To do', route: '/' },
-  { id: 'calendar', chapter: 'Schedule', route: '/calendar' },
-  // Two missions share the Ideas chapter: the digest is a tab there since the back-office overhaul (owner, 2026-12-27).
-  { id: 'digest', title: 'Ideas: the research digest', chapter: 'Ideas', route: '/digest' },
-  { id: 'research', chapter: 'Ideas', route: '/research' },
   { id: 'library', chapter: 'Products', route: '/library' },
   // Owner, 2026-11-10: try the Brief box and report back. Cleared by a report, which also feeds the AI.
   {
@@ -148,18 +143,23 @@ export const MISSIONS: readonly MissionDef[] = [
       { id: 'geometric', title: 'Geometric pattern art', productType: 'geometric-pattern-art', presetId: 'geometric-coloring' },
     ],
   },
+  { id: 'research', chapter: 'Ideas', route: '/research' },
+  // Two missions share the Ideas chapter: the digest is a tab there since the back-office overhaul (owner, 2026-12-27).
+  { id: 'digest', title: 'Ideas: the research digest', chapter: 'Ideas', route: '/digest' },
+  { id: 'calendar', chapter: 'Schedule', route: '/calendar' },
   { id: 'imports', chapter: 'Imports', route: '/imports' },
-  { id: 'factory-floor', chapter: 'Packs', route: '/packing' },
   { id: 'templates', chapter: 'Looks & templates', route: '/templates' },
-  { id: 'jobs', chapter: 'Jobs log', route: '/jobs' },
-  { id: 'qa', chapter: 'What the checks mean', route: '/qa' },
   { id: 'batches', chapter: 'Review', route: '/batches' },
   { id: 'rework', chapter: 'Fix', route: '/rework' },
-  { id: 'ai-notes', chapter: 'Notes for the AI', route: '/ai-notes' },
+  { id: 'factory-floor', chapter: 'Packs', route: '/packing' },
   { id: 'listings', chapter: 'Listings & posting', route: '/listings' },
   { id: 'publishing', title: 'Listings & posting: the Posting tab', chapter: 'Listings & posting', route: '/publishing' },
   { id: 'analytics', chapter: 'Sales', route: '/analytics' },
+  { id: 'jobs', chapter: 'Jobs log', route: '/jobs' },
+  { id: 'qa', chapter: 'What the checks mean', route: '/qa' },
+  { id: 'ai-notes', chapter: 'Notes for the AI', route: '/ai-notes' },
   { id: 'settings', chapter: 'Settings', route: '/settings' },
+  { id: 'arcade-link', chapter: 'HAPPY DAFFY arcade (menu link)', route: '/arcade' },
   // Part 2 of the guide is one chapter for the whole arcade.
   { id: 'happy-daffy', chapter: 'HAPPY DAFFY', route: '/arcade' },
 ];

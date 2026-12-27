@@ -46,7 +46,7 @@ Asset Foundry has three layers.
 | Layer | What it is | Where |
 | --- | --- | --- |
 | **The factory** (engine) | Makes products, runs QA, packages them, writes listings, handles approvals, publishing, scheduling, research, analytics and imports | `src/` |
-| **The back office** | The 17 working screens in the sidebar: Dashboard, Production calendar, Research digest, Research & opportunities, Product library, Imports, Factory floor, Templates, Production jobs, QA results, Batch approval, Rework, Notes for the AI, Marketplace listings, Publishing status, Analytics, Settings. Beside them are two sub-pages, Product detail and Batch review, and the Missions page, which the arcade shares | `web/src/pages/` |
+| **The back office** | The 17 working screens in the sidebar: To do, Products, Ideas, Schedule, Imports, Looks & templates, Review, Fix, Packs, Listings & posting, Sales, Jobs log, What the checks mean, Notes for the AI, Catalog & checks, Missions, Settings. Beside them is one sub-page, Product detail. The arcade shares the Missions page | `web/src/pages/` |
 | **HAPPY DAFFY** (arcade) | A game-style front end over the same engine. It is for making things, asking AI for advice, and learning every part of the suite by playing it | `web/src/arcade/`, `src/engine/arcade/` |
 
 The arcade sits **beside** the back office and does not replace it. Each links to the other. The design source for the arcade is `docs/ASSET_FOUNDRY_UX_SPEC.md`, the owner's UX spec dated 2026-11-03.
@@ -129,10 +129,10 @@ Adopted 2026-11-03.
 | The list of marketplaces (one list; how to add one is in `docs/ARCHITECTURE.md` §5) | `src/core/marketplaces.ts`; adapters in `src/engine/publishing/adapters.ts` |
 | Profit after fees (the "what you keep" line) | `src/engine/listing/profit.ts`; the fee numbers are in Settings → Marketplaces → fees (`src/config/settings.ts`) |
 | Marketing kit (pins, pin copy, launch email, social captions) | `src/engine/packaging/marketing.ts`, written by `packaging/service.ts` as internal files |
-| New editions (yearly refresh) | `src/engine/lifecycle/refresh.ts`, shown on the Production calendar and the product page |
-| Hold for research | `src/engine/approval/holds.ts`, used by `approval/service.ts` and the Batch approval page |
-| Set aside (manual override) | `src/engine/approval/setAside.ts`, used by `approval/service.ts`, `approval/batches.ts`, `approval/rework.ts`, the arcade review queue, and the Batch approval and Rework pages |
-| Start over (reject a product that keeps failing, see why, start fresh) | `src/engine/approval/startOver.ts`, the window in `web/src/startOver.tsx`, used by the Batch approval and Rework pages |
+| New editions (yearly refresh) | `src/engine/lifecycle/refresh.ts`, shown on Schedule and the product page |
+| Hold for research | `src/engine/approval/holds.ts`, used by `approval/service.ts` and the Review page |
+| Set aside (manual override) | `src/engine/approval/setAside.ts`, used by `approval/service.ts`, `approval/batches.ts`, `approval/rework.ts`, the arcade review queue, and the Review and Fix pages |
+| Start over (reject a product that keeps failing, see why, start fresh) | `src/engine/approval/startOver.ts`, the window in `web/src/startOver.tsx`, used by the Review and Fix pages |
 | Clickable month tabs | `tabStrip` and `page(..., id)` in `src/engine/rendering/components.ts`, used by the dated types in `producttypes/dated.ts`; QA check `pdf_links` in `qa/service.ts` |
 | Packs ("factory floor") | `src/engine/packing/` |
 | Build a pack window, and going off to fix a product that blocks it | `web/src/pages/PackBuilder.tsx`, `web/src/packDraft.tsx` (the kept pack, the "fixing for your pack" bar, the trip back); the check is `checkBundleMembers` in `src/engine/bundling/service.ts`, served at `POST /api/bundles/check` |
@@ -140,7 +140,7 @@ Adopted 2026-11-03.
 | Arcade engine and API | `src/engine/arcade/` (`service.ts` characters, `credits.ts` live credits and the earned-credit ledger, `workspace.ts` Task Workspace, `review.ts` QA Review and Bin, `packs.ts`, `leaderboards.ts`, `codex.ts` XP, `failsafe.ts`, `bmo.ts` B.M.O., `worlds.ts`, `suggest.ts` AI suggestions and TIDY MY NOTES, `drafts.ts` World Builder drafts, `ticker.ts` hub stats), `src/server/routes/arcade.ts` (`/api/arcade/...`) |
 | Arcade screens | `web/src/arcade/` (`Arcade.tsx` cabinet and Hub, `Play.tsx` Task Workspace, QA Review, Bin, Packs, Leaderboards, Codex and B.M.O., `Worlds.tsx`, `Ai.tsx`, `Ticker.tsx`, `input.ts`, `arcade.css`) |
 | Back-office screens | `web/src/pages/` |
-| B.M.O. chat on the Dashboard | `web/src/pages/BmoChat.tsx` (uses the arcade's B.M.O. routes; engine `src/engine/arcade/bmo.ts`) |
+| B.M.O. chat on To do | `web/src/pages/BmoChat.tsx` (uses the arcade's B.M.O. routes; engine `src/engine/arcade/bmo.ts`) |
 | Settings schema | `src/config/settings.ts` |
 | Hub mode and public access (the access-token sign-in, who counts as local) | `src/server/remote.ts`, used by `src/server/app.ts`; owner guide `docs/PUBLIC_ACCESS.md` |
 | Database migrations | `src/db/migrations/` (001 to 029; 029 marks a rejection made with Start over; 028 is Set aside; 021 is the idea inbox; 008 is World Builder drafts, from pull request #13, 009 is rework marks, 010 is notes for the AI, from pull request #19, 013 is missions, 014 is tags on imports, 015 is the arcade play loop, from pull request #32, 016 is B.M.O. saved ideas, 017 is boxes on reject notes, 018 is the reason for dropping a refused note, 019 is mission reports, and 020 is the publishing upgrades: the structured brief, the license tier, holds for research and the never-expires mark) |
@@ -154,16 +154,19 @@ Adopted 2026-11-03.
 | Idea inbox | `src/engine/ideas/service.ts` (job `structure_idea`), `src/server/routes/ideas.ts`, `web/src/ideas.tsx`; migration 021 |
 | Product settings tabs, hints and pick-lists | `src/engine/producttypes/options.ts` (returned by `describeType`) |
 | "In short" summaries in the Instructions pop-up | `web/src/pages/screenSummaries.ts` |
-| The menu: start-screen buttons and the slim menu | `web/src/nav.tsx` (`NAV_GROUPS`, one list for both; `StartPanel` on the Dashboard, `Nav` on every page) |
+| The menu, page names and "You're here to / What happens next" | `web/src/screens.ts` (`SCREENS`, one list for the menu, the page headers and the docs check), drawn by `web/src/nav.tsx` and `PageHead` in `web/src/ui.tsx` |
+| To do (what needs the owner now) | `web/src/pages/ToDo.tsx`, `web/src/todo.ts` (the lines and their order); counts from `todo` in `src/engine/approval/reviewList.ts` at `GET /api/todo` |
+| Review's one list, and "Why you're seeing this again" | `src/engine/approval/reviewList.ts`, `web/src/pages/Review.tsx` |
+| Plain words when something is kicked back (what happened, why, what to do) | `web/src/kickback.ts`; the card in `web/src/fixCard.tsx`, used by Fix and the product page; `tests/kickback.test.ts` reads every message |
 | Settings tabs and which parts each holds | `TABS`, `PARTS` and `tabOf` in `web/src/pages/Settings.tsx` (old `?tab=` links still land on the right part) |
-| Analytics charts | `web/src/charts.tsx` (hand-built SVG); weekly numbers from `weeklySeries` in `src/engine/analytics/service.ts` |
+| Sales charts | `web/src/charts.tsx` (hand-built SVG); weekly numbers from `weeklySeries` in `src/engine/analytics/service.ts` |
 | Who made it (AI-made, App-made, Human-made, Reference) | `src/engine/provenance/origin.ts` (worked out from provenance, not stored); badge `web/src/madeBy.tsx` |
 | Library sections per product type | `GET /api/products/sections` (`src/server/routes/products.ts`), `Sections` in `web/src/pages/Library.tsx` |
 | Scheduler health, stuck-run repair, "What would it make?" | `reconcileStuckRuns`, `schedulerHealth` in `src/scheduler/scheduler.ts`; `GET /api/plans/:id/preview`, `GET /api/scheduler/health` |
 | Plain-English help for QA checks and settings fields | `web/src/explain.ts` (a test keeps it in step with the code) |
 | "What would I keep?" fee calculator | `GET /api/fees/estimate` (`src/server/routes/publishing.ts`), `FeeCalculator` in `web/src/pages/Settings.tsx` |
 | License pop-up | `GET /api/license/text`, `web/src/license.tsx` |
-| Rework workbench (one-click fixes; fixed by itself on approval) | `src/engine/approval/workbench.ts`; `Workbench` in `web/src/pages/Rework.tsx` |
+| Fix (the list, the one-click fixes, cleared by itself on approval) | `src/engine/approval/rework.ts`, `src/engine/approval/workbench.ts`; `web/src/pages/Fix.tsx` |
 | Make it help: A to D note picks and the AI title idea | `src/engine/arcade/makeHelp.ts`; `NotePicks` and `TitleBox` in `web/src/NotePicks.tsx`, used by the arcade Task Workspace and the New product form |
 | Holidays (19 regions, calculated or from published tables) | `src/engine/holidays/regions.ts` (sources listed at the top) |
 | Design studio (live sample, generators, mix and remix) | `web/src/designStudio.ts`, `DesignTokensEditor` in `web/src/pages/Templates.tsx`; `POST /api/design-systems/preview` |
@@ -173,7 +176,7 @@ Adopted 2026-11-03.
 | Your product types (the type builder) | recipe type `src/engine/producttypes/recipe.ts`, saving and preview `custom.ts`, table `custom_product_types` (migration 023); `web/src/typeBuilder.tsx` |
 | 3D models shelf and model packs | `src/engine/models/inspect.ts` (reads .glb, .gltf, .obj, .fbx), `service.ts`; type `src/engine/producttypes/models.ts`; routes `src/server/routes/models.ts`; table `model_files` (migration 024); `web/src/modelShelf.tsx` on Imports |
 | Picture from a web link (the guard on which addresses it will fetch) and PNG thumbnails (the cap on unpacking) | `src/engine/references/fetchImage.ts` (`privateAddress`, `guardedLookup`, `guardedFetch`), `src/storage/thumbnail.ts` (`decodePng`); tests `tests/fetch-image.test.ts`, `tests/thumbnail.test.ts` |
-| Pinterest Pin queue | `src/engine/publishing/pins.ts` (queue, Mark posted, Undo), routes in `src/server/routes/publishing.ts` (`/api/pins`), copy reader `parsePinterestCopy` in `src/engine/packaging/marketing.ts`; table `pin_posts` (migration 025); boards in Settings → Selling → Pinterest boards; `web/src/pins.tsx` on Publishing status |
+| Pinterest Pin queue | `src/engine/publishing/pins.ts` (queue, Mark posted, Undo), routes in `src/server/routes/publishing.ts` (`/api/pins`), copy reader `parsePinterestCopy` in `src/engine/packaging/marketing.ts`; table `pin_posts` (migration 025); boards in Settings → Selling → Pinterest boards; `web/src/pins.tsx` on Listings & posting |
 | Check the free AIs | `src/engine/generation/aiCheck.ts`, table `ai_checks` (migration 022); `FreeAiCheck` in `web/src/pages/Settings.tsx` |
 | Gumroad update, read-back and lost-create recovery | `src/engine/publishing/gumroad.ts` (`updateProduct`, `listProducts`, `refreshGumroadListings`) |
 | Tests | `tests/` (`npm test`) |
@@ -352,6 +355,15 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 - **Check the free AIs** (items 30, 31): Settings → AI makes one real call to each free image AI and picture-reading model and keeps when each last worked. The first live run (2026-12-06, the owner's keys) found NVIDIA had retired the chosen picture reader (`meta/llama-3.2-90b-vision-instruct`, HTTP 410); `nvidia/nemotron-3.5-super-vl-120b-a12b` passed and is now the default. Pollinations works without a key but marks its pictures; Hugging Face pictures now need prepaid credits.
   - **Gumroad** (item 29): every product is created as a draft (Gumroad's own CLI shows a create publishes at once otherwise, so "create as a draft" used to publish anyway), then enabled only if Publish immediately is on. Changes to words, price and tags can be sent later; Check listings on Gumroad reads back live, draft or deleted. Reading the owner's account was checked live on 2026-12-06.
 - **Quick checks** (owner, 2026-12-08, thread "Assess adding Sonnet as AI provider"): the reason check on review notes and Help me with this on QA warnings run in a fast lane (Settings → Generation → Quick checks). Each provider gets one try at its main model, and the whole check stops at a time limit (45 seconds by default); a review note then goes through without a tip. Before this, a slow free tier could wait 3 minutes per try, with retries, before the backups got a turn. A provider picked for checks goes first, even a paid one with paid backups off, with its own model (for example Claude Haiku 5.5). Every Claude call now asks for at least 4,096 tokens, because Claude 5.5 models think before answering and a 300-token reason check could be cut off. Only the tokens used are billed. Claude was already built in as a text and picture-reading provider; it needs a key from platform.claude.com with prepaid credit, separate from a Claude chat plan.
+- **Back office overhaul** (owner, 2026-12-26: "easier to navigate, more clearly understood what I am doing on each page, and a better explained note to whats going on when things get kicked back"; go-ahead 2026-12-27). Older entries in this Article use the old screen names; this one says what each became.
+  - **Names.** Dashboard is To do, Product library is Products, Research & opportunities and Research digest are Ideas, Production calendar is Schedule, Templates is Looks & templates, Batch approval is Review, Rework is Fix, Factory floor is Packs, Marketplace listings and Publishing status are Listings & posting, Analytics is Sales, Production jobs is Jobs log, QA results is What the checks mean. The old name shows small beside the title, and every old address still works. The arcade keeps its own names.
+  - **Menu.** Every screen by name, always showing, grouped Make, Check, Sell and a folded Backstage, with + New product on top. It replaces the slim icon menu.
+  - **To do** replaces the start screen of big buttons (item 6 of the 2026-12-05 list) and its tiles: what needs the owner now, most urgent first, one button a line.
+  - **Every page** opens with "You're here to" and "What happens next".
+  - **Review** is one flat list. Return for revision and Regenerate are one button, Send back with a note, where an empty note means a fresh try. Hold for research, Set aside and Start over are under More. Batches stay as a filter. The warning gate and every approval rule are unchanged.
+  - **Fix** says what happened, why and what to do for each product, only from what was recorded, with the usual fix as the first button. Once a newer version exists the card moves to Being remade and stops counting.
+  - **Fixed on the way:** packs finished on the Factory floor were never put in Review; correcting a listing that a check had stopped never moved the product on; a print colour made grey text too dim in the dark theme.
+  - No migration. Decisions, statuses and internal names are the same underneath.
 - **Product catalog and one verification report** (owner request, 2026-12-21). `docs/PRODUCT_CATALOG.md` lists every built-in product type with its settings, defaults, price, pack rules and marketplaces. `docs/VERIFICATION_REPORT.md` gives the last recorded test run and every place a current doc disagrees with the code. Both are written from the code by `npm run reports`, and `npm run verify` records a full test run first. The web build rewrites them on branches but writes nothing on `main`, so `npm run update-app` keeps a clean folder. A new **Catalog & checks** screen (Learn group) shows both live, plus the products made, the prices set and what that computer has actually done with each type, AI provider and marketplace. The sidebar now has 19 entries counting the Dashboard; Article 3 still says 17. `HANDOFF.md` is back in the repo, written fresh from the code.
 
 **Built but not proven live**
@@ -445,3 +457,4 @@ As of 2026-11-06: `main` after pull requests #12 (backup AI models), #13 (the Hu
 | 2026-12-12 | Articles 7 and 8 updated for Set aside, the manual override on Batch approval and Rework (migration 028). |
 | 2026-12-14 | Articles 7 and 8 updated for Start over on Batch approval's Reject box (migration 029). |
 | 2026-12-26 | Article 8 updated: the reason check is advice only, and a bundle's PDF holds every page of its products. |
+| 2026-12-27 | Article 3's list of back-office screens uses the new names; the count is still 17 (two pairs were joined, and Catalog & checks and Missions are now in the list). Batch review is no longer a separate sub-page. Articles 7 and 8 updated for the back office overhaul. |

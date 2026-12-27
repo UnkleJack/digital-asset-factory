@@ -1,8 +1,8 @@
-# Analytics
+# Sales (was Analytics)
 
 **Route:** `/analytics` · **Menu:** Sell · **Verification:** screen captured live after entering sample numbers (VERIFIED). CSV import and Gumroad sync were NOT run.
 
-![Analytics](../images/analytics.png)
+![Sales](../images/analytics.png)
 
 ## 1. What this screen is
 Evidence about production and sales. Sales from different sources are reported separately and **never added together**.
@@ -14,7 +14,7 @@ To show which products earn and which fail, so you decide what to make more of. 
 Weekly. Sales do not arrive by themselves except Gumroad (pulled every 6 hours when connected).
 
 ## 4. Before you begin
-A published listing (recorded in Publishing status) to attach numbers to.
+A published listing (recorded in Listings & posting → Posting) to attach numbers to.
 
 ## 5. Understand the interface
 
@@ -53,14 +53,14 @@ After entering views 240, orders 6 and revenue 2394 (cents), the table showed *E
 | --- | --- |
 | Listing missing from the picker | Record its publication first |
 | CSV rows rejected | Fix the date or listing column; rows are listed by number |
-| No recommendations | The thresholds in Settings → Selling → Analytics need more evidence |
+| No recommendations | The thresholds in Settings → Selling → Suggestions on Sales need more evidence |
 
 ## 11. What happens next
-Use what you learn in [Research & opportunities](04-research-and-opportunities.md). Lesson: [Review analytics](../D-lessons/13-review-analytics.md).
+Use what you learn in [Ideas](04-research-and-opportunities.md). Lesson: [Review analytics](../D-lessons/13-review-analytics.md).
 
 ## 12. Completion checklist
 - [ ] Numbers entered with the right source label.
 - [ ] I know sources are never combined.
 
 ---
-**Previous:** [Publishing status](16-publishing-status.md) · **Next:** [Settings and integrations](18-settings-and-integrations.md)
+**Previous:** [Listings & posting → Posting](16-publishing-status.md) · **Next:** [Settings](18-settings-and-integrations.md)

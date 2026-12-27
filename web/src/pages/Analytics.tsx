@@ -168,7 +168,7 @@ function RecRow({ r, reload }: { r: Rec; reload: () => void }) {
     <tr>
       <td><Pill value={r.status === 'open' ? 'new' : r.status} text={label(r.kind)} /></td>
       <td>
-        <b>{r.title}</b><div className="small">{r.rationale}</div><div className="small muted">Evidence: {JSON.stringify(r.evidence)}</div>
+        <b>{r.title}</b><div className="small">{r.rationale}</div><details className="small muted"><summary>The numbers behind it</summary>{JSON.stringify(r.evidence)}</details>
         {r.outcome && <div className="small">Since you accepted: <b>{r.outcome.made}</b> made · <b>{r.outcome.approved}</b> approved · <b>{r.outcome.orders}</b> recorded orders</div>}
         {r.status === 'dismissed' && <div className="small muted">{r.dismiss_reason ? `Your reason: ${r.dismiss_reason}` : 'No reason given'}</div>}
         {dismissing && (

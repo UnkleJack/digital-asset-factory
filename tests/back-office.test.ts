@@ -10,7 +10,8 @@ import { createProduct } from '../src/engine/specification/service.ts';
 import { startPipeline } from '../src/jobs/pipeline.ts';
 import { createBatch, addToBatch } from '../src/engine/approval/batches.ts';
 import { decide } from '../src/engine/approval/service.ts';
-import { reworkCounts } from '../src/engine/approval/rework.ts';
+import { reworkCounts, reworkList } from '../src/engine/approval/rework.ts';
+import { reworkRegenerate } from '../src/engine/approval/workbench.ts';
 import { getProduct, getVersion, listingsForVersion } from '../src/db/repos.ts';
 import { buildServer } from '../src/server/app.ts';
 import type { Worker } from '../src/jobs/worker.ts';
@@ -72,6 +73,21 @@ test('Review lists what is waiting, no batch to open, and the menu, To do and th
   assert.deepEqual([c.needsYou, c.remaking, c.rejected], [1, 0, 1]);
   assert.equal((await get('/api/dashboard')).counts.rework, 1);
   assert.equal((await get('/api/review')).waiting.some((x: any) => x.productId === productId), false);
+});
+
+test('something a check stopped moves to Being remade when you remake it, instead of vanishing', async () => {
+  const { productId, versionId } = await finished();
+  app.db.run("UPDATE product_versions SET status = 'qa_failed', qa_status = 'failed', error = '1 hard QA failure(s)' WHERE id = ?", versionId);
+  const before = reworkCounts(app);
+  reworkRegenerate(app, versionId, '');
+  const mine = () => { const l = reworkList(app); return [...l.machine, ...l.yours].filter((i) => i.productId === productId); };
+  assert.deepEqual(mine().map((i) => [i.reason, i.current, i.latest?.versionNo]), [['qa_failed', false, 2]]);
+  assert.deepEqual([reworkCounts(app).needsYou, reworkCounts(app).remaking], [before.needsYou - 1, before.remaking + 1]);
+  await idle(app);
+  assert.equal(mine().length, 1, 'still there while the new one waits in Review');
+  const row = (await get('/api/review')).waiting.find((x: any) => x.productId === productId);
+  decide(app, row.itemId, { decision: 'approved', marketplaces: ['etsy'] });
+  assert.equal(mine().length, 0, 'gone once the new one is approved');
 });
 
 test('a product stopped only by its listing goes to Review once the listing is fixed', async () => {

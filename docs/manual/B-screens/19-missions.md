@@ -1,6 +1,6 @@
 # Missions
 
-**Route:** `/missions` (and the MISSIONS tab in the arcade) · **Menu:** Learn · **Verification:** both versions captured live (VERIFIED). Reports were NOT submitted.
+**Route:** `/missions` (and the MISSIONS tab in the arcade) · **Menu:** Backstage · **Verification:** both versions captured live (VERIFIED). Reports were NOT submitted.
 
 ![Missions](../images/missions.png)
 
@@ -27,7 +27,7 @@ Nothing.
 - **Go:** opens the screen. **Mark done** and **Undo** keep a done mark.
 - **Report:** some missions are cleared by a report instead (15 to 1000 characters on how it came out, and the product you made). The report is also saved as a note for the AI on that product. **Undo** clears reports but keeps the notes.
 - **Shelf missions** (five): trackers and lists, calendars and planners, goal and journal sheets, money sheets, coloring and activities. Each part has **Try it** (opens New product with a preset, or empty) and **Report**.
-- **Locked:** *Student product types* needs Product library and Templates cleared first.
+- **Locked:** *Student product types* needs Products and Looks & templates cleared first.
 - Missions earn **no XP**: the XP rules are not decided.
 
 ## 6. Step-by-step
@@ -39,7 +39,7 @@ Nothing.
 The counter rises and the row shows Done.
 
 ## 8. Practical example (sample)
-Mission 07, Product library: read, go, make a product, mark done.
+Mission 03, Products: read, go, make a product, mark done.
 
 ## 9. Common mistakes
 - Marking missions done without doing them. Nothing checks, by design (the only checks on a report are that the product exists and fits).
@@ -48,10 +48,10 @@ Mission 07, Product library: read, go, make a product, mark done.
 | Symptom | Fix |
 | --- | --- |
 | "The walkthrough guide isn't in this copy" | The file `docs/guide/WALKTHROUGH.md` is missing |
-| The "? Instructions" button shows the Student chapter on the Library | Known quirk once that mission unlocks; read the Product library chapter from the list |
+| The "? Instructions" button shows the Student chapter on the Library | Known quirk once that mission unlocks; read the Products chapter from the list |
 
 ## 11. What happens next
-Return to the [Dashboard](01-dashboard.md).
+Return to [To do](01-dashboard.md).
 
 ## 12. Completion checklist
 - [ ] I know which missions are reports.

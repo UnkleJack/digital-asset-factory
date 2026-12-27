@@ -1,8 +1,8 @@
-# Marketplace listings
+# Listings & posting (Listing text tab, was Marketplace listings)
 
 **Route:** `/listings` · **Menu:** Sell · **Verification:** list and editor captured live (VERIFIED). Rules and fee numbers read from the code (VERIFIED, code); fee numbers were read from the marketplaces' pages on 2026-11-17 and only you can confirm they still match.
 
-![Marketplace listings](../images/listings.png)
+![Listings & posting](../images/listings.png)
 
 ## 1. What this screen is
 The listing drafts (title, description, tags, price) for each product version and marketplace, checked against each marketplace's rules.
@@ -38,7 +38,7 @@ A packaged product with listings. Marketplaces: **Etsy**, **Gumroad**, **Generic
 1. Filter **Status: Invalid**. Click the row.
 2. Read the red messages. Fix the title, tags or description.
 3. **Save changes**. Status becomes Ready.
-4. Return to Batch approval to approve.
+4. Return to Review to approve.
 
 ## 7. Expected results
 Status Ready; counters not red.
@@ -57,11 +57,11 @@ A sample mandala Etsy title was 126 characters, inside the 140 limit.
 | Fee line says "not available" | Price is not in USD, or no fee numbers are set for that marketplace |
 
 ## 11. What happens next
-[Publishing status](16-publishing-status.md). Lesson: [Prepare a marketplace listing](../D-lessons/10-prepare-a-marketplace-listing.md).
+[Listings & posting → Posting](16-publishing-status.md). Lesson: [Prepare a marketplace listing](../D-lessons/10-prepare-a-marketplace-listing.md).
 
 ## 12. Completion checklist
 - [ ] Title, tags and description inside limits.
 - [ ] I read the fee line and know what it leaves out.
 
 ---
-**Previous:** [Notes for the AI](14-notes-for-the-ai.md) · **Next:** [Publishing status](16-publishing-status.md)
+**Previous:** [Notes for the AI](14-notes-for-the-ai.md) · **Next:** [Listings & posting → Posting](16-publishing-status.md)

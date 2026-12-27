@@ -12,7 +12,7 @@ A set of sample performance numbers for one recorded listing.
 A listing recorded as published ([Lesson 12](12-export-or-publish.md)).
 
 ## Steps
-1. **Analytics** → **Enter numbers manually**. Choose the listing.
+1. **Sales** → **Enter numbers manually**. Choose the listing.
 2. Enter three metrics for the same period (for example 1 to 15 November): **views** 240, **orders** 6, **revenue in cents** 2394. For each choose "Real (copied from my shop stats)".
 3. **Save** each.
 4. Press **Refresh recommendations**.
@@ -39,4 +39,4 @@ Entering dollars as cents; calling an estimate real; adding Etsy and Gumroad tog
 Foundry shows only the evidence you give it, by source. It never combines sources or invents a number.
 
 ---
-**Previous:** [Lesson 12](12-export-or-publish.md) · **Next:** [Part E: Reference](../E-reference/01-glossary.md) · **Screen:** [Analytics](../B-screens/17-analytics.md)
+**Previous:** [Lesson 12](12-export-or-publish.md) · **Next:** [Part E: Reference](../E-reference/01-glossary.md) · **Screen:** [Sales](../B-screens/17-analytics.md)

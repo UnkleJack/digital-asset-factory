@@ -12,7 +12,7 @@ A six-design celestial mandala pack. This is the first of your twelve practice b
 The app running. No AI key and no cost.
 
 ## Steps
-1. Product library → **New product** → **Coloring Pages** → **Mandala coloring pages**.
+1. Products → **New product** → **Coloring Pages** → **Mandala coloring pages**.
 2. Title: `Sample Celestial Mandala Collection`. Pages 6, Detail medium, Symmetry auto, **Motif set celestial**, Cover on.
 3. Look at the **SAMPLE** panel. Press **Different designs** twice; Create keeps the seed you see.
 4. Tick Etsy. Press **Create and start production**.

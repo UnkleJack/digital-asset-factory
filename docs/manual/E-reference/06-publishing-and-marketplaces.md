@@ -1,6 +1,6 @@
 # Publishing and marketplaces
 
-**Verification:** read from the code and the live Publishing status page (VERIFIED). Gumroad direct posting: NOT VERIFIED live.
+**Verification:** read from the code and the live Listings & posting → Posting page (VERIFIED). Gumroad direct posting: NOT VERIFIED live.
 
 ## The marketplaces
 
@@ -13,10 +13,10 @@
 Others on the roadmap (Payhip, Whop, Sellfy, Shopify, Creative Market, Teachers Pay Teachers, Ko-fi, Podia, Bonanza) all work today only through the export package. Notion, Kindle Direct Publishing, Shopify and translations are deferred (Constitution item K).
 
 ## Gumroad direct publishing
-Switches (Settings → Integrations → Gumroad, also in Marketplaces): **Allow posting products to Gumroad from this app** (off by default), **Post automatically when I approve a batch item** (off), **Publish immediately** (on; off makes drafts). Each file is uploaded, then the product is created with title, price, tags and description, then enabled. Cover images cannot be set through the API. Test the token with **Test token** (read-only). **Pull sales now** imports the last 90 days of sales into Analytics, once per sale id.
+Switches (Settings → Integrations → Gumroad, also in Marketplaces): **Allow posting products to Gumroad from this app** (off by default), **Post automatically when I approve a batch item** (off), **Publish immediately** (on; off makes drafts). Each file is uploaded, then the product is created with title, price, tags and description, then enabled. Cover images cannot be set through the API. Test the token with **Test token** (read-only). **Pull sales now** imports the last 90 days of sales into Sales, once per sale id.
 
 ## The approval gate
-Export, publish and record all need a valid, non-withdrawn approval whose fingerprint (a hash of the files, listing text and marketplace) matches now, **and** any QA warnings accepted. Otherwise: *"has no valid approval for its current files and listing text. Approve it in Batch approval first."*
+Export, publish and record all need a valid, non-withdrawn approval whose fingerprint (a hash of the files, listing text and marketplace) matches now, **and** any QA warnings accepted. Otherwise it says the listing changed since you approved it, or was never approved, and to approve it in Review first.
 
 ## Unknown outcomes
 A timeout or server error while creating a Gumroad product sets the listing to **Needs reconciliation** and is **never retried automatically**. You check the marketplace, then **It IS live** (with the address) or **It was NOT published**. This makes duplicates impossible.
@@ -36,10 +36,10 @@ Each product is **personal** (the original), **classroom** or **commercial**. Th
 ## Marketing kit
 Three Pinterest pins, pin copy, a launch email and social captions with a 20-second video script, built from the product's real contents with no AI and no claims about sales or reviews. Internal; never in the download.
 
-**Pin queue** (2026-12-08): once a listing has a live address, its pins appear under **Pinterest pins** on Publishing status with the full tracked link and the board from Settings → Selling → Pinterest boards. You post each pin on Pinterest yourself and press **Mark posted** (kept in the `pin_posts` table, migration 025). The app never contacts Pinterest. Posting straight from the app through Pinterest's API is planned for later; it needs a Pinterest business account and an approved Pinterest developer app first.
+**Pin queue** (2026-12-08): once a listing has a live address, its pins appear under **Pinterest pins** on Listings & posting → Posting with the full tracked link and the board from Settings → Selling → Pinterest boards. You post each pin on Pinterest yourself and press **Mark posted** (kept in the `pin_posts` table, migration 025). The app never contacts Pinterest. Posting straight from the app through Pinterest's API is planned for later; it needs a Pinterest business account and an approved Pinterest developer app first.
 
 ## Yearly refresh
-Approved dated products (monthly calendar, weekly planner, dated daily planner) appear on the Production calendar when their dates end within 90 days. **Make next edition** moves the dates on by exactly what they covered (once per product); **Never expires** stops the reminder.
+Approved dated products (monthly calendar, weekly planner, dated daily planner) appear on the Schedule when their dates end within 90 days. **Make next edition** moves the dates on by exactly what they covered (once per product); **Never expires** stops the reminder.
 
 ---
 **Previous:** [Files and formats](05-files-and-formats.md) · **Next:** [Errors and recovery](07-errors-and-recovery.md)
