@@ -51,6 +51,13 @@ export function countInternalLinks(doc: PDFDocument): { total: number; resolved:
   return { total, resolved };
 }
 
+/** " on page 3" or " on pages 2, 5, 9 and more": where to look, for the people reading the message. */
+export function onPages(items: { page: number }[]): string {
+  const pages = [...new Set(items.map((i) => i.page + 1))].sort((a, b) => a - b);
+  if (!pages.length) return '';
+  return ` on page${pages.length === 1 ? '' : 's'} ${pages.slice(0, 6).join(', ')}${pages.length > 6 ? ' and more' : ''}`;
+}
+
 export function findPlaceholders(texts: string[]): string[] {
   return texts.filter((t) => PLACEHOLDER.test(t)).map((t) => t.slice(0, 80));
 }
@@ -145,10 +152,10 @@ export async function runDeliverableQa(app: AppContext, versionId: string): Prom
   const diag = version.render_diagnostics as unknown as (RenderDiagnostics & { chromeVersion?: string }) | null;
   if (!diag) add('render_diagnostics', 'hard', false, 'No render diagnostics recorded');
   else {
-    add('layout_overflow', 'hard', diag.overflow.length === 0, diag.overflow.length ? `${diag.overflow.length} element(s) have clipped or overflowing content` : 'No clipped or overflowing text', diag.overflow.slice(0, 10));
+    add('layout_overflow', 'hard', diag.overflow.length === 0, diag.overflow.length ? `${diag.overflow.length} element(s) have clipped or overflowing content${onPages(diag.overflow)}` : 'No clipped or overflowing text', diag.overflow.slice(0, 10));
     const tolPx = (s.qa.marginToleranceMm / 25.4) * 96;
     const margin = diag.outsideMargin.filter((m) => m.byPx > tolPx);
-    add('layout_margins', 'hard', margin.length === 0, margin.length ? `${margin.length} element(s) extend past the safe print margin` : 'All content inside the safe print margins', margin.slice(0, 10));
+    add('layout_margins', 'hard', margin.length === 0, margin.length ? `${margin.length} element(s) extend past the safe print margin${onPages(margin)}` : 'All content inside the safe print margins', margin.slice(0, 10));
     const fontProblems = [...diag.fontsMissing, ...diag.fontsFailed];
     add('fonts', 'hard', fontProblems.length === 0, fontProblems.length ? `Font problems: ${fontProblems.join(', ')}` : 'All fonts embedded and loaded');
     add('render_errors', 'hard', diag.blockedRequests.length === 0 && diag.consoleErrors.length === 0, diag.blockedRequests.length || diag.consoleErrors.length ? 'The page tried to load external resources or reported errors' : 'No rendering errors or external requests', { blocked: diag.blockedRequests, console: diag.consoleErrors });

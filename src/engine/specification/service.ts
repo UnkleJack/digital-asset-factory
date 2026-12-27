@@ -151,7 +151,7 @@ export interface NewVersionInput {
 export function createVersion(app: AppContext, input: NewVersionInput, actor: AuditActor = 'user'): VersionRow {
   const from = getVersion(app.db, input.fromVersionId);
   const product = getProduct(app.db, from.product_id);
-  if (product.current_version_id !== from.id) throw conflict('Only the current version can be revised; open the latest version instead.');
+  if (product.current_version_id !== from.id) throw conflict("There's a newer version of this product. Make your change on that one.");
   const def = productType(product.product_type);
   let spec = getSpec(app.db, from.spec_id);
   const ch = input.specChanges;

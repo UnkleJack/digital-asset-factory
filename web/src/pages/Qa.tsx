@@ -14,7 +14,7 @@ export function QaPage() {
   const view = useClearView<any>('qa', runs.data, (r) => r.started_at);
   return (
     <div className="page">
-      <PageHead title="QA results" sub="Automatic checks on every version. Red blocks approval; yellow needs your OK." />
+      <PageHead page="/qa" sub="Red blocks approval. Yellow needs your OK." />
       <div className="grid g2">
         <Card title="Checks that fail most often">
           <Async state={summary}>{(list) => list.filter((r) => r.failed > 0).length === 0 ? <Empty title="No failures recorded" /> : (
@@ -22,7 +22,7 @@ export function QaPage() {
           )}</Async>
         </Card>
         <Card title="What each check means">
-          <p className="small muted" style={{ marginTop: 0 }}>A check that <b>blocks</b> stops approval until it's fixed. One that <b>warns</b> is a yellow flag: look at it, then fix it or tick "I accept these warnings" in Batch approval. Hover a check anywhere in the app for this same explanation.</p>
+          <p className="small muted" style={{ marginTop: 0 }}>A check that <b>blocks</b> stops approval until it's fixed. One that <b>warns</b> is a yellow flag: look at it, then fix it or tick "These are fine" in Review. Hover a check anywhere in the app for this same explanation.</p>
           <CompactList total={Object.keys(QA_CHECKS).length} shown={Object.keys(QA_CHECKS).length} noun="checks" height={360}>
             <table className="t"><thead><tr><th>Check</th><th>Effect</th><th>What it checks · how to fix</th></tr></thead>
               <tbody>{Object.entries(QA_CHECKS).map(([code, h]) => (

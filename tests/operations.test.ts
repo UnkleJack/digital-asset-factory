@@ -200,7 +200,7 @@ test('bundles include member files; variations must change a real axis', async (
   startPipeline(app, p1.version.id);
   startPipeline(app, p2.version.id);
   await idle(app);
-  assert.throws(() => createBundle(app, { productIds: [p1.product.id, p2.product.id] }), /must be approved/, 'packaging gate: unapproved members are refused');
+  assert.throws(() => createBundle(app, { productIds: [p1.product.id, p2.product.id] }), /isn't approved yet/, 'packaging gate: unapproved members are refused');
   // The refusal lists every blocked product, each with the page item to open to fix it, so the screen can link straight there.
   const refused = (() => { try { createBundle(app, { productIds: [p1.product.id, p2.product.id] }); return null; } catch (e: any) { return e; } })();
   const problems = refused?.details?.problems ?? [];
@@ -216,7 +216,7 @@ test('bundles include member files; variations must change a real axis', async (
   const zip = unzipSync(app.assets.read(app.assets.forVersion(bv.id).find((a) => a.kind === 'package_zip')!));
   assert.ok(Object.keys(zip).some((k) => k.startsWith(`${p1.product.slug}/`) && k.endsWith('.xlsx')));
   assert.ok(Object.keys(zip).some((k) => k.startsWith(`${p2.product.slug}/`) && k.endsWith('.pdf')));
-  assert.throws(() => createVariation(app, p1.product.id, { axes: {} }), /must change at least one/);
+  assert.throws(() => createVariation(app, p1.product.id, { axes: {} }), /Change something first/);
   const ds = app.db.value<string>("SELECT id FROM design_systems WHERE name = 'Warm Neutral'")!;
   const v = createVariation(app, p1.product.id, { axes: { designSystemId: ds, paper: { size: 'a4' } } });
   assert.deepEqual(v.axes, ['design', 'paper']);

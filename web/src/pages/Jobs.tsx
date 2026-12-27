@@ -57,7 +57,7 @@ export function Jobs() {
   );
   return (
     <div className="page">
-      <PageHead title="Production jobs" sub="Every background step. Failed steps retry by themselves." />
+      <PageHead page="/jobs" />
       <div className="row" style={{ marginBottom: 12 }}>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">All statuses</option>{['queued', 'running', 'succeeded', 'failed', 'cancelled'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
         <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type"><option value="">All types</option>{TYPES.map((t) => <option key={t} value={t}>{label(t)}</option>)}</select>
@@ -68,7 +68,7 @@ export function Jobs() {
       <Card>
         <Async state={st}>{(d) => d.items.length === 0 ? <Empty title={done || status ? 'No jobs' : 'Nothing running or failed'}>{done || status ? 'Jobs appear when products are produced.' : 'Finished jobs are hidden. Tick “Show finished jobs” to see them.'}</Empty> : (
           <CompactList total={d.total == null ? null : d.total - view.hiddenCount} shown={view.visible.length} onMore={st.more} noun="jobs" tools={<ClearViewControls view={view} noun="jobs" />}>
-          {view.visible.length === 0 ? <Empty title="View cleared">Nothing was deleted. New jobs show up here as they start, and every product you have made stays in the <Link to="/library">Product library</Link>.</Empty> : grouped ? (
+          {view.visible.length === 0 ? <Empty title="View cleared">Nothing was deleted. New jobs show up here as they start, and every product you have made stays in <Link to="/library">Products</Link>.</Empty> : grouped ? (
           <table className="t">
             <thead><tr><th>Product</th><th>Steps</th><th>Result</th><th>Last activity</th><th /></tr></thead>
             <tbody>{groupJobs(view.visible).map((g) => (

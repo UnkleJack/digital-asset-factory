@@ -11,7 +11,7 @@ import { startPipeline } from '../src/jobs/pipeline.ts';
 import { createBatch, addToBatch } from '../src/engine/approval/batches.ts';
 import { decide, listBatches, itemDetail } from '../src/engine/approval/service.ts';
 import { setAside, putBack, listSetAside } from '../src/engine/approval/setAside.ts';
-import { reworkList, reworkCount } from '../src/engine/approval/rework.ts';
+import { reworkList, reworkCounts } from '../src/engine/approval/rework.ts';
 import { buildServer } from '../src/server/app.ts';
 import type { Worker } from '../src/jobs/worker.ts';
 import { tempDir, idle } from './helpers.ts';
@@ -82,15 +82,15 @@ test('set aside takes a waiting item off Batch approval with no reason, writes n
   assert.equal(putBack(app, versionId), false, 'putting back twice does nothing');
 });
 
-test('set aside takes a rejected item off Rework and its count; Show done brings it back', async () => {
+test('set aside takes a rejected item off the Fix list and its count; Show done brings it back', async () => {
   const { versionId } = await finished('Rejected one');
   decide(app, itemFor(versionId), { decision: 'rejected', notes: 'The cover page title is too small to read' });
   assert.ok(onRework(versionId));
-  const count = reworkCount(app);
+  const count = reworkCounts(app).needsYou;
   const before = decisions();
   setAside(app, versionId);
-  assert.equal(onRework(versionId), undefined, 'off the Rework list');
-  assert.equal(reworkCount(app), count - 1, 'off the menu count');
+  assert.equal(onRework(versionId), undefined, 'off the Fix list');
+  assert.equal(reworkCounts(app).needsYou, count - 1, 'off the menu count');
   assert.ok(onRework(versionId, true)?.setAsideAt, 'Show done lists it, marked as set aside');
   assert.equal(decisions(), before, 'the earlier rejection is not repeated or re-sent');
   putBack(app, versionId);

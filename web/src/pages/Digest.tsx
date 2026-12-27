@@ -2,20 +2,37 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api, errorText, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
-import { ActionButton, Async, Card, ClearViewControls, Empty, PageHead, Pill, useClearView, useToast } from '../ui.tsx';
+import { ActionButton, Async, Card, ClearViewControls, Empty, Pill, useClearView, useToast } from '../ui.tsx';
 import { ago, fmtDate } from '../format.ts';
 
 const PLATFORM_SUGGESTIONS = ['etsy', 'gumroad', 'creative market', 'teachers pay teachers', 'payhip', 'sellfy', 'shopify stores', 'amazon kdp', 'redbubble', 'zazzle', 'canva templates', 'ko-fi'];
 
-export function Digest() {
+/** Starts a digest now. Lives in the Ideas page's title bar while the digest tab is open. */
+export function RunDigestButton() {
+  const toast = useToast();
+  return <ActionButton className="primary" onClick={async () => { await api('/digest/run-now', { body: {} }); toast('Digest started. It takes a few minutes, and shows up below.'); }}>Run a digest now</ActionButton>;
+}
+
+/** One plain line: when the digest last went out, or why it hasn't (owner, 2026-12-26). Only says what was recorded. */
+export function digestLine(d: { lastSentAt: string | null; nextDueAt: string | null; running: boolean; runs: { status: string; error: string | null; created_at: string }[] }): { ok: boolean; text: string } {
+  if (d.running) return { ok: true, text: 'A digest is being put together right now.' };
+  const last = d.runs[0];
+  const failed = last?.status === 'failed' && (!d.lastSentAt || last.created_at > d.lastSentAt) ? last : null;
+  const why = failed ? ` The last try, ${ago(failed.created_at)}, didn't go out: ${failed.error ?? 'no reason was recorded.'}` : '';
+  const next = d.nextDueAt ? ` The next one is due ${fmtDate(d.nextDueAt)}.` : ' Sending by itself is turned off, so nothing goes out until you turn it on below or press Run a digest now.';
+  if (d.lastSentAt) return { ok: !failed, text: `Last emailed ${ago(d.lastSentAt)} (${fmtDate(d.lastSentAt)}).${why}${next}` };
+  return { ok: false, text: `No digest has ever been emailed.${why}${next}` };
+}
+
+export function DigestTab() {
   const st = useApi<any>('/digest', { poll: 10000 });
   const settings = useApi<any>('/settings');
-  const toast = useToast();
   const [open, setOpen] = useState<string | null>(null);
   const view = useClearView<any>('digest', st.data?.runs, (r) => r.created_at, (r) => !['sent', 'failed'].includes(r.status));
   return (
-    <div className="page">
-      <PageHead title="Research digest" sub="Every few days by email: what's selling, your competitors, and vetted ideas." actions={<ActionButton className="primary" onClick={async () => { await api('/digest/run-now', { body: {} }); toast('Digest started — it takes a few minutes'); st.reload(); }}>Run a digest now</ActionButton>} />
+    <>
+      <p className="small muted" style={{ marginTop: 0 }}>Every few days the app looks up what's selling and checks the competitor shops you list, then emails you the findings with two vetted ideas.</p>
+      <Async state={st}>{(d) => { const line = digestLine(d); return <div className={`banner ${line.ok ? 'info' : 'warn'}`}>{line.text}</div>; }}</Async>
       <Async state={st}>{(d) => (
         <div className="grid g3" style={{ marginBottom: 14 }}>
           <Card title="Schedule"><div className="kv"><span>Last emailed</span><span>{d.lastSentAt ? `${fmtDate(d.lastSentAt)} (${ago(d.lastSentAt)})` : 'never'}</span><span>Next due</span><span>{d.nextDueAt ? fmtDate(d.nextDueAt) : 'turned off'}</span><span>Running now</span><span>{d.running ? <Pill value="running" text="Yes" /> : 'No'}</span></div></Card>
@@ -37,7 +54,7 @@ export function Digest() {
           )}</Async>
         </Card>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -118,7 +135,7 @@ function RunDetail({ run }: { run: any }) {
       <h3>3. Ideas ({run.candidate_ideas.length} brainstormed → {run.vetted_ideas.filter((v: any) => v.verdict === 'keep').length} survived critique → {run.final_ideas.length} proposed)</h3>
       {run.final_ideas.map((f: any, i: number) => (
         <div key={i} className="idea">
-          <div className="spread"><b>{f.title} <span className="muted">({f.score}/10)</span></b><ActionButton className="small" onClick={async () => { await api(`/digest/runs/${run.id}/promote`, { body: { index: i } }); toast('Saved to Research → Opportunities'); }}>Save to Research</ActionButton></div>
+          <div className="spread"><b>{f.title} <span className="muted">({f.score}/10)</span></b><ActionButton className="small" onClick={async () => { await api(`/digest/runs/${run.id}/promote`, { body: { index: i } }); toast('Saved. It is on the Ideas tab now.'); }}>Save to Ideas</ActionButton></div>
           <p className="small" style={{ margin: '4px 0' }}>{f.summary}</p>
           <div className="kv small"><span>Buyer</span><span>{f.targetBuyer}</span><span>Money</span><span>{f.monetization}</span><span>Prices</span><span>{f.pricePoints}</span><span>Make first</span><span>{f.firstProducts.join('; ')}</span><span>Risks</span><span>{f.risks}</span><span>Evidence</span><span>{f.evidence}</span></div>
         </div>

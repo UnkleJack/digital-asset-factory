@@ -162,6 +162,6 @@ export function onStageFailedFinal(app: AppContext, job: JobRow, message: string
   if (!job.version_id) return;
   const v = getVersion(app.db, job.version_id);
   if (['superseded', 'rejected', 'approved'].includes(v.status)) return;
-  updateVersion(app.db, job.version_id, { status: 'failed', error: `${job.type}: ${message}`.slice(0, 1000) });
+  updateVersion(app.db, job.version_id, { status: 'failed', error: `${job.type}: ${message}`.slice(0, 4000) });
   onPipelineEnded(app, job.version_id, (job.payload as unknown as PipelinePayload).planRunId ?? null);
 }

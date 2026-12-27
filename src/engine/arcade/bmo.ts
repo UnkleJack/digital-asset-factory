@@ -84,7 +84,7 @@ function snapshot(app: AppContext, credits: Awaited<ReturnType<typeof creditStat
     `Product types never used: ${s.unusedTypes.map((t) => t.split(':')[0]).join(', ') || 'none'}.`,
     `Idle characters: ${s.idleCharacters.map((c) => c.split(':')[0]).join(', ') || 'none'}.`,
     '',
-    'SALES (the Analytics page numbers):',
+    'SALES (the Sales page numbers):',
     ...salesFacts(app),
   ].join('\n');
 }

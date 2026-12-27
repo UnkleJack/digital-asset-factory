@@ -40,10 +40,10 @@ test('missions: every guide chapter has a mission and every mission finds its ch
   assert.equal(r.body.missions.length, MISSIONS.length);
   for (const m of r.body.missions) assert.equal(m.hasInstructions, true, `no guide chapter for mission "${m.title}"`);
   // Owner, 2026-11-09: student product types come first. Built 2026-11-10, but still earned: locked until
-  // Product library and Templates are cleared.
+  // Products and Looks & templates are cleared.
   assert.equal(r.body.missions[0].id, 'student-types');
   assert.equal(r.body.missions[0].locked, true);
-  assert.deepEqual(r.body.missions[0].needs, ['Product library', 'Templates']);
+  assert.deepEqual(r.body.missions[0].needs, ['Products', 'Looks & templates']);
   assert.equal(MISSIONS.some((m) => m.locked), false, 'nothing is locked as unbuilt any more');
   assert.equal(r.body.missions.filter((m: any) => m.locked).length, 1);
   // The list sends titles only, never the chapter text.
@@ -54,11 +54,11 @@ test('missions: every guide chapter has a mission and every mission finds its ch
 test('missions: instructions are the chapter text without pictures, links or the next chapter', async () => {
   const r = await call('GET', '/api/arcade/missions/dashboard/instructions');
   assert.equal(r.status, 200);
-  assert.equal(r.body.title, 'Dashboard');
-  assert.match(r.body.text, /The eight number tiles/);
+  assert.equal(r.body.title, 'To do');
+  assert.match(r.body.text, /Being made right now/);
   assert.doesNotMatch(r.body.text, /!\[/);
   assert.doesNotMatch(r.body.text, /\]\(/);
-  assert.doesNotMatch(r.body.text, /Production calendar\n/);
+  assert.doesNotMatch(r.body.text, /## /);
   const arcade = await call('GET', '/api/arcade/missions/happy-daffy/instructions');
   assert.match(arcade.body.text, /THE WORLD BUILDER/);
   assert.doesNotMatch(arcade.body.text, /Things this guide found/);
@@ -85,9 +85,9 @@ test('missions: mark done and undo', async () => {
   assert.doesNotMatch(note.body.text, /NOT BUILT/);
   // It's earned: it lists the missions to clear first, and drops each one as it's cleared.
   const needsOf = async () => (await call('GET', '/api/arcade/missions')).body.missions[0].needs as string[];
-  assert.deepEqual(await needsOf(), ['Product library', 'Templates']);
+  assert.deepEqual(await needsOf(), ['Products', 'Looks & templates']);
   await call('PUT', '/api/arcade/missions/templates/done');
-  assert.deepEqual(await needsOf(), ['Product library']);
+  assert.deepEqual(await needsOf(), ['Products']);
   // Clearing both earns it: it unlocks and can be marked done.
   await call('PUT', '/api/arcade/missions/library/done');
   assert.deepEqual(await needsOf(), []);

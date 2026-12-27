@@ -14,7 +14,7 @@ type Phase = 'closed' | 'asking' | 'stopping' | 'off' | 'still-on' | 'came-back'
 
 const jobName = (t: string) => t.replace(/_/g, ' ');
 
-export function LogOffButton({ wide }: { wide: boolean }) {
+export function LogOffButton() {
   const [phase, setPhase] = useState<Phase>('closed');
   const [info, setInfo] = useState<Info | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export function LogOffButton({ wide }: { wide: boolean }) {
     <>
       <button type="button" className="logoff-btn" onClick={open} title={`Log off: stop the ${SUITE_NAME} server`}>
         <span className="ico" aria-hidden="true">⏻</span>
-        {wide ? <span className="lbl">Log off</span> : <span className="sr-only">Log off</span>}
+        <span className="lbl">Log off</span>
       </button>
 
       {phase === 'asking' && (
@@ -90,7 +90,7 @@ export function LogOffButton({ wide }: { wide: boolean }) {
             <div className="warn-review">
               <b>{running.length} job{running.length === 1 ? ' is' : 's are'} still running:</b>
               <ul>{running.map((j) => <li key={j.id}>{jobName(j.type)}</li>)}</ul>
-              <p className="small">Best to wait until {running.length === 1 ? 'it finishes' : 'they finish'} (Production jobs page). If you stop now, {running.length === 1 ? 'it starts' : 'they start'} over from the beginning next time.</p>
+              <p className="small">Best to wait until {running.length === 1 ? 'it finishes' : 'they finish'} (see the Jobs log). If you stop now, {running.length === 1 ? 'it starts' : 'they start'} over from the beginning next time.</p>
               <label className="check"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />Stop {running.length === 1 ? 'it' : 'them'} anyway</label>
             </div>
           )}

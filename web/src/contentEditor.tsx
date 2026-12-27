@@ -158,7 +158,7 @@ export function ContentEditor({ version, product, aiWritesWords, onClose, onDone
     const c = current();
     if (c === undefined) return;
     setBusy(true);
-    try { const r = await api(`/products/${product.id}/variations`, { body: { content: c } }); toast('Saved as a variation: a new product with these words, in its own review batch.'); onVariation(r.productId); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+    try { const r = await api(`/products/${product.id}/variations`, { body: { content: c } }); toast('Saved as a variation: a new product with these words, in Review as soon as it is made.'); onVariation(r.productId); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
 
   return (

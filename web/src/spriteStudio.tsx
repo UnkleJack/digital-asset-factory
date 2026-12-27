@@ -192,7 +192,7 @@ function DrawPack({ onClose }: { onClose: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   return (
     <Modal title="Draw a sprite pack" onClose={onClose} wide>
-      <p className="small muted" style={{ marginTop: 0 }}>Draw each sprite yourself, from a blank grid. The pack is made from your drawings exactly, labelled <b>✋ Human-made</b>, and goes to Batch approval like any product. You can add poses and more sprites afterwards in its sprite studio.</p>
+      <p className="small muted" style={{ marginTop: 0 }}>Draw each sprite yourself, from a blank grid. The pack is made from your drawings exactly, labelled <b>✋ Human-made</b>, and goes to Review like any product. You can add poses and more sprites afterwards in its sprite studio.</p>
       <div className="row" style={{ gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
         <label className="f">Style <select value={style} disabled={sprites.length > 0} onChange={(e) => setStyle(e.target.value as '8-bit' | '16-bit')} title={sprites.length ? 'The style is fixed once you have drawn a sprite' : undefined}><option value="8-bit">8-bit (16 × 16, shared palette)</option><option value="16-bit">16-bit (32 × 32, up to 15 colours)</option></select></label>
         <label className="f" style={{ flex: 1 }}>Pack title <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`${style} Pixel Sprite Pack`} /></label>

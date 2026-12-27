@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { imagePreview, usePreviews } from '../previews.tsx';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { DigestTab, RunDigestButton } from './Digest.tsx';
+import { IdeaButton, IdeaInbox } from '../ideas.tsx';
 import { api, errorText, readFileText, useApi, usePagedApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
 import { ActionButton, Async, Card, Empty, Evidence, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
@@ -18,9 +20,15 @@ const VERDICT: Record<string, { text: string; hint: string }> = {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export function Research() {
+/**
+ * Ideas: the old Research & opportunities and Research digest screens as one page (owner, 2026-12-26). /digest still
+ * opens it, on the emailed-digest tab, so old links and the emails keep working.
+ */
+export function Ideas() {
   const [sp, setSp] = useSearchParams();
-  const [tab, setTab] = useState('opps');
+  const go = useNavigate();
+  const tab = useLocation().pathname.startsWith('/digest') ? 'digest' : ['obs', 'rules'].includes(sp.get('tab') ?? '') ? sp.get('tab')! : 'opps';
+  const setTab = (t: string) => go(t === 'digest' ? '/digest' : t === 'opps' ? '/research' : `/research?tab=${t}`);
   const [status, setStatus] = useState('');
   const opps = usePagedApi<any[]>(`/opportunities${status ? `?status=${status}` : ''}`, { poll: 15000 });
   const [adding, setAdding] = useState(false);
@@ -28,22 +36,24 @@ export function Research() {
   const open = sp.get('open');
   return (
     <div className="page">
-      <PageHead title="Research & opportunities" sub="Product ideas, the evidence behind each, and its score. Missing data stays “unknown”." actions={<><button onClick={() => setSuggesting(true)}>Suggest ideas with AI</button><button className="primary" onClick={() => setAdding(true)}>Add opportunity</button></>} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'opps', label: 'Opportunities' }, { id: 'obs', label: 'Research data' }, { id: 'rules', label: 'How scoring works' }]} />
+      <PageHead page="/research" actions={tab === 'digest' ? <RunDigestButton /> : <><IdeaButton /><button onClick={() => setSuggesting(true)}>Suggest ideas with AI</button><button className="primary" onClick={() => setAdding(true)}>Add an idea</button></>} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'opps', label: 'Ideas' }, { id: 'digest', label: 'Emailed digest' }, { id: 'obs', label: 'Research data' }, { id: 'rules', label: 'How scoring works' }]} />
+      {tab === 'digest' && <DigestTab />}
       {tab === 'opps' && (
         <div className="how-it-works how-inline">
-          <b>How to use this page:</b> <span>1. <b>Add ideas</b>: by hand (Add opportunity), ask the AI (Suggest ideas with AI), or from the emailed <Link to="/digest">Research digest</Link>.</span>
+          <b>How to use this page:</b> <span>1. <b>Add ideas</b>: by hand (Add an idea), ask the AI (Suggest ideas with AI), or from the <Link to="/digest">emailed digest</Link>.</span>
           <span>2. Each idea gets a <b>score out of 100</b> from its evidence, and a verdict: <i>Worth making</i>, <i>Weak idea</i>, <i>Needs more evidence</i> or <i>Blocked</i>.</span>
           <span>3. Click an idea to see why, make a free <b>sample preview</b>, or <b>Produce now</b> to turn it into a real product.</span>
         </div>
       )}
       {tab === 'opps' && (
         <>
+          <IdeaInbox />
           <div className="row" style={{ marginBottom: 12 }}><select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status filter"><option value="">Open (not archived)</option>{['new', 'evaluating', 'approved', 'produced', 'rejected', 'archived'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
             {opps.data && <MakePreviewsButton list={opps.data} onDone={opps.reload} />}</div>
           <Card>
-            <Async state={opps}>{(list) => list.length === 0 ? <Empty title="No opportunities" action={<button className="primary" onClick={() => setAdding(true)}>Add one</button>}>Add ideas by hand, import keyword research, or ask the AI for idea suggestions (stored as hypotheses).</Empty> : (
-              <CompactList total={opps.total} shown={list.length} onMore={opps.more} noun="opportunities">
+            <Async state={opps}>{(list) => list.length === 0 ? <Empty title="No ideas yet" action={<button className="primary" onClick={() => setAdding(true)}>Add one</button>}>Add ideas by hand, import keyword research, or ask the AI for idea suggestions (stored as hypotheses).</Empty> : (
+              <CompactList total={opps.total} shown={list.length} onMore={opps.more} noun="ideas">
               <table className="t">
                 <thead><tr><th>Idea</th><th>Product type</th><th>Status</th><th title="Out of 100, from the evidence">Score /100</th><th title="How much of the score rests on real evidence rather than unknowns">How sure</th><th>Verdict</th><th>Came from</th></tr></thead>
                 <tbody>{list.map((o) => (

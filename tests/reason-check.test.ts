@@ -94,7 +94,7 @@ test('any words at all can be sent anyway, even ones that look like keyboard-mas
   const a = failedQaItem();
   const reject = (notes: string, anyway = false) => submitWithReason(app, { action: 'decision', itemId: a.itemId, decision: 'rejected', notes }, { anyway });
   await assert.rejects(reject('asdf'), (e: { code?: string }) => e.code === 'reason_tip');
-  await assert.rejects(reject('   ', true), /Write a reason first/);
+  await assert.rejects(reject('   ', true), /Write a few words on what's wrong first/);
   assert.notEqual(app.db.value('SELECT status FROM product_versions WHERE id = ?', a.versionId), 'rejected');
   await reject('asdf', true);
   assert.equal(app.db.value('SELECT status FROM product_versions WHERE id = ?', a.versionId), 'rejected');
@@ -117,7 +117,7 @@ test('notes left from before the change: waiting ones are used at startup, refus
   const refused = oldNote('refused', { action: 'lesson_add', text: 'make it better' }, 'make it better');
   const other = oldNote('refused', { action: 'lesson_add', text: 'nicer' }, 'nicer');
   assert.deepEqual(new Set(listReasonQueue(app).map((n) => n.id)), new Set([gone, refused, other]));
-  assert.throws(() => useRefusedNote(app, refused, ' '), /Write a reason first/);
+  assert.throws(() => useRefusedNote(app, refused, ' '), /Write a few words on what's wrong first/);
   assert.deepEqual(useRefusedNote(app, refused, 'make it better'), { status: 'applied' });
   assert.throws(() => useRefusedNote(app, refused, 'again'), /already used/);
   clearOldNote(app, other);
@@ -333,7 +333,7 @@ test('note to the AI on any product: Redo with a note and Make variation (owner,
     const redo = await post(`/api/rework/${ws.versionId}/regenerate`, { notes: 'Use animal words in every word list' });
     assert.equal(redo.statusCode, 200);
     assert.equal(app.db.value('SELECT revision_notes FROM product_versions WHERE id = ?', redo.json().newVersionId), 'Use animal words in every word list');
-    assert.match(app.db.value<string>('SELECT b.name FROM approval_items i JOIN approval_batches b ON b.id = i.batch_id WHERE i.version_id = ?', redo.json().newVersionId)!, /^Redo — /);
+    assert.match(app.db.value<string>('SELECT b.name FROM approval_items i JOIN approval_batches b ON b.id = i.batch_id WHERE i.version_id = ?', redo.json().newVersionId)!, /^Remake: /);
 
     // Make variation with a note: refused notes make nothing.
     const src = finished();

@@ -243,7 +243,7 @@ test('any decision ends the hold, and a refused decision leaves it alone', async
   decide(app, a.itemId, { decision: 'approved' });
   assert.equal(getVersion(app.db, a.versionId).status, 'approved');
   assert.equal(app.db.get('SELECT 1 FROM research_holds WHERE version_id = ?', a.versionId), undefined, 'approving ends the hold');
-  assert.throws(() => holdForResearch(app, a.itemId, 'Too late to hold'), /Only a finished version/, 'an approved item cannot be held');
+  assert.throws(() => holdForResearch(app, a.itemId, 'Too late to hold'), /finished and waiting in Review/, 'an approved item cannot be held');
 
   const b = await readyProduct({ productType: 'habit-tracker', params: { months: 1 } });
   holdForResearch(app, b.itemId, 'Waiting on a trend check');

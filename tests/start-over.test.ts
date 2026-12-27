@@ -122,7 +122,7 @@ test('why it kept failing: every version, newest first, only what was recorded, 
 
 test('Start fresh makes a new version with the chosen settings, a new seed and no copied words; the old one stays rejected', async () => {
   const { versionId, batch } = await finished('fresh');
-  assert.throws(() => startFresh(app, versionId), /only follows Start over/);
+  assert.throws(() => startFresh(app, versionId), /only works right after you press Start over/);
   startOver(app, itemFor(versionId));
   const old = getVersion(app.db, versionId);
   const oldSpec = getSpec(app.db, old.spec_id);
@@ -139,7 +139,7 @@ test('Start fresh makes a new version with the chosen settings, a new seed and n
   assert.ok(app.db.value('SELECT 1 FROM approval_items WHERE batch_id = ? AND version_id = ?', batch, newVersionId), 'the new version joins the batch');
   await idle(app);
   // Can't start fresh twice from the same old version.
-  assert.throws(() => startFresh(app, versionId), /current version/);
+  assert.throws(() => startFresh(app, versionId), /newer version of this product/);
 });
 
 test('HTTP: start-over needs no body, failure-history and start-fresh work; a second start-over is refused', async () => {

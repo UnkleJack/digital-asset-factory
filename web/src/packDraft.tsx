@@ -4,7 +4,7 @@ import { api } from './api.ts';
 
 /**
  * A pack being built in the "Build a pack" window, kept while the owner goes off to fix a product
- * that is blocking it (approve it in Batch review, accept its warnings, and so on). Everything typed
+ * that is blocking it (approve it in Review, look at what was flagged, and so on). Everything typed
  * is kept, and when the product is fixed the app brings the owner back to the same window.
  * Kept in this browser tab only (sessionStorage); nothing is saved on the server.
  */
@@ -77,17 +77,17 @@ export function usePackResume(open: () => void) {
   }, [loc.pathname]);
 }
 
-/** Where to go to fix a blocked product: its Batch review item when it has one, otherwise its own page. */
+/** Where to go to fix a blocked product: its Review item when it has one, otherwise its own page. */
 export function fixPath(p: BundleProblem): string {
   return p.batchId && p.itemId ? `/batches/${p.batchId}?item=${p.itemId}` : `/products/${p.productId}`;
 }
 
 export function fixHint(p: BundleProblem): string {
   if (p.reason === 'other') return 'This one cannot be fixed here. Take it out of the pack.';
-  if (p.reason === 'qa') return 'Click here to open it and fix what QA found.';
+  if (p.reason === 'qa') return 'Click here to open it and see what the checks found.';
   // Without a batch item the link goes to the product's own page, so say so.
-  const where = p.batchId && p.itemId ? 'in Batch review' : 'on its product page';
-  if (p.reason === 'warnings') return `Click here to open it ${where} and accept or fix its warnings.`;
+  const where = p.batchId && p.itemId ? 'in Review' : 'on its product page';
+  if (p.reason === 'warnings') return `Click here to open it ${where} and look at what was flagged.`;
   return `Click here to open it ${where} and approve it.`;
 }
 

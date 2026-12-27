@@ -27,11 +27,11 @@ export function holdForResearch(app: AppContext, itemId: string, noteRaw: string
   const item = app.db.get<{ product_id: string; version_id: string }>('SELECT product_id, version_id FROM approval_items WHERE id = ?', itemId);
   if (!item) throw notFound('Batch item', itemId);
   const note = noteRaw.trim().slice(0, 1000);
-  if (note.length < 3) throw validation('Say what you are waiting to find out, so you remember why it is on hold.');
+  if (note.length < 3) throw validation("Write what you're waiting to find out, so you remember why it's on hold.");
   const product = getProduct(app.db, item.product_id);
   const version = getVersion(app.db, item.version_id);
-  if (product.current_version_id !== version.id) throw conflict('A newer version of this product exists. Hold the newest version instead.');
-  if (version.status !== 'ready') throw conflict(`Only a finished version waiting for review can be held (this one is "${version.status}").`);
+  if (product.current_version_id !== version.id) throw conflict("There's a newer version of this product. Hold that one instead.");
+  if (version.status !== 'ready') throw conflict("Only something that's finished and waiting in Review can be put on hold, and this one isn't.");
   const now = new Date().toISOString();
   app.db.run('INSERT INTO research_holds (version_id, note, held_by, held_at) VALUES (?, ?, ?, ?) ON CONFLICT(version_id) DO UPDATE SET note = excluded.note, held_by = excluded.held_by, held_at = excluded.held_at', version.id, note, actor, now);
   audit(app.db, actor, 'approval.held_for_research', 'version', version.id, { note });

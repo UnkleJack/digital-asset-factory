@@ -119,7 +119,7 @@ export function Imports() {
   const known = useMemo(() => tagCounts([...(images.data ?? []), ...(texts.data ?? [])]).map((c) => c.tag), [images.data, texts.data]);
   return (
     <div className="page">
-      <PageHead title="Imports" sub="Pictures, text and 3D models you made elsewhere. Tag pictures and text to keep like things together." />
+      <PageHead page="/imports" />
       <datalist id="daf-known-tags">{known.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="grid g2">
         <ImageUpload known={known} />
@@ -287,7 +287,7 @@ function ImageLibrary({ state, known }: { state: any; known: string[] }) {
         <input placeholder="Product title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} style={{ width: 220 }} />
         <ActionButton className="primary" onClick={async () => {
           const r = await api<any>('/references/products', { body: { referenceIds: sel, title: title || undefined } });
-          toast('Product started. It will appear in Batch approval when it is ready.');
+          toast("Product started. It comes to Review when it's ready.");
           setSel([]);
           setTitle('');
           state.reload();

@@ -173,7 +173,7 @@ export function typeCatalog(): TypeCatalog {
     packRules: {
       needs: [
         'The product passed QA',
-        'You approved it in Batch approval',
+        'You approved it in Review',
         'You ticked "I accept these warnings" for any yellow warnings',
       ],
       minSize: Math.min(p.minSize, p.targetSize),

@@ -11,18 +11,18 @@ const KINDS: { id: string; text: string }[] = [
   { id: '', text: 'All notes' },
   { id: 'rejected', text: 'Rejected' },
   { id: 'revision_requested', text: 'Sent back' },
-  { id: 'regenerate_requested', text: 'Regenerated' },
+  { id: 'regenerate_requested', text: 'Sent back (fresh try)' },
   { id: 'approved', text: 'Approved' },
   { id: 'warnings_accepted', text: 'Warnings accepted' },
-  { id: 'note', text: 'Rework notes' },
+  { id: 'note', text: 'Notes on Fix' },
 ];
-const KIND_TEXT: Record<string, string> = { rejected: 'Rejected', revision_requested: 'Sent back for revision', regenerate_requested: 'Regenerated', approved: 'Approved', warnings_accepted: 'Accepted as-is', note: 'Rework note' };
+const KIND_TEXT: Record<string, string> = { rejected: 'Rejected', revision_requested: 'Sent back', regenerate_requested: 'Sent back (fresh try)', approved: 'Approved', warnings_accepted: 'Accepted as-is', note: 'Note on Fix' };
 const KIND_PILL: Record<string, string> = { rejected: 'rejected', revision_requested: 'revision_requested', regenerate_requested: 'regenerate_requested', approved: 'approved', warnings_accepted: 'passed_with_warnings', note: 'closed' };
 
 export function AiNotes() {
   return (
     <div className="page">
-      <PageHead title="Notes for the AI" sub="Your review notes, and the repeat problems the AI learned from them." />
+      <PageHead page="/ai-notes" />
       <OldNotes />
       <Lessons />
       <SuggestionChoices />
@@ -90,7 +90,7 @@ function AllNotes() {
   const st = usePagedApi<any[]>(`/ai-notes${kind ? `?kind=${kind}` : ''}`, { poll: 15000 });
   return (
     <Card title="Every note" actions={<div className="chips">{KINDS.map((k) => <button key={k.id} className={`chip${kind === k.id ? ' on' : ''}`} onClick={() => setKind(k.id)}>{k.text}</button>)}</div>}>
-      <Async state={st}>{(list) => list.length === 0 ? <Empty title="No notes yet">Notes you write when you reject, send back, regenerate, approve or accept warnings show up here, and so do notes added on the Rework page.</Empty> : (
+      <Async state={st}>{(list) => list.length === 0 ? <Empty title="No notes yet">Notes you write when you reject, send back, approve or accept something flagged show up here, and so do notes you add on Fix.</Empty> : (
         <CompactList total={st.total} shown={list.length} onMore={st.more} noun="notes">
           {list.map((n) => (
             <CompactRow key={`${n.kind}:${n.id}`}
@@ -110,7 +110,7 @@ function SuggestionChoices() {
   if (!st.data?.length) return null;
   return (
     <Card title="Your choices on suggestions">
-      <p className="small muted" style={{ marginTop: 0 }}>What you accepted and dismissed on <Link to="/analytics">Analytics</Link>, as the AI reads it with every new idea and product. The newest 10 count.</p>
+      <p className="small muted" style={{ marginTop: 0 }}>What you accepted and dismissed on <Link to="/analytics">Sales</Link>, as the AI reads it with every new idea and product. The newest 10 count.</p>
       <CompactList total={st.data.length} shown={st.data.length} noun="choices">
         {st.data.map((c) => <CompactRow key={c.id} main={c.line} sub={ago(c.at)} actions={<Pill value={c.status} />} />)}
       </CompactList>

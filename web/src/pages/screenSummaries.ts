@@ -5,9 +5,9 @@
  */
 export const SCREEN_SUMMARIES: Record<string, string[]> = {
   dashboard: [
-    'The start screen: every screen as a big button, in five groups (Make, Review, Sell, Learn, Settings), with live counts.',
-    'Below the buttons, the factory status: what is being made, what is waiting for you, and what failed.',
-    'New product starts something from scratch. The slim menu on the left goes everywhere too; ▶ shows its names.',
+    'The start screen: a short list of what needs you right now. Each line has one button that takes you there.',
+    'Below it: what is being made, a few numbers, and the jobs that stopped lately.',
+    'New product starts something from scratch. The menu on the left goes everywhere: Make, Check, Sell, and Backstage folded at the bottom.',
   ],
   calendar: [
     'Production plans make products by themselves each day, while the app is running.',
@@ -18,7 +18,7 @@ export const SCREEN_SUMMARIES: Record<string, string[]> = {
   digest: [
     'Every few days the app looks up what is selling and checks the competitor shops you list.',
     'It emails you the findings and two vetted product ideas.',
-    'Needs search keys and Gmail set up in Settings, Integrations.',
+    'It is a tab on Ideas. It needs search keys and Gmail set up in Settings, Integrations.',
   ],
   research: [
     'A list of product ideas, each with its evidence, a score out of 100 and a verdict: Worth making, Weak idea, Needs more evidence or Blocked.',
@@ -26,7 +26,7 @@ export const SCREEN_SUMMARIES: Record<string, string[]> = {
     'Produce now turns an idea into a real product.',
   ],
   library: [
-    'Every product you have made, and where each one is in production.',
+    'Every product you have made, and where each one is up to.',
     'New product makes one; open any product to see its pages, files and listings.',
     'Gallery shows your latest approved work; List shows everything, with filters.',
   ],
@@ -37,7 +37,7 @@ export const SCREEN_SUMMARIES: Record<string, string[]> = {
   ],
   'factory-floor': [
     'Turns approved products into bundles (packs) of similar items, to sell together.',
-    'Each approved product joins a pack in progress that shares its tags. A full pack becomes one bundle product and goes to Batch approval.',
+    'Each approved product joins a pack in progress that shares its tags. A full pack becomes one bundle product and goes to Review.',
     'Products that fit no pack are "waiting to be packed" and are tried again when nothing is being made.',
   ],
   templates: [
@@ -50,16 +50,17 @@ export const SCREEN_SUMMARIES: Record<string, string[]> = {
   ],
   qa: [
     'The automatic checks run on every version.',
-    'A red (hard) failure blocks approval. A yellow warning needs your OK in Batch approval.',
+    'A red (hard) failure blocks approval. A yellow warning needs your OK in Review.',
   ],
   batches: [
     'Where you approve or reject finished products. Nothing leaves the app without an approval here.',
-    'Open a batch, look at each product\'s pages, then Approve, Reject, or Return for revision with a note.',
+    'One list, no batches to open. Pick a product, look at its pages, then Approve, Send back or Reject. Hold, Set aside and Start over are under More.',
     'You can draw a box on a page to show exactly what is wrong.',
   ],
   rework: [
-    'Everything that failed or that you rejected, in one place.',
-    'Open a product to fix it, then Mark fixed. Nothing is deleted.',
+    'Everything that stopped or that you turned down. Each card says what happened, why, and what to do about it.',
+    'The first button on a card is the one that fixes it. Once a new version is being made, the item moves to Being remade by itself.',
+    '"Let it go" takes something off the list without fixing it. Nothing is deleted.',
   ],
   'ai-notes': [
     'Every note you write in review is kept here.',
@@ -71,12 +72,12 @@ export const SCREEN_SUMMARIES: Record<string, string[]> = {
     'Each draft is checked against that marketplace\'s rules; fix anything flagged.',
   ],
   publishing: [
-    'Export a package, post directly (Gumroad), or record a listing you posted by hand.',
+    'The Posting tab of Listings & posting: export a package, post directly (Gumroad), or tell the app about a listing you posted by hand.',
     'Everything needs an approval first, and the Publishing lock must be off.',
     'Download saves the export package and tells you its name.',
   ],
   analytics: [
-    'Production numbers and sales, by source. Sources are never added together.',
+    'What sold, what you kept, and how production is going, by source. Sources are never added together.',
     'Recommendations at the top: Accept starts the work where it can, Dismiss hides one for good, and both go into Notes for the AI.',
   ],
   settings: [

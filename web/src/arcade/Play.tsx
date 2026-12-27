@@ -123,7 +123,7 @@ export function TaskWorkspace({ taskId, character, onBack, onReview }: { taskId:
         ) : (
           <form className="arc-form" onSubmit={make}>
             <h3 className="form-title">MAKE IT: {data.module.name.toUpperCase()}</h3>
-            <p className="fine">The factory makes it from start to finish: content, artwork, pages, QA checks and listings. For every setting of this product type, use the back office's <Link to="/library">Product library</Link>.</p>
+            <p className="fine">The factory makes it from start to finish: content, artwork, pages, QA checks and listings. For every setting of this product type, use the back office's <Link to="/library">Products</Link> page.</p>
             <TitleBox ask={(avoid) => api(path!.replace('?', '/title-idea?'), { body: { designSystemId: design || undefined, brief: brief || undefined, avoid } })} resetKey={path!} value={title} setValue={setTitle} />
             <label>Design
               <select data-nav value={design} onChange={(e) => setDesign(e.target.value)}>

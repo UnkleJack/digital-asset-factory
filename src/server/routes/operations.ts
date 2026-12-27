@@ -5,7 +5,8 @@ import type { ServerDeps } from '../app.ts';
 import { getJob, retryJob, cancelJob, mapJob, JOB_CATEGORY, type JobType } from '../../jobs/queue.ts';
 import { listBatches, batchDetail, decide, itemDetail, holdForResearch, releaseHold, listHolds, setAside, putBack, listSetAside, startOver, startFresh, failureHistory } from '../../engine/approval/service.ts';
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
-import { reworkList, reworkCount, markFixed } from '../../engine/approval/rework.ts';
+import { reworkList, reworkCounts, markFixed } from '../../engine/approval/rework.ts';
+import { awaitingReview, reviewList, todo } from '../../engine/approval/reviewList.ts';
 import { warningHelp } from '../../engine/approval/warningHelp.ts';
 import { unacceptedApprovals } from '../../engine/approval/warnings.ts';
 import { allNotes, addReviewNote, listLessons, addLesson, updateLesson, deleteLesson, notesStatus, digestNotes, maybeDigest, NOTE_KINDS } from '../../engine/generation/notes.ts';
@@ -46,11 +47,12 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     const tz = app.settings.get('general').timezone;
     const plans = listPlans(app).filter((p) => p.enabled);
     const next = plans.map((p) => ({ plan: p.name, at: nextSlot(p, app.clock.now(), tz)?.toISOString() ?? null })).filter((x) => x.at).sort((a, b) => a.at!.localeCompare(b.at!))[0] ?? null;
+    const rework = reworkCounts(app);
     return {
       counts: {
         products: app.db.value<number>("SELECT count(*) FROM products WHERE status = 'active'"),
         inProduction: app.db.value<number>("SELECT count(*) FROM product_versions WHERE status = 'in_progress'"),
-        awaitingReview: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status = 'ready' AND NOT EXISTS (SELECT 1 FROM set_aside s WHERE s.version_id = v.id)"),
+        awaitingReview: awaitingReview(app),
         approved: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status = 'approved'"),
         qaFailed: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status IN ('qa_failed','failed') AND p.status = 'active'"),
         publishedManual: app.db.value<number>("SELECT count(*) FROM external_listings WHERE verification = 'manual_unverified'"),
@@ -58,7 +60,8 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
         openOpportunities: app.db.value<number>("SELECT count(*) FROM opportunities WHERE status IN ('new','evaluating','approved')"),
         needsReconciliation: app.db.value<number>("SELECT count(*) FROM listings WHERE status = 'needs_reconciliation'"),
         packingBacklog: app.db.value<number>('SELECT count(*) FROM packing_backlog'),
-        rework: reworkCount(app),
+        rework: rework.needsYou,
+        beingRemade: rework.remaking,
       },
       jobs: {
         queued: app.db.value<number>("SELECT count(*) FROM jobs WHERE status = 'queued'"),
@@ -80,6 +83,10 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
       worker: deps.worker?.stats() ?? null,
     };
   });
+
+  // The To do page, and the Review page's one flat list (owner, 2026-12-26).
+  s.get('/api/todo', async () => todo(app));
+  s.get('/api/review', async () => reviewList(app));
 
   s.get('/api/jobs', async (req, reply) => {
     const q = req.query as Q;
@@ -235,12 +242,12 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
   s.post('/api/batch-items/:id/decision', async (req) => {
     const b = parse(z.object({ decision: z.enum(['approved', 'rejected', 'revision_requested', 'regenerate_requested']), marketplaces: z.array(z.string()).optional(), notes: z.string().max(4000).optional(), acceptWarnings: z.boolean().optional(), warningNote: z.string().max(2000).optional(), boxes: z.array(BoxSchema).max(MAX_BOXES).optional(), anyway: z.boolean().optional() }), req.body, 'decision');
     const itemId = (req.params as P).id;
-    if (b.decision === 'approved' && b.boxes?.length) throw validation('Boxes go with a reject or revise note, not an approval.');
+    if (b.decision === 'approved' && b.boxes?.length) throw validation('Boxes go with a Reject or Send back note, not an approval.');
     // Boxes drawn on the page previews: saved (and cut out) first, then looked at by the picture-reading AI when one is ready.
     let boxIds: string[] = [];
     if (b.boxes?.length) {
       const versionId = app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', itemId);
-      if (!versionId) throw validation('That batch item does not exist.');
+      if (!versionId) throw validation("That item isn't in Review any more.");
       boxIds = createBoxes(app, versionId, b.boxes);
       await describeNow(app, boxIds, b.notes ?? '');
     }

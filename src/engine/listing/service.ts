@@ -164,7 +164,7 @@ export function deterministicCopy(title: string, hints: ReturnType<ReturnType<ty
 export async function prepareListings(app: AppContext, versionId: string, marketplaces: Marketplace[], trace: CallTrace = {}, actor: AuditActor = 'worker'): Promise<ListingRow[]> {
   const { version, product, ctx } = versionContext(app, versionId);
   const def = productType(product.product_type);
-  if (!version.content) throw validation('Version has no content yet');
+  if (!version.content) throw validation('This version has no words yet, so there is no listing to write. Wait for it to finish.');
   const hints = def.listingHints(ctx, version.content);
   const assets = app.assets.forVersion(versionId);
   const images = assets.filter((a) => a.role === 'listing_image').sort((a, b) => (a.page_index ?? 0) - (b.page_index ?? 0));
@@ -263,9 +263,9 @@ export const ListingPatch = z.object({
 
 export function updateListing(app: AppContext, listingId: string, patchInput: unknown, actor: AuditActor = 'user'): ListingRow {
   const parsed = ListingPatch.safeParse(patchInput);
-  if (!parsed.success) throw validation('Invalid listing changes', parsed.error.issues);
+  if (!parsed.success) throw validation("Some of that can't be saved on a listing. Check the highlighted boxes.", parsed.error.issues);
   const l = getListing(app.db, listingId);
-  if (l.status === 'needs_reconciliation') throw conflict('This listing has a publication in an unknown state. Reconcile it before editing.');
+  if (l.status === 'needs_reconciliation') throw conflict("We don't know yet if this listing went up. Check the shop and tell the app what you see on Listings & posting, then edit it.");
   const rules = rulesFor(app, l.marketplace as Marketplace);
   const p = parsed.data;
   const notes: string[] = [];

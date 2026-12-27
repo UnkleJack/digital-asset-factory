@@ -39,7 +39,7 @@ export async function previewEdit(app: AppContext, versionId: string, content: u
  */
 export async function previewLook(app: AppContext, versionId: string, look: { designSystemId?: string; paper?: Partial<Paper> }): Promise<Buffer> {
   const version = getVersion(app.db, versionId);
-  if (version.content === null || version.content === undefined) throw conflict('This version has no words yet, so there is nothing to preview. Wait for it to finish, or regenerate it.');
+  if (version.content === null || version.content === undefined) throw conflict('This version has no words yet, so there is nothing to preview. Wait for it to finish, or remake it from Fix.');
   const product = getProduct(app.db, version.product_id);
   const spec = getSpec(app.db, version.spec_id);
   const paper = PaperSchema.safeParse({ ...spec.paper, ...(look.paper ?? {}) });
