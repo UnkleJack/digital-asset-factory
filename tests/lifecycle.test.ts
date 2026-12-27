@@ -85,7 +85,7 @@ test('full lifecycle: produce → QA → package → listings → approve → ex
   assert.deepEqual({ ...ext }, { verification: 'manual_unverified', external_id: '987654321' });
   recordManualPublication(app, etsy.id, { externalUrl: 'https://www.etsy.com/listing/987654321/habit-tracker' });
   assert.equal(app.db.value('SELECT count(*) FROM external_listings WHERE listing_id = ?', etsy.id), 1, 'no duplicate external record');
-  assert.throws(() => recordManualPublication(app, etsy.id, { externalUrl: 'https://www.etsy.com/listing/111/other' }), /already recorded as published/);
+  assert.throws(() => recordManualPublication(app, etsy.id, { externalUrl: 'https://www.etsy.com/listing/111/other' }), /already marked as live at/);
 
   updateListing(app, etsy.id, { price_cents: 799 });
   assert.equal(activeApproval(app, getListing(app.db, etsy.id)), null, 'editing the listing invalidates the approval');
@@ -164,7 +164,7 @@ test('publishing with a verified adapter is idempotent and unknown outcomes requ
     decide(app, item.id, { decision: 'approved' });
     await assert.rejects(publishListing(app, listing.id), /didn't hear back.*It won't retry by itself/);
     assert.equal(getListing(app.db, listing.id).status, 'needs_reconciliation');
-    await assert.rejects(publishListing(app, listing.id), /Reconcile/);
+    await assert.rejects(publishListing(app, listing.id), /didn't tell us if it worked/);
     assert.equal(calls, 1, 'no blind retry after an unknown outcome');
     reconcileListing(app, listing.id, { outcome: 'not_published' });
     assert.equal(getListing(app.db, listing.id).status, 'ready');
@@ -172,7 +172,7 @@ test('publishing with a verified adapter is idempotent and unknown outcomes requ
     const res = await publishListing(app, listing.id);
     assert.equal(res.status, 'published_verified');
     assert.equal(calls, 2, 'one retry after the operator confirmed nothing was published');
-    await assert.rejects(publishListing(app, listing.id), /already published/);
+    await assert.rejects(publishListing(app, listing.id), /already up, so it won't be posted a second time/);
     assert.equal(calls, 2, 'a published listing is never published twice');
     const ext = app.db.all<{ verification: string }>('SELECT verification FROM external_listings WHERE listing_id = ?', listing.id);
     assert.deepEqual(ext.map((e) => e.verification), ['api_verified']);

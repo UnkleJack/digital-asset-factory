@@ -210,7 +210,7 @@ test('hold for research parks a ready item without deciding anything', async () 
   const before = decisionCount();
   const statusBefore = getVersion(app.db, versionId).status;
   const awaitingBefore = batchRow(itemId).awaiting;
-  assert.throws(() => holdForResearch(app, itemId, ' '), /what you are waiting to find out/);
+  assert.throws(() => holdForResearch(app, itemId, ' '), /what you're waiting to find out/);
   assert.equal(itemDetail(app, itemId).hold, null);
 
   const h = holdForResearch(app, itemId, 'Check what the top sellers charge');

@@ -86,7 +86,7 @@ function listingText(l: ListingRow): string {
 export async function prepareExport(app: AppContext, listingId: string, actor: AuditActor = 'user'): Promise<{ attemptId: string; exportAssetId: string; reused: boolean }> {
   assertPublishingUnlocked(app, 'Exporting a package');
   const listing = getListing(app.db, listingId);
-  if (listing.status === 'invalid') throw validation("This listing breaks the shop's rules, so it can't be exported yet. Press Edit on the listing to see what to fix.", listing.validation.issues);
+  if (listing.status === 'invalid') throw validation("This listing breaks the shop's rules, so it can't be exported yet. Open it on the Listing text tab to see what to fix.", listing.validation.issues);
   const approval = requireApproval(app, listing);
   const adapter = adapterFor(listing.marketplace);
   const input = adapterInput(app, listing);
@@ -125,7 +125,7 @@ export async function prepareExport(app: AppContext, listingId: string, actor: A
 }
 
 function notSupported(adapterName: string, notes: string): AppError {
-  return new AppError('publishing_not_supported', `${adapterName} direct publishing is not available. ${notes} Use the export package and then record the publication.`, { httpStatus: 409 });
+  return new AppError('publishing_not_supported', `${adapterName} direct publishing is not available. ${notes} Post it yourself with the export package, then press "I posted it myself".`, { httpStatus: 409 });
 }
 
 /** Direct posting is available: the adapter can post, and it is verified or the owner switched it on. */
@@ -140,10 +140,10 @@ export async function publishListing(app: AppContext, listingId: string, actor: 
   if (!adapter.capabilities.publish || !adapter.publish) throw notSupported(adapter.displayName, adapter.notes);
   // An adapter not yet confirmed against a live account only runs when the operator has opted in.
   if (adapter.verification !== 'verified' && !adapter.optedIn?.()) {
-    throw new AppError('publishing_not_enabled', `${adapter.displayName} direct publishing is off. Turn it on in Settings → Integrations ("Allow posting products to Gumroad from this app"), or use the export package and record the publication.`, { httpStatus: 409 });
+    throw new AppError('publishing_not_enabled', `${adapter.displayName} direct publishing is off. Turn it on in Settings → Integrations ("Allow posting products to Gumroad from this app"), or post it yourself with the export package, then press "I posted it myself".`, { httpStatus: 409 });
   }
   if (listing.status === 'needs_reconciliation') throw conflict("The last try didn't tell us if it worked. Check the shop, then press \"It's live\" or \"It isn't there\" before trying again.");
-  if (app.db.get('SELECT 1 FROM external_listings WHERE listing_id = ?', listing.id)) throw conflict('This listing is already up. Update it instead of posting it again.');
+  if (app.db.get('SELECT 1 FROM external_listings WHERE listing_id = ?', listing.id)) throw conflict("This listing is already up, so it won't be posted a second time. To change it, edit it on the shop's own site.");
   const approval = requireApproval(app, listing);
   const input = adapterInput(app, listing);
   const attempt = startAttempt(app, listing, 'publish', approval, adapter.id, { title: listing.title, files: input.files.length });
