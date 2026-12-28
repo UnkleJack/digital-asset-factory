@@ -1,8 +1,8 @@
 {
-  "recordedAt": "2026-12-27T21:58:08.646Z",
+  "recordedAt": "2026-12-28T09:38:12.963Z",
   "platform": "linux",
   "nodeVersion": "v26.15.1",
-  "codeFingerprint": "9294990747da6595",
+  "codeFingerprint": "b9ece4ce20c31a50",
   "typecheck": {
     "ok": true,
     "errorLines": []
@@ -14,7 +14,7 @@
     "skipped": 4,
     "todo": 0,
     "cancelled": 0,
-    "durationMs": 1580603,
+    "durationMs": 1570051,
     "files": 86
   },
   "failures": []
