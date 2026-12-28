@@ -17,7 +17,7 @@ const ASKED_FOR: Record<ReasonKind, string> = {
   regenerate_requested: 'why they want this product made again',
   note: "what is wrong with this product, or what they'd like next time",
   lesson: 'a standing rule for every future product (for example "Keep checklist items under 8 words")',
-  dismiss: 'why they are turning down a suggestion the app made on its Analytics page (make more of a category, fix a product type, bundle products, retire a listing, or try new product types). It is usable when it gives a real reason that suggestion does not fit the shop (for example "mandala sales are seasonal, I will bundle them in October" or "I do not want to sell planners for kids")',
+  dismiss: 'why they are turning down a suggestion the app made on its Sales page (make more of a category, fix a product type, bundle products, retire a listing, or try new product types). It is usable when it gives a real reason that suggestion does not fit the shop (for example "mandala sales are seasonal, I will bundle them in October" or "I do not want to sell planners for kids")',
 };
 
 export type ReasonVerdict =
@@ -89,9 +89,9 @@ So a note that asks to fix these failed checks (by name, by what they describe, 
 
 export async function checkReason(app: AppContext, text: string, kind: ReasonKind, context: { title?: string; productType?: string; boxes?: BoxHint[]; earlierTip?: string; qaFailures?: QaFailure[] } = {}): Promise<ReasonVerdict> {
   const t = text.trim();
-  if (!t) return { status: 'refused', message: 'Write a reason first.', checkedBy: 'built-in' };
+  if (!t) return { status: 'refused', message: "Write a few words on what's wrong first.", checkedBy: 'built-in' };
   // Plain keyboard-mash is refused here without asking the AI.
-  if (obviousGibberish(t)) return { status: 'refused', message: `That doesn't read as real words. ${FRIENDLY}`, checkedBy: 'built-in' };
+  if (obviousGibberish(t)) return { status: 'refused', message: `That looks like random letters. ${FRIENDLY}`, checkedBy: 'built-in' };
   const mode = await quickCheckMode(app).catch(() => ({ mode: 'deterministic' as const }));
   if (mode.mode !== 'ai') return { status: 'unavailable', why: 'No AI provider is set up (Settings → AI).' };
   // Owner, 2026-12-26: "the whole PDF is blank" names a part (the whole product), and the version's failed QA checks
@@ -121,7 +121,7 @@ If either is false, put one short friendly sentence in "tip" asking for the miss
     });
     const d = r.data;
     if (d.intelligible && d.usable) return { status: 'ok' };
-    const lead = !d.intelligible ? "That doesn't read as real words." : "This could be more specific.";
+    const lead = !d.intelligible ? "That looks like random letters." : "This could be more specific.";
     return { status: 'refused', message: `${lead} ${d.tip.trim() || FRIENDLY}`, checkedBy: 'ai' };
   } catch (err) {
     app.log.warn('Reason check: AI unavailable, the note is used without a tip', { err: errorMessage(err) });

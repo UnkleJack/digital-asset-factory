@@ -50,7 +50,7 @@ test("the catalog's last-resort price is the one the listing code uses", () => {
 
 test('the docs check finds wrong counts, missing files, unknown commands and unknown settings, and skips lines marked drift-ok', () => {
   const root = tempDir('daf-drift-');
-  for (const rel of ['package.json', '.nvmrc', 'web/src/nav.tsx', 'src/db/migrations']) cpSync(join(PROJECT_ROOT, rel), join(root, rel), { recursive: true });
+  for (const rel of ['package.json', '.nvmrc', 'web/src/screens.ts', 'src/db/migrations']) cpSync(join(PROJECT_ROOT, rel), join(root, rel), { recursive: true });
   const types = builtInTypes().length;
   writeFileSync(join(root, 'README.md'), [
     'Makes 3 product types.',
@@ -73,9 +73,9 @@ test('the docs check finds wrong counts, missing files, unknown commands and unk
   assert.ok(r.expectedMissing.includes('HANDOFF.md'));
 });
 
-test('the sidebar list is read from the menu code, Dashboard first and without the arcade link', () => {
+test('the sidebar list is read from the menu code, To do first and without the arcade link', () => {
   const s = sidebarScreens(PROJECT_ROOT);
-  assert.equal(s[0]!.label, 'Dashboard');
+  assert.equal(s[0]!.label, 'To do');
   assert.ok(!s.some((x) => x.to === '/arcade'));
   assert.ok(s.some((x) => x.to === '/catalog'));
 });

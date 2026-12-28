@@ -3,7 +3,7 @@
 **Verification:** a four-product pack was built and passed QA in the throwaway copy; its ZIP was read (VERIFIED live). AI-written bundle copy needs a key and was NOT run.
 
 ## 1. What it makes
-A **pack**: several approved products sold together as one download. Price 12.99. Design Minimal Mono. Packs are made by **Build a pack** on the Product library or by a **cart** on the Factory floor, **not** from the New product form.
+A **pack**: several approved products sold together as one download. Price 12.99. Design Minimal Mono. Packs are made by **Build a pack** on Products or by a full pack on **Packs**, **not** from the New product form.
 
 ## 2. Settings
 

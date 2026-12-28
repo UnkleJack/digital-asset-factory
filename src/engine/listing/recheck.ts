@@ -7,7 +7,7 @@ import { runReleaseQa } from '../qa/service.ts';
 import { onPipelineEnded } from '../../jobs/pipeline.ts';
 
 /** Runs the release checks again, and puts a version that failed only on them back to "ready" once they pass. */
-async function rerunReleaseChecks(app: AppContext, versionId: string): Promise<void> {
+export async function rerunReleaseChecks(app: AppContext, versionId: string): Promise<void> {
   if (!app.assets.forVersion(versionId).some((a) => a.kind === 'package_zip')) return;
   await runReleaseQa(app, versionId);
   const v = getVersion(app.db, versionId);

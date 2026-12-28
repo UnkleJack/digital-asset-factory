@@ -167,8 +167,8 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
   // License currency (owner, 2026-12-05): products whose packaged license no longer matches Settings → Selling → License text.
   const repackage = (versionId: string): string => {
     const v = getVersion(app.db, versionId);
-    if (v.status === 'in_progress') throw conflict('This version is still being made. Wait for it to finish, then repackage.');
-    if (['superseded', 'rejected'].includes(v.status)) throw conflict(`Version ${v.version_no} is ${v.status}; only the current version can be repackaged.`);
+    if (v.status === 'in_progress') throw conflict("It's still being made. Wait for it to finish, then repackage.");
+    if (['superseded', 'rejected'].includes(v.status)) throw conflict(v.status === 'rejected' ? `You rejected version ${v.version_no}, so there is nothing to repackage.` : `Version ${v.version_no} has been replaced by a newer one. Repackage that one.`);
     const marketplaces = [...new Set(listingsForVersion(app.db, versionId).map((l) => l.marketplace))];
     startPipeline(app, versionId, { from: 'package', marketplaces });
     audit(app.db, 'user', 'version.repackaged', 'version', versionId, { reason: NEEDS_REPACKAGING });
@@ -319,9 +319,9 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
 
   s.post('/api/versions/:id/retry', async (req) => {
     const v = getVersion(app.db, (req.params as P).id);
-    if (!['failed', 'qa_failed'].includes(v.status)) throw conflict('Only failed versions can be retried. Use Regenerate in batch review to make a new version.');
+    if (!['failed', 'qa_failed'].includes(v.status)) throw conflict("This version didn't stop, so there's nothing to try again. To get a new version, press Send back in Review.");
     const failed = app.db.get<{ id: string }>("SELECT id FROM jobs WHERE version_id = ? AND status = 'failed' ORDER BY updated_at DESC LIMIT 1", v.id);
-    if (!failed) throw conflict('No failed job to retry for this version. QA failures need a new version (edit or regenerate).');
+    if (!failed) throw conflict("No step broke on this version, so trying again would give the same result. Edit it or remake it from Fix.");
     app.db.update('product_versions', v.id, { status: 'in_progress', error: null, updated_at: new Date().toISOString() });
     return retryJob(app, failed.id);
   });

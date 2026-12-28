@@ -103,7 +103,7 @@ Six types. Four are drawn by algorithms or your own pictures; only Illustrated c
 
 **5. Inspect.** **Every picture.** QA never sees what is drawn. Look for cropped faces and fins, odd expressions, stray text, the wrong animal. QA warns on gray tones above 15 percent, any color above 5 percent, and low DPI.
 
-**6. Problems.** **More than 6 pages offline gives only 6 scenes, so QA's picture count fails (worked out from the code; NOT VERIFIED live).** The Dashboard's Image AI row shows which provider would answer. The default first choice (OpenAI) is paid; the backup chain includes keyless Pollinations and the paid ones are skipped unless **allowPaidFallback** is on. Whether Pollinations actually produces usable line art is not proven.
+**6. Problems.** **More than 6 pages offline gives only 6 scenes, so QA's picture count fails (worked out from the code; NOT VERIFIED live).** To do's Image AI row shows which provider would answer. The default first choice (OpenAI) is paid; the backup chain includes keyless Pollinations and the paid ones are skipped unless **allowPaidFallback** is on. Whether Pollinations actually produces usable line art is not proven.
 
 **7. Example (practice).** Theme Ocean, pages 6, fit sharp, audience Kids 4-8. Run [Lesson 4](../D-lessons/04-illustrated-coloring-pages.md) only after you have tested an image provider.
 

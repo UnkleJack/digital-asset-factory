@@ -10,6 +10,7 @@ import { validation, notFound, errorMessage } from '../../core/errors.ts';
 import { audit, type AuditActor } from '../../logging/logger.ts';
 import { createBundle } from '../bundling/service.ts';
 import { warningsCleared } from '../approval/warnings.ts';
+import { reviewItemFor } from '../approval/batches.ts';
 import { z } from 'zod';
 import { structuredCall, textMode } from '../generation/service.ts';
 import { AI_SYSTEM_BASE } from '../producttypes/types.ts';
@@ -121,25 +122,25 @@ export function allTags(app: AppContext): { tag: string; kind: string; products:
 const ELIGIBLE_SQL = `SELECT p.id, p.product_type FROM products p JOIN product_versions v ON v.id = p.current_version_id
   WHERE p.status = 'active' AND p.product_type != 'bundle' AND v.qa_status IN ('passed','passed_with_warnings') AND v.status = 'approved'`;
 
-/** The packaging gate: only versions you approved in batch review go into packs. A version with QA
- * warnings can only be approved once you tick "I accept these warnings", so warnings are cleared here too. */
-const NOT_CLEARED = 'not approved yet (approve it in batch review first)';
+/** The packaging gate: only versions you approved in Review go into packs. A version with QA
+ * warnings can only be approved once you accept them, so warnings are cleared here too. */
+const NOT_CLEARED = 'not approved yet (approve it in Review first)';
 function cleared(app: AppContext, versionId: string | null, qa: string | null, status: string | null): string | null {
-  if (!['passed', 'passed_with_warnings'].includes(qa ?? '')) return 'did not pass QA';
+  if (!['passed', 'passed_with_warnings'].includes(qa ?? '')) return "it didn't pass the automatic checks (see Fix)";
   if (status !== 'approved') return NOT_CLEARED;
-  if (!versionId || !warningsCleared(app, versionId)) return 'has QA warnings you haven\'t accepted yet (tick "I accept these warnings" in batch review)';
+  if (!versionId || !warningsCleared(app, versionId)) return 'it has things you haven\'t looked at yet (open it in Review and tick "These are fine")';
   return null;
 }
 
 function eligibility(app: AppContext, productId: string): string | null {
   const r = app.db.get<{ product_type: string; status: string; v_id: string | null; v_status: string | null; qa: string | null }>('SELECT p.product_type, p.status, v.id AS v_id, v.status AS v_status, v.qa_status AS qa FROM products p LEFT JOIN product_versions v ON v.id = p.current_version_id WHERE p.id = ?', productId);
   if (!r) return 'product not found';
-  if (r.product_type === 'bundle') return 'packs are not packed into other packs';
-  if (r.status !== 'active') return `product is ${r.status}`;
+  if (r.product_type === 'bundle') return "a pack can't go inside another pack";
+  if (r.status !== 'active') return r.status === 'archived' ? "it's archived" : `the product is ${r.status}`;
   const gate = cleared(app, r.v_id, r.qa, r.v_status);
   if (gate) return gate;
   const packs = app.db.value<number>('SELECT count(*) FROM bundle_items b JOIN products bp ON bp.id = b.bundle_product_id WHERE b.member_product_id = ? AND bp.status = \'active\'', productId) ?? 0;
-  if (packs >= cfg(app).maxPacksPerProduct) return `already in ${packs} packs (the limit)`;
+  if (packs >= cfg(app).maxPacksPerProduct) return `it's already in ${packs} pack${packs === 1 ? '' : 's'}, the most allowed (you can change that in Settings)`;
   return null;
 }
 
@@ -189,7 +190,7 @@ function blocked(app: AppContext, cart: CartRow, productId: string, type: string
   if (items.some((i) => i.product_id === productId)) return 'it is already in it';
   const same = items.filter((i) => i.product_type === type).length;
   if (same >= cfg(app).maxSameTypePerCart) return `it already has ${same} of this product type`;
-  if (inCooldown(app, productId, cart.tags)) return 'it was packed with these tags recently (cooldown)';
+  if (inCooldown(app, productId, cart.tags)) return 'something went into a pack with these tags not long ago, so it is resting';
   return null;
 }
 
@@ -229,6 +230,8 @@ export function winnerScores(app: AppContext): Map<string, number> {
 
 // ---- Carts --------------------------------------------------------------------------------
 
+const allTaken = (app: AppContext) => `All ${cfg(app).maxOpenCarts} pack slots are taken. Finish or empty a pack first.`;
+
 function freeSlot(app: AppContext): number | null {
   const used = new Set(openCarts(app).map((c) => c.slot));
   for (let s = 1; s <= cfg(app).maxOpenCarts; s++) if (!used.has(s)) return s;
@@ -249,7 +252,7 @@ const cartName = (tags: Tag[]) => (tags.length ? `${tags.map((t) => titleCase(t.
 
 export function openCart(app: AppContext, input: { name?: string; tags: Tag[]; origin?: CartRow['origin']; note?: string }, actor: AuditActor = 'user'): string {
   const slot = freeSlot(app);
-  if (slot === null) throw validation(`All ${cfg(app).maxOpenCarts} carts are in use. Pack or empty one first.`);
+  if (slot === null) throw validation(allTaken(app));
   const tags = input.tags.map((t) => ({ kind: t.kind, tag: normTag(t.tag) })).filter((t) => t.tag);
   const id = newId('cart');
   const now = app.clock.now().toISOString();
@@ -301,7 +304,7 @@ function place(app: AppContext, productId: string, threshold: number, opts: { al
     res.opened = id;
     return res;
   }
-  const reason = (freeSlot(app) === null ? `fits none of the ${carts.length} open carts and all slots are in use` : 'fits none of the open carts') + closestNote(app, productId, threshold, carts);
+  const reason = (freeSlot(app) === null ? `it doesn't fit ${carts.length === 1 ? 'the one pack' : `any of the ${carts.length} packs`} in progress, and every slot is taken` : "it doesn't fit any pack in progress") + closestNote(app, productId, threshold, carts);
   toBacklog(app, productId, reason, opts.bumpPass);
   res.backlog = reason;
   return res;
@@ -310,15 +313,18 @@ function place(app: AppContext, productId: string, threshold: number, opts: { al
 /** Turn a cart into a pack. Members that stopped qualifying (rejected, retired) are dropped first. */
 export function sealCart(app: AppContext, cartId: string, actor: AuditActor = 'user'): { bundleProductId: string } {
   const cart = getCart(app, cartId);
-  if (cart.status !== 'open') throw validation('This cart is already closed.');
+  if (cart.status !== 'open') throw validation('This pack is already finished.');
   const items = cartItems(app, cartId);
   const keep = items.filter((i) => {
     const why = eligibility(app, i.product_id);
     if (why) app.db.run('DELETE FROM pack_cart_items WHERE cart_id = ? AND product_id = ?', cartId, i.product_id);
     return !why;
   });
-  if (keep.length < Math.max(2, cart.min_size)) throw validation(`"${cart.name}" has ${keep.length} usable item(s); a pack needs at least ${Math.max(2, cart.min_size)}.`);
-  const { productId } = createBundle(app, { productIds: keep.map((i) => i.product_id), title: cart.name, marketplaces: cfg(app).marketplaces }, actor);
+  if (keep.length < Math.max(2, cart.min_size)) throw validation(`"${cart.name}" has ${keep.length} product${keep.length === 1 ? '' : 's'} that can go in. A pack needs at least ${Math.max(2, cart.min_size)}.`);
+  const { productId, versionId } = createBundle(app, { productIds: keep.map((i) => i.product_id), title: cart.name, marketplaces: cfg(app).marketplaces }, actor);
+  // Into Review, like everything else that gets made. Until December 2026 this was missing, so a finished pack was
+  // counted as waiting for review but had nowhere to be approved in the back office.
+  reviewItemFor(app, versionId);
   const now = app.clock.now().toISOString();
   app.db.update('pack_carts', cartId, { status: 'built', slot: null, bundle_product_id: productId, closed_at: now, updated_at: now });
   audit(app.db, actor, 'packing.cart_built', 'pack_cart', cartId, { bundleProductId: productId, items: keep.length });
@@ -326,9 +332,9 @@ export function sealCart(app: AppContext, cartId: string, actor: AuditActor = 'u
 }
 
 /** Empty a cart; items not in another open cart go back to the backlog. */
-export function dissolveCart(app: AppContext, cartId: string, actor: AuditActor = 'user', reason = 'its cart was emptied'): void {
+export function dissolveCart(app: AppContext, cartId: string, actor: AuditActor = 'user', reason = 'its pack was emptied'): void {
   const cart = getCart(app, cartId);
-  if (cart.status !== 'open') throw validation('This cart is already closed.');
+  if (cart.status !== 'open') throw validation('This pack is already finished.');
   app.db.tx(() => {
     const items = cartItems(app, cartId);
     const now = app.clock.now().toISOString();
@@ -395,7 +401,7 @@ export function runBreak(app: AppContext, opts: { force?: boolean; actor?: Audit
     if (n >= Math.max(2, cart.min_size) && c.autoBuild) {
       try { out.sealed.push(sealCart(app, cart.id, actor).bundleProductId); continue; } catch (err) { app.log.warn('Stale cart could not be packed', { cart: cart.id, err: errorMessage(err) }); }
     }
-    if (n < cart.min_size) { dissolveCart(app, cart.id, actor, 'its cart sat too long without filling'); out.dissolved.push(cart.id); }
+    if (n < cart.min_size) { dissolveCart(app, cart.id, actor, 'its pack sat too long without filling up'); out.dissolved.push(cart.id); }
   }
   out.placed += resortBacklog(app, true);
   unjam(app, actor, out);
@@ -480,7 +486,7 @@ function unjam(app: AppContext, actor: AuditActor, out: BreakResult): void {
     if (!freed) {
       const smallest = [...carts].sort((a, b) => a.n - b.n || byAge(a, b))[0];
       if (smallest && group > smallest.n) {
-        dissolveCart(app, smallest.cart.id, actor, 'its cart was emptied to make room for a bigger pack');
+        dissolveCart(app, smallest.cart.id, actor, 'its pack was emptied to make room for a bigger one');
         out.dissolved.push(smallest.cart.id);
         freed = true;
       }
@@ -494,7 +500,7 @@ function unjam(app: AppContext, actor: AuditActor, out: BreakResult): void {
 /** Pull matching finished products from the whole library into a cart (winners first). */
 export function fillCart(app: AppContext, cartId: string, threshold = cfg(app).relaxedThreshold): number {
   const cart = getCart(app, cartId);
-  if (cart.status !== 'open') throw validation('This cart is already closed.');
+  if (cart.status !== 'open') throw validation('This pack is already finished.');
   const wins = winnerScores(app);
   const candidates = app.db.all<{ id: string; product_type: string }>(ELIGIBLE_SQL).filter((p) => !eligibility(app, p.id));
   const scored = candidates.map((p) => ({ p, tags: productTags(app, p.id) })).map((x) => ({ ...x, s: matchScore(x.tags, cart.tags) })).filter((x) => x.s >= threshold)
@@ -512,8 +518,8 @@ export function fillCart(app: AppContext, cartId: string, threshold = cfg(app).r
 /** Keep winners in rotation: open a cart around a tag your best sellers share but haven't been packed under yet, and fill it. */
 export function remixWinners(app: AppContext, actor: AuditActor = 'user'): { cartId: string; tag: Tag; added: number } {
   const wins = [...winnerScores(app).entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id]) => id).filter((id) => !eligibility(app, id));
-  if (!wins.length) throw validation('No sales recorded yet for finished products. Import sales (Analytics) or pull Gumroad sales first.');
-  if (freeSlot(app) === null) throw validation(`All ${cfg(app).maxOpenCarts} carts are in use. Pack or empty one first.`);
+  if (!wins.length) throw validation('There are no sales yet to pick best sellers from. Import sales in Sales, or pull them from Gumroad.');
+  if (freeSlot(app) === null) throw validation(allTaken(app));
   const used = new Set(app.db.all<{ tags: string }>(`SELECT DISTINCT c.tags FROM pack_carts c JOIN pack_cart_items i ON i.cart_id = c.id WHERE c.status = 'built' AND i.product_id IN (${wins.map(() => '?').join(',')})`, ...wins).flatMap((r) => json<Tag[]>(r.tags, []).map((t) => t.tag)));
   const freq = new Map<string, { tag: Tag; n: number }>();
   for (const id of wins) for (const t of productTags(app, id)) {
@@ -522,7 +528,7 @@ export function remixWinners(app: AppContext, actor: AuditActor = 'user'): { car
     freq.set(k, { tag: { kind: t.kind, tag: t.tag }, n: (freq.get(k)?.n ?? 0) + 1 });
   }
   const pick = [...freq.values()].sort((a, b) => b.n - a.n || KIND_WEIGHT[b.tag.kind] - KIND_WEIGHT[a.tag.kind])[0];
-  if (!pick) throw validation('Your best sellers have already been packed under every tag they carry. Add new tags to them (Product → Tags) for fresh remix angles.');
+  if (!pick) throw validation("Your best sellers have already been in a pack for every tag they have. Add new tags to them on their product pages, then try again.");
   const cartId = openCart(app, { tags: [pick.tag], origin: 'remix', name: `${titleCase(pick.tag.tag)} best-sellers remix`, note: 'Built around your top sellers' }, actor);
   const added = fillCart(app, cartId);
   return { cartId, tag: pick.tag, added };
@@ -530,10 +536,10 @@ export function remixWinners(app: AppContext, actor: AuditActor = 'user'): { car
 
 export function addItemManually(app: AppContext, cartId: string, productId: string): void {
   const cart = getCart(app, cartId);
-  if (cart.status !== 'open') throw validation('This cart is already closed.');
+  if (cart.status !== 'open') throw validation('This pack is already finished.');
   const why = eligibility(app, productId);
-  if (why) throw validation(`Can't add this product: ${why}.`);
-  if (cartItems(app, cartId).length >= cart.target_size) throw validation('This cart is full.');
+  if (why) throw validation(`Can't add this one: ${why}.`);
+  if (cartItems(app, cartId).length >= cart.target_size) throw validation('This pack is full.');
   addToCart(app, cartId, productId, matchScore(productTags(app, productId), cart.tags));
 }
 
@@ -541,7 +547,7 @@ export function removeItem(app: AppContext, cartId: string, productId: string): 
   app.db.tx(() => {
     app.db.run('DELETE FROM pack_cart_items WHERE cart_id = ? AND product_id = ?', cartId, productId);
     const elsewhere = app.db.get("SELECT 1 FROM pack_cart_items x JOIN pack_carts c ON c.id = x.cart_id WHERE x.product_id = ? AND c.status = 'open'", productId);
-    if (!elsewhere && !eligibility(app, productId)) toBacklog(app, productId, 'taken out of a cart by you');
+    if (!elsewhere && !eligibility(app, productId)) toBacklog(app, productId, 'you took it out of a pack');
   });
 }
 

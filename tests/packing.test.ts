@@ -48,7 +48,7 @@ test('products sort onto carts by tag; a new theme opens a cart; when every cart
   feedProduct(app, finished('Beach planner', 'Summer Beach'));
   feedProduct(app, finished('Snow planner', 'Winter Wonderland'));
   const e = feedProduct(app, finished('Garden planner', 'Spring Garden'));
-  assert.equal(e.backlog?.includes('all slots are in use'), true);
+  assert.equal(e.backlog?.includes('every slot is taken'), true);
   const f = floor(app);
   assert.equal(f.open.length, 3);
   assert.deepEqual(f.open.map((c) => c.slot), [1, 2, 3]);
@@ -119,13 +119,21 @@ test('leftovers that match nothing become a variety cart at the break', () => {
   assert.ok(variety.items.length >= 3);
 });
 
+test('a pack finished on Packs gets its place in Review, the same as one built by hand', () => {
+  app.settings.update('packing', { autoBuild: false });
+  for (const t of ['A', 'B', 'C']) feedProduct(app, finished(`Halloween ${t}`, 'Halloween'));
+  const { bundleProductId } = sealCart(app, floor(app).open[0].id);
+  const items = app.db.all('SELECT i.id FROM approval_items i JOIN products p ON p.current_version_id = i.version_id WHERE p.id = ?', bundleProductId);
+  assert.equal(items.length, 1, 'before 2026-12-27 it counted as waiting but could not be opened or approved');
+});
+
 test('a pack needs at least min-size usable items, and rejected members are dropped before packing', () => {
   app.settings.update('packing', { autoBuild: false });
   const ids = ['A', 'B', 'C'].map((t) => finished(`Halloween ${t}`, 'Halloween'));
   for (const id of ids) feedProduct(app, id);
   const cart = floor(app).open[0];
   app.db.run("UPDATE product_versions SET status = 'rejected' WHERE id = (SELECT current_version_id FROM products WHERE id = ?)", ids[0]);
-  assert.throws(() => sealCart(app, cart.id), /2 usable item/);
+  assert.throws(() => sealCart(app, cart.id), /has 2 products that can go in\. A pack needs at least/);
 });
 
 test('remixing winners opens a cart around a tag the best sellers share and fills it from the library', () => {
@@ -147,7 +155,7 @@ test('the packaging gate: only approved products are fed, packed or bundled, wha
   onProductFinished(app, readyV, 'approved');
   assert.equal(floor(app).open.length, 0, 'a ready (unapproved) product is not fed');
   assert.match(feedProduct(app, warned).backlog ?? '', /not approved yet/, 'ready with warnings cannot pass the gate');
-  assert.throws(() => createBundle(app, { productIds: [ready, warned] }), /must be approved/);
+  assert.throws(() => createBundle(app, { productIds: [ready, warned] }), /isn't approved yet\. Approve it in Review/);
 
   const ok = finished('Halloween approved', 'Halloween');
   onProductFinished(app, app.db.value<string>('SELECT current_version_id FROM products WHERE id = ?', ok)!, 'approved');
@@ -184,7 +192,7 @@ test('a product that fits no cart says which cart came closest and what it is mi
   app.settings.update('packing', { maxOpenCarts: 1 });
   feedProduct(app, finished('Mandala book', null, { type: 'mandala-coloring' }));
   const r = feedProduct(app, finished('Pantry list', null, { type: 'pantry-inventory' }));
-  assert.match(r.backlog ?? '', /all slots are in use\. Closest: ".*", 0% match; it looks for "coloring & art"/);
+  assert.match(r.backlog ?? '', /every slot is taken\. Closest: ".*", 0% match; it looks for "coloring & art"/);
   const row = floor(app).backlog[0] as { closest: { name: string; score: number } | null };
   assert.equal(row.closest?.score, 0);
 });

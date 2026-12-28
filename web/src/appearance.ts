@@ -17,7 +17,7 @@ export const DEFAULT_APPEARANCE: Appearance = { officeTheme: 'system', officeTex
 
 export const OFFICE_THEMES: { id: Appearance['officeTheme']; label: string; hint: string }[] = [
   { id: 'system', label: 'Match my computer', hint: 'Dark or light, following the computer' },
-  { id: 'dark', label: 'Dark', hint: 'Dark gray with lime' },
+  { id: 'dark', label: 'Dark', hint: 'Dark gray with soft lime, and white pages dimmed' },
   { id: 'light', label: 'Light', hint: 'Light gray with green' },
   { id: 'contrast', label: 'High contrast', hint: 'Black and white, yellow highlights' },
   { id: 'paper', label: 'Warm paper', hint: 'Cream and brown, easy for long reading' },

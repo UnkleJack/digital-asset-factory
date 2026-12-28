@@ -438,7 +438,7 @@ export function applyRestore(app: AppContext, plan: RestorePlan): RestoreResult 
           } else if (it.mode === 'view_only') {
             app.db.insert('product_versions', { ...base, stage: 'packaged', status: 'ready', qa_status: 'pending', deliverable_hash: it.deliverableHash, error: 'Restored view-only: the AI-written text was stored only in the lost database. The files are complete; make a new version to edit or sell it.' });
           } else if (it.mode === 'unfinished') {
-            app.db.insert('product_versions', { ...base, stage: 'rendered', status: 'failed', qa_status: 'pending', error: 'Restored from files: this build stopped before its quality check and its seed was not saved. Use Regenerate to make a finished version.' });
+            app.db.insert('product_versions', { ...base, stage: 'rendered', status: 'failed', qa_status: 'pending', error: 'Restored from files: this build stopped before its quality check and its seed was not saved. Remake it from Fix to get a finished version.' });
           } else {
             // Rebuild the text from the seed here, not in the pipeline: the pipeline would ask an AI provider if
             // one is set up now, and replace what this product originally said.

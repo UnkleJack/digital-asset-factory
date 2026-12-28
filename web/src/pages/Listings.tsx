@@ -3,11 +3,11 @@ import { MARKETPLACES } from '../../../src/core/marketplaces.ts';
 import { Link, useSearchParams } from 'react-router';
 import { api, errorText, useApi, usePagedApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
-import { ActionButton, Async, Card, ClearViewControls, Empty, Modal, PageHead, Pill, useClearView, useToast } from '../ui.tsx';
+import { ActionButton, Async, Card, ClearViewControls, Empty, Modal, Pill, useClearView, useToast } from '../ui.tsx';
 import { ago, generatorLabel, label, money } from '../format.ts';
 import { ProfitLine } from '../profit.tsx';
-import { PublishingLockBanner, usePublishingLock } from '../lock.tsx';
 
+/** The Listing text tab of Listings & posting. The page around it (title, tabs, lock banner) is Selling.tsx. */
 export function Listings() {
   const [sp, setSp] = useSearchParams();
   const [market, setMarket] = useState('');
@@ -17,11 +17,8 @@ export function Listings() {
   const st = usePagedApi<any[]>(`/listings?${qs}`, { poll: 10000 });
   const open = sp.get('open');
   const view = useClearView<any>('listings', st.data, (l) => l.updated_at);
-  const lock = usePublishingLock();
   return (
-    <div className="page">
-      <PageHead title="Marketplace listings" sub="Listing drafts for each product and marketplace, checked against its rules." />
-      <PublishingLockBanner lock={lock} />
+    <>
       <div className="row" style={{ marginBottom: 12 }}>
         <select value={market} onChange={(e) => setMarket(e.target.value)} aria-label="Marketplace"><option value="">All marketplaces</option>{MARKETPLACES.map((m) => <option key={m} value={m}>{label(m)}</option>)}</select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status"><option value="">Any status</option>{['ready', 'invalid', 'export_prepared', 'published_manual', 'published_verified', 'needs_reconciliation', 'retired'].map((s) => <option key={s} value={s}>{label(s)}</option>)}</select>
@@ -48,7 +45,7 @@ export function Listings() {
         )}</Async>
       </Card>
       {open && <ListingEditor id={open} onClose={() => { setSp({}); st.reload(); }} />}
-    </div>
+    </>
   );
 }
 

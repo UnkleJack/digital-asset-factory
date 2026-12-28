@@ -6,6 +6,7 @@ The manual is visual, but it never shows a fake screen.
 
 - Every screenshot in `docs/manual/images/` is of the **real interface**, captured on 2026-11-17 from a **throwaway copy** of the app with its own temporary data folder and sample data. None came from your real `data/` folder.
 - Every product title in them starts with "Sample". The recorded "publication" and the analytics numbers are made up.
+- On 2026-12-27 the back-office pictures were taken again for the new menu and screen names, from another throwaway copy with sample data. The arcade ones and the settings close-ups that did not change are the 2026-11-17 set.
 - No API key appears. The copy had no keys (an in-memory key store).
 - No callouts or edits were added. Where a chapter needs to point at something it uses words, not drawn arrows.
 - Screenshots were taken at 1280 pixels wide. The back office is shown in its dark theme; the arcade is always dark.

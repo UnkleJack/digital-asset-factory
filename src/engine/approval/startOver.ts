@@ -31,9 +31,9 @@ export function startOver(app: AppContext, itemId: string, noteRaw = '', actor: 
   if (!item) throw notFound('Batch item', itemId);
   const version = getVersion(app.db, item.version_id);
   const product = getProduct(app.db, version.product_id);
-  if (product.current_version_id !== version.id) throw conflict('A newer version of this product exists. Review the newest version instead.');
-  if (version.status === 'in_progress') throw conflict('This version is still being produced.');
-  if (version.status === 'rejected') throw conflict('This version is already rejected.');
+  if (product.current_version_id !== version.id) throw conflict("There's a newer version of this product, so this one can't be decided any more. Look at the newest one instead.");
+  if (version.status === 'in_progress') throw conflict("It's still being made. Try again when it's finished.");
+  if (version.status === 'rejected') throw conflict('You already rejected this version.');
   const note = noteRaw.trim().slice(0, 2000);
   const now = new Date().toISOString();
   const decisionId = newId('apd');
@@ -53,7 +53,7 @@ export function startOver(app: AppContext, itemId: string, noteRaw = '', actor: 
 
 export function startFresh(app: AppContext, versionId: string, input: { designSystemId?: string; paper?: Record<string, unknown> } = {}, actor: AuditActor = 'user'): { newVersionId: string } {
   const version = getVersion(app.db, versionId);
-  if (!app.db.value("SELECT 1 FROM approval_decisions WHERE version_id = ? AND decision = 'rejected' AND started_over = 1", versionId)) throw validation('Start fresh only follows Start over on Batch approval.');
+  if (!app.db.value("SELECT 1 FROM approval_decisions WHERE version_id = ? AND decision = 'rejected' AND started_over = 1", versionId)) throw validation('Start fresh only works right after you press Start over in Review.');
   const markets = listingsForVersion(app.db, versionId).map((l) => l.marketplace);
   let nextId = '';
   app.db.tx(() => {

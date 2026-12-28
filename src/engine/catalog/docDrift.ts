@@ -65,16 +65,15 @@ export function docSets(root: string): { living: string[]; historical: string[] 
   return { living, historical };
 }
 
-/** The sidebar, read from web/src/nav.tsx (the one list both menus are built from). */
+/** The sidebar, read from web/src/screens.ts (the one list the menu and every page's header are built from). */
 export function sidebarScreens(root: string): { to: string; label: string }[] {
-  const src = readFileSync(join(root, 'web/src/nav.tsx'), 'utf8');
+  const src = readFileSync(join(root, 'web/src/screens.ts'), 'utf8');
   const out: { to: string; label: string }[] = [];
   for (const m of src.matchAll(/\{\s*to:\s*'([^']+)',\s*label:\s*(?:'([^']+)'|`([^`]+)`)/g)) {
     if (m[1] === '/arcade') continue; // the arcade is its own layer, not a back-office screen
     out.push({ to: m[1]!, label: m[2] ?? m[3]! });
   }
-  // HOME is defined after the groups but shown first.
-  return [...out.filter((s) => s.to === '/'), ...out.filter((s) => s.to !== '/')];
+  return out;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -217,7 +216,7 @@ export function docDrift(root: string): DriftReport {
       for (const m of raw.matchAll(/\b(\d{1,2}) (?:working |back-office |sidebar )?(?:screens|pages) in the sidebar\b|\bsidebar has (\d{1,2}) pages\b/gi)) {
         seen('screens');
         const said = Number(m[1] ?? m[2]);
-        if (said !== screens.length) add('screens', doc, n, quote, `The sidebar (web/src/nav.tsx) has ${screens.length} screens, counting the Dashboard and leaving out the arcade link`, ownerOnly);
+        if (said !== screens.length) add('screens', doc, n, quote, `The sidebar (web/src/screens.ts) has ${screens.length} screens, counting To do and leaving out the arcade link`, ownerOnly);
       }
     });
   }

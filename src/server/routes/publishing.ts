@@ -11,6 +11,7 @@ import { publishingLocked } from '../../engine/publishing/lock.ts';
 import { pinQueue, markPinPosted, unmarkPinPosted, type PinFilter } from '../../engine/publishing/pins.ts';
 import { adapterForApp, gumroadClientFor, syncGumroadSales, refreshGumroadListings } from '../../engine/publishing/gumroad.ts';
 import { runReleaseQa } from '../../engine/qa/service.ts';
+import { rerunReleaseChecks } from '../../engine/listing/recheck.ts';
 import { enqueue } from '../../jobs/queue.ts';
 import { validation, errorMessage } from '../../core/errors.ts';
 import { int, parse, type Q, type P, LIST_MAX, totalHeader } from './util.ts';
@@ -72,7 +73,8 @@ export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps
   });
   s.patch('/api/listings/:id', async (req) => {
     const l = updateListing(app, (req.params as P).id, req.body);
-    await runReleaseQa(app, l.version_id);
+    // Fixing the listing is how a product stopped by a listing check gets off the Fix page, so let it through once it passes.
+    await rerunReleaseChecks(app, l.version_id);
     return l;
   });
   s.post('/api/versions/:id/listings', async (req) => {

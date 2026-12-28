@@ -13,7 +13,7 @@ export function Templates() {
   const setTab = (t: string) => setSp({ tab: t });
   return (
     <div className="page">
-      <PageHead title="Template library" sub="The building blocks every product reuses: what it is, how it looks, who it's for, and its theme." />
+      <PageHead page="/templates" />
       <StartHere onTab={setTab} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'types', label: 'Product types' }, { id: 'designs', label: 'Design systems' }, { id: 'audiences', label: 'Audiences' }, { id: 'themes', label: 'Themes' }, { id: 'categories', label: 'Categories' }]} />
       {tab === 'types' && <Types />}

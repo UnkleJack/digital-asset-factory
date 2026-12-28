@@ -22,8 +22,7 @@ export function MissionsPage() {
   return (
     <div className="page">
       <PageHead
-        title="Missions"
-        sub="Learn the Foundry one screen at a time. Progress is shared with the arcade."
+        page="/missions"
         actions={<Link className="btn" to="/arcade">Open in the arcade</Link>}
       />
       <Async state={state}>{(d) => {

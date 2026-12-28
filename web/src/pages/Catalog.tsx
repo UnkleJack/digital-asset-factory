@@ -164,7 +164,7 @@ export function CatalogPage() {
   const tab = params.get('tab') === 'report' ? 'report' : 'catalog';
   return (
     <div className="page">
-      <PageHead title="Catalog & checks" sub="Everything the factory can make and has made, and how well the docs and tests match the code. Worked out fresh each time this page opens." />
+      <PageHead page="/catalog" sub="Worked out fresh each time this page opens." />
       <Tabs tabs={[{ id: 'catalog', label: 'Product catalog' }, { id: 'report', label: 'Verification report' }]} value={tab} onChange={(id) => setParams(id === 'report' ? { tab: 'report' } : {})} />
       {tab === 'catalog' ? <Catalog /> : <Report />}
     </div>

@@ -22,7 +22,7 @@ Nothing. A fresh copy has no worlds, so a character shows **NO OPEN WORLDS** unt
 
 **Top of the cabinet**
 - **CREDITS 03 TEST, EARNED 0.** Credits show a **TEST** number you set with the cabinet's OPTIONS button until real provider limits are tracked. **Insert Coin never changes credits**: it only clinks (a locked rule). **EARNED** is separate and never adds to the main number. At 0 credits no new AI work starts and **ENTER WORLD** locks ("ENTER LOCKED: NO AVAILABLE CREDITS"); picking a character, the World Builder and STATS keep working.
-- **P1** the player (NO PLAYER until you pick). **◀ HUB** returns here. **MOTION: FULL/LOW** turns down flicker and wobble. **BACK OFFICE** goes to the Dashboard.
+- **P1** the player (NO PLAYER until you pick). **◀ HUB** returns here. **MOTION: FULL/LOW** turns down flicker and wobble. **BACK OFFICE** goes to To do.
 
 **Controls:** arrows or WASD move; Enter or Space selects; Esc goes back; Start enters a world; controllers work. When typing in a box, keys type; press Esc to step out.
 
@@ -40,7 +40,7 @@ Picking one marks it **PLAYING** and the cabinet remembers it on this computer. 
 
 **(PLAYER)'s WORLDS:** each world card shows rank, progress bar, **TASKS LEFT**, **NEXT** (the milestone) and **WORK LEFT** (effort points left before the next milestone). Worlds with the fewest points left sort first. **ENTER WORLD** (or **1P · START**) goes in. Buttons beside: **WORLD BUILDER**, **ASK B.M.O.**, **BIN**.
 
-**STATS:** a scrolling ticker of stats you choose with **EDIT TICKER**. **NO DATA** means nothing is recorded (never a made-up 0). Live: *Open tasks 2, Etsy live 1, Gumroad live NO DATA, Orders NO DATA, AI cost $0.00*. The **STATS** button opens the back-office [Analytics](../17-analytics.md), because an arcade stats page is PLANNED.
+**STATS:** a scrolling ticker of stats you choose with **EDIT TICKER**. **NO DATA** means nothing is recorded (never a made-up 0). Live: *Open tasks 2, Etsy live 1, Gumroad live NO DATA, Orders NO DATA, AI cost $0.00*. The **STATS** button opens the back-office [Sales](../17-analytics.md), because an arcade stats page is PLANNED.
 
 **Tabs at the bottom:** WORLDS, MISSIONS, PACKS, LEADERBOARDS, CODEX.
 

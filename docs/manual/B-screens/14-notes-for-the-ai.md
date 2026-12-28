@@ -1,6 +1,6 @@
 # Notes for the AI
 
-**Route:** `/ai-notes` · **Menu:** Learn · **Verification:** screen captured and read live with no notes (VERIFIED). Reading notes needs an AI key and was NOT run (NOT VERIFIED).
+**Route:** `/ai-notes` · **Menu:** Backstage · **Verification:** screen captured and read live with no notes (VERIFIED). Reading notes needs an AI key and was NOT run (NOT VERIFIED).
 
 ![Notes for the AI](../images/ai-notes.png)
 
@@ -17,14 +17,13 @@ Every so often, to tidy the lessons. Write the notes themselves during review.
 Reading notes needs an AI key. Your own typed rules go into prompts even without a key.
 
 ## 5. Understand the interface
-- **Notes waiting on the AI (N):** notes written while the AI could not be reached. See [Batch approval](12-batch-approval.md).
 - **Repeat problems the AI keeps in mind.** Status line: how many notes, how many new since the last read, "reads by itself every 10 new notes", when last read, or "needs an AI key to read".
   - **Read my notes now:** greyed out with no AI key, while reading, or with no notes.
   - Each lesson shows whether the AI or you wrote it. **Edit** (then Save or Cancel), **Pin** (keeps an AI lesson when the AI re-reads), **Unpin**, **Delete** (asks first; the AI may write it again if your notes keep saying it). Lessons you write are never replaced.
   - **Add your own rule** (for example "Keep checklist items under 8 words") and **Add**.
-- **Every note.** Filter chips: All notes, Rejected, Sent back, Regenerated, Approved, Warnings accepted, Rework notes. Each note shows the product, version, type, when and any warnings.
+- **Every note.** Filter chips: All notes, Rejected, Sent back, Regenerated, Approved, Warnings accepted, Fix notes. Each note shows the product, version, type, when and any warnings.
 
-Where notes come from: reject, send back, regenerate, approve and accepted-warning notes in Batch approval; **Add note** on Rework; and mission reports (each report is filed as a note on that product).
+Where notes come from: reject, send back, regenerate, approve and accepted-warning notes in Review; **Add a note for the AI** on Fix; and mission reports (each report is filed as a note on that product).
 
 ## 6. Step-by-step
 1. Write specific notes during review.
@@ -57,4 +56,4 @@ Lessons appear in every future AI prompt.
 - [ ] I added at least one rule of my own.
 
 ---
-**Previous:** [Rework](13-rework.md) · **Next:** [Marketplace listings](15-marketplace-listings.md)
+**Previous:** [Fix](13-rework.md) · **Next:** [Listings & posting](15-marketplace-listings.md)

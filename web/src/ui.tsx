@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { checkHelp } from './explain.ts';
 import { ApiError, assetUrl, errorText, thumbUrl } from './api.ts';
 import { label } from './format.ts';
+import { screenFor } from './screens.ts';
 
 type Toast = { id: number; text: string; kind: 'ok' | 'bad' };
 const ToastCtx = createContext<(text: string, kind?: 'ok' | 'bad') => void>(() => undefined);
@@ -77,12 +78,28 @@ export function Pill({ value, text }: { value?: string | null; text?: string }) 
   return <span className={`pill ${t}`}>{display}</span>;
 }
 
-export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
+/**
+ * The top of every page (owner, 2026-12-26): its name, its old name in small text, and two boxes that say what you do
+ * here and where the work goes next. `page` is the screen's address; the words live in screens.ts. A page about one
+ * thing (a product) passes its own `title`, `doing` and `next` instead.
+ */
+export function PageHead({ page, title, sub, doing, next, actions }: { page?: string; title?: string; sub?: ReactNode; doing?: string; next?: string; actions?: ReactNode }) {
+  const s = page ? screenFor(page) : undefined;
+  const here = doing ?? s?.doing;
+  const then = next ?? s?.next;
   return (
-    <div className="page-head">
-      <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
-      {actions && <div className="row">{actions}</div>}
-    </div>
+    <header className="page-head">
+      <div className="page-head-top">
+        <div><h1>{title ?? s?.label}</h1>{!title && s?.was && <span className="page-was">was: {s.was}</span>}{sub && <p>{sub}</p>}</div>
+        {actions && <div className="row">{actions}</div>}
+      </div>
+      {here && then && (
+        <div className="page-why">
+          <div><b>You're here to</b><span>{here}</span></div>
+          <div className="pw-next"><b>What happens next</b><span>{then}</span></div>
+        </div>
+      )}
+    </header>
   );
 }
 

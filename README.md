@@ -6,7 +6,7 @@ A local-first application that produces printable digital products (calendars, p
 journals, budget and invoice templates, log sheets and forms, coloring and activity pages, bundles) and
 game assets (pixel sprite packs, 3D model packs), checks them, prepares
 marketplace listings and export packages, and tracks what you publish. Everything runs on your
-computer; nothing is published without your approval in **Batch approval**.
+computer; nothing is published without your approval in **Review**.
 
 What it does today, honestly:
 
@@ -104,16 +104,16 @@ AI images (for illustrated coloring pages) have eleven providers with a backup o
 
 ## Daily use
 
-1. **Research** — add product ideas with whatever evidence you have (or import a keyword CSV). The
+1. **Ideas** — add product ideas with whatever evidence you have (or import a keyword CSV). The
    score only uses evidence you supply; missing data stays “unknown” and lowers confidence.
-2. **Production calendar** — create a production plan (time, days, quota, cost limit). While the app
+2. **Schedule** — create a production plan (time, days, quota, cost limit). While the app
    runs, each scheduled run picks eligible ideas and produces them into a review batch. You can also
-   create products directly from **Product library → New product**.
-3. **Batch approval** — review previews, QA results and listing text; approve per marketplace,
-   send back for revision, regenerate or reject. Editing anything after approval cancels the approval.
-4. **Publishing status** — download the export package for an approved listing, publish it yourself
-   by following `PUBLISHING_STEPS.md` inside it, then **Record publication** with the live URL.
-5. **Analytics** — import your marketplace's sales CSV or enter numbers; recommendations appear when
+   create products directly with **+ New product** at the top of the menu.
+3. **Review** — look at the pages, anything the checks flagged and the listing text; approve per shop,
+   send back with a note, or reject. What a check stopped is on **Fix**, with the reason. Editing anything after approval cancels the approval.
+4. **Listings & posting** — download the export package for an approved listing, publish it yourself
+   by following `PUBLISHING_STEPS.md` inside it, then **I posted it myself** with the live URL.
+5. **Sales** — import your marketplace's sales CSV or enter numbers; recommendations appear when
    there is evidence for them.
 
 Scheduled runs only happen while the app is running. A run missed while the computer was off is
@@ -132,7 +132,7 @@ runs `npm ci`, rebuilds the screens and starts the app again.
   example "mandala"). Files are recognised by their contents, so a JPEG saved as `.png` is stored as
   `.jpg`. An exact copy of an image already in the library is skipped. Anything that is not an image
   (or is named like a key file, e.g. `client_secret_….json`) is refused. Pick images in the order you
-  want the pages and press **Make coloring product**: it goes through QA, listings and Batch approval
+  want the pages and press **Make coloring product**: it goes through QA, listings and Review
   like any other product, and each page records which tool made it.
 - **Text examples** (titles, descriptions, tags, page text): the AI is shown up to 8 recent ones that
   fit the job (listing text when it writes listings, page text when it writes pages) and told to match
@@ -216,7 +216,7 @@ data/           your database, files, logs and backups (git-ignored)
 | Rendering jobs fail with “Chrome was not found” | Install Google Chrome, or set its path in Settings → Rendering. |
 | Products say “built-in content library” | No AI key is configured or the key failed its test; see Settings → AI providers. |
 | “Illustrated coloring pages” fail | That type needs an image provider key (Settings → AI providers). |
-| A listing says “needs reconciliation” | A publish attempt had an unknown result. Check the marketplace, then use **Reconcile** on Publishing status. |
+| A listing says “needs reconciliation” | A publish attempt had an unknown result. Check the shop, then answer **Did it go up?** on Listings & posting. |
 | Products missing from the app, but their folders are still in `data/assets/products` | Quit the app and run `npm run restore-products` to see what can come back, then `npm run restore-products -- --apply`. It backs up first. |
 | `npm test` is very slow | The app or another test run is rendering at the same time. They no longer share a Chrome profile, but they share the processor and disk; let the other one finish, or quit the app, and run again. |
 | Database integrity error at start-up | Restore the latest backup with `npm run restore`. |

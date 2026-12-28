@@ -57,7 +57,7 @@ Start it here
    The web interface opens at http://127.0.0.1:4317
 
 Everything stays on this computer. The app never posts anything anywhere without a
-human approving it in "Batch approval".
+human approving it in "Review".
 
 Where your data lives
 ---------------------

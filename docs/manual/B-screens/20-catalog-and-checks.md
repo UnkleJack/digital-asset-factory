@@ -1,6 +1,6 @@
 # Catalog & checks
 
-**Route:** `/catalog` (`/catalog?tab=report` opens the report) · **Menu:** Learn · **Verification:** both tabs checked in a throwaway copy with one sample product on 2026-12-21 (VERIFIED live). Not yet opened on the Mac.
+**Route:** `/catalog` (`/catalog?tab=report` opens the report) · **Menu:** Backstage · **Verification:** both tabs checked in a throwaway copy with one sample product on 2026-12-21 (VERIFIED live). Not yet opened on the Mac.
 
 ## 1. What this screen is
 Two tabs. **Product catalog** lists every product you have made on this computer and every product type the factory can make, with all of each type's settings. **Verification report** shows the last recorded test run, every place the docs disagree with the code, and what this computer has actually done: which types it has made, which AIs have answered, which marketplaces have had a listing, when it last backed up.
@@ -25,7 +25,7 @@ Nothing. The test results appear once someone has run `npm run verify` and commi
 - **Product types, AI providers, Marketplaces, Backups and tests:** one row each with **Done here**, **Partly** or **Not yet** and the detail behind it.
 
 ## 6. Step-by-step
-1. Open **Catalog & checks** from the Learn group.
+1. Open **Catalog & checks** from the Backstage group.
 2. Type part of a name in **Find a product or type**.
 3. Press **Details** on a type to see its settings.
 4. Switch to **Verification report** and read **Yours to decide** first.

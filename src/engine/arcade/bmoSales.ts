@@ -86,7 +86,7 @@ function metricText(m: Partial<Record<Metric, number>>, currency: string): strin
 /** The lines B.M.O. reads, starting with what is and isn't recorded at all. */
 export function salesFacts(app: AppContext, extra?: (g: SalesGroup) => string | null): string[] {
   const groups = salesGroups(app);
-  if (!groups.length) return ['NO SALES DATA RECORDED. Nothing has been imported or typed in on the Analytics page, so there is nothing to say about sales, revenue or what was kept.'];
+  if (!groups.length) return ['NO SALES DATA RECORDED. Nothing has been imported or typed in on the Sales page, so there is nothing to say about sales, revenue or what was kept.'];
   const shops = new Set(groups.map((g) => g.marketplace ?? ''));
   const silent = (Object.keys(MARKETPLACE_LABELS) as (keyof typeof MARKETPLACE_LABELS)[]).filter((m) => !shops.has(m)).map((m) => MARKETPLACE_LABELS[m]);
   const lines = [
@@ -99,6 +99,6 @@ export function salesFacts(app: AppContext, extra?: (g: SalesGroup) => string | 
     const more = extra?.(g);
     lines.push(`- "${g.title}" (${g.productType}) | ${shopLabel(g.marketplace)} | ${SOURCE_LABELS[g.sourceKind] ?? g.sourceKind} | ${g.currency}. All time: ${metricText(g.all, g.currency)}. Last 30 days: ${recent}.${more ? ` ${more}` : ''}`);
   }
-  if (groups.length > MAX_LINES) lines.push(`(${groups.length - MAX_LINES} more product lines are not shown here. Say so if asked about a product that is not listed, and point the owner to the Analytics page.)`);
+  if (groups.length > MAX_LINES) lines.push(`(${groups.length - MAX_LINES} more product lines are not shown here. Say so if asked about a product that is not listed, and point the owner to the Sales page.)`);
   return lines;
 }

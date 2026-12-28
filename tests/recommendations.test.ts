@@ -91,7 +91,7 @@ test('Accept on a retire suggestion marks the listing retired in the Factory', (
 test('a dismissal reason gets a tip first and goes through anyway; with no AI it goes straight through', async () => {
   const id = addRec('run_experiment', 'Try a small run of x', null, null, { untried: ['x'] });
   const status = (r: string) => app.db.value('SELECT status FROM recommendations WHERE id = ?', r);
-  await assert.rejects(submitWithReason(app, { action: 'rec_dismiss', recId: id, notes: 'asdfasdf' }), /real words/);
+  await assert.rejects(submitWithReason(app, { action: 'rec_dismiss', recId: id, notes: 'asdfasdf' }), /random letters/);
   assert.equal(status(id), 'open');
   await submitWithReason(app, { action: 'rec_dismiss', recId: id, notes: 'asdfasdf' }, { anyway: true });
   assert.equal(status(id), 'dismissed');

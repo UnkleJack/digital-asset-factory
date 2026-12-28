@@ -9,7 +9,7 @@ Use an **AI image provider** safely: test it first, make a small batch, and insp
 *Ocean Friends Illustrated Coloring Book* (practice brief 2; see [practice briefs](00-the-twelve-practice-briefs.md)). It does not exist yet.
 
 ## What we need before starting
-- A working **image provider**. Check the Dashboard's **Image AI** row for which provider would answer. The default first choice (OpenAI) is paid; the backup chain also has Gemini, Together, Hugging Face, keyless Pollinations, and paid Replicate, fal and Grok (paid ones are skipped unless **allowPaidFallback** is on).
+- A working **image provider**. Check To do's **Image AI** row for which provider would answer. The default first choice (OpenAI) is paid; the backup chain also has Gemini, Together, Hugging Face, keyless Pollinations, and paid Replicate, fal and Grok (paid ones are skipped unless **allowPaidFallback** is on).
 - Know that **each picture is a billed or rate-limited call** at most providers.
 
 ## Steps

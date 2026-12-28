@@ -83,7 +83,7 @@ Three types whose **dates are always computed by the app**, never by AI. The AI 
 
 **4. Files.** PDF only (one page per day).
 
-> **Trap, verified live (2026-11-17).** The form lets you tick **Dated** but has no field for **Start date**. A dated daily planner made from the form **fails QA** with `dated_requires_start: Dated planner has no start date`, and the QA-failed banner's advice ("Edit content or Change design") does not fix it. **Fix:** make a **variation** with Dated off (verified: it passes), or use a Weekly planner or Monthly calendar when you need real dates. Recommendation for you: have the form show the start date.
+> **Trap, verified live (2026-11-17).** The form lets you tick **Dated** but has no field for **Start date**. A dated daily planner made from the form **fails QA** with `dated_requires_start: Dated planner has no start date`, and the QA-failed banner's advice ("Edit the words or Change design") does not fix it. **Fix:** make a **variation** with Dated off (verified: it passes), or use a Weekly planner or Monthly calendar when you need real dates. Recommendation for you: have the form show the start date.
 
 **5. Inspect.** QA checks the schedule is at least five hours (hard: end must exceed start by more than 4), a focus prompt per day (hard) and the start-date rule.
 

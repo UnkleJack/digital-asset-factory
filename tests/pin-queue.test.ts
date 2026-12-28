@@ -78,7 +78,7 @@ test('pins join the queue once the listing is live, link to it with tracking, an
   assert.equal(pinQueue(app)[0].board, 'Everything', 'a blank category uses the fallback board');
 
   assert.throws(() => markPinPosted(app, version.id, 1, { listingId: listing.id, pinUrl: 'https://pinterest.com.evil.example/pin/1' }), /pinterest\.com/);
-  assert.throws(() => markPinPosted(app, version.id, 1, { listingId: 'lst_nope' }), /not a published listing/);
+  assert.throws(() => markPinPosted(app, version.id, 1, { listingId: 'lst_nope' }), /isn't live for this version/);
   assert.throws(() => markPinPosted(app, version.id, 9, { listingId: listing.id }), /not found/i);
 
   const posted = markPinPosted(app, version.id, 2, { listingId: listing.id, board: 'Everything', pinUrl: 'https://www.pinterest.com/pin/12345/' });

@@ -57,8 +57,8 @@ test('full lifecycle: produce → QA → package → listings → approve → ex
   assert.equal(etsy.status, 'ready', JSON.stringify(etsy.validation));
   assert.ok(etsy.title.length <= 140 && etsy.tags.length <= 13 && etsy.tags.every((t) => t.length <= 20));
 
-  await assert.rejects(prepareExport(app, etsy.id), /no valid approval/, 'export refused before approval');
-  assert.throws(() => recordManualPublication(app, etsy.id, { externalUrl: 'https://www.etsy.com/listing/123/x' }), /no valid approval/);
+  await assert.rejects(prepareExport(app, etsy.id), /or was never approved\. Approve it in Review first/, 'export refused before approval');
+  assert.throws(() => recordManualPublication(app, etsy.id, { externalUrl: 'https://www.etsy.com/listing/123/x' }), /or was never approved\. Approve it in Review first/);
 
   const item = app.db.get<{ id: string }>('SELECT id FROM approval_items WHERE version_id = ?', v.id)!;
   const detail = itemDetail(app, item.id);
@@ -78,18 +78,18 @@ test('full lifecycle: produce → QA → package → listings → approve → ex
   assert.ok(!strFromU8(exportZip['listing.json']).includes('sk-'), 'no secrets in export');
 
   await assert.rejects(publishListing(app, etsy.id), /direct publishing is not available/);
-  assert.throws(() => recordManualPublication(app, etsy.id, { externalUrl: 'https://evil.example.com/listing/1' }), /not an address on Etsy/);
+  assert.throws(() => recordManualPublication(app, etsy.id, { externalUrl: 'https://evil.example.com/listing/1' }), /isn't on Etsy/);
   const rec = recordManualPublication(app, etsy.id, { externalUrl: 'https://www.etsy.com/listing/987654321/habit-tracker' });
   assert.equal(rec.status, 'published_manual');
   const ext = app.db.get<{ verification: string; external_id: string }>('SELECT verification, external_id FROM external_listings WHERE listing_id = ?', etsy.id)!;
   assert.deepEqual({ ...ext }, { verification: 'manual_unverified', external_id: '987654321' });
   recordManualPublication(app, etsy.id, { externalUrl: 'https://www.etsy.com/listing/987654321/habit-tracker' });
   assert.equal(app.db.value('SELECT count(*) FROM external_listings WHERE listing_id = ?', etsy.id), 1, 'no duplicate external record');
-  assert.throws(() => recordManualPublication(app, etsy.id, { externalUrl: 'https://www.etsy.com/listing/111/other' }), /already recorded as published/);
+  assert.throws(() => recordManualPublication(app, etsy.id, { externalUrl: 'https://www.etsy.com/listing/111/other' }), /already marked as live at/);
 
   updateListing(app, etsy.id, { price_cents: 799 });
   assert.equal(activeApproval(app, getListing(app.db, etsy.id)), null, 'editing the listing invalidates the approval');
-  await assert.rejects(prepareExport(app, etsy.id), /no valid approval/);
+  await assert.rejects(prepareExport(app, etsy.id), /or was never approved\. Approve it in Review first/);
 });
 
 test('QA failure blocks approval; revision creates a new version that re-enters the batch', async () => {
@@ -105,10 +105,10 @@ test('QA failure blocks approval; revision creates a new version that re-enters 
   const failed = qaReport(app, v.id)[0].results as { check_code: string; passed: number }[];
   assert.ok(failed.some((r) => r.check_code === 'policy_terms' && !r.passed));
   const item = app.db.get<{ id: string }>('SELECT id FROM approval_items WHERE version_id = ?', v.id)!;
-  assert.throws(() => decide(app, item.id, { decision: 'approved' }), /cannot be approved/);
-  assert.throws(() => decide(app, item.id, { decision: 'revision_requested', notes: '' }), /Describe what should change/);
-  assert.throws(() => decide(app, item.id, { decision: 'rejected', notes: '' }), /Say why you are rejecting it/);
-  assert.throws(() => decide(app, item.id, { decision: 'rejected' }), /Say why you are rejecting it/);
+  assert.throws(() => decide(app, item.id, { decision: 'approved' }), /can't be approved/);
+  assert.throws(() => decide(app, item.id, { decision: 'revision_requested', notes: '' }), /Write a few words on what should change/);
+  assert.throws(() => decide(app, item.id, { decision: 'rejected', notes: '' }), /Say why you're rejecting it/);
+  assert.throws(() => decide(app, item.id, { decision: 'rejected' }), /Say why you're rejecting it/);
   const r = decide(app, item.id, { decision: 'regenerate_requested', notes: 'try again' });
   await idle(app);
   const nv = getVersion(app.db, r.newVersionId!);
@@ -159,12 +159,12 @@ test('publishing with a verified adapter is idempotent and unknown outcomes requ
     assert.equal(getVersion(app.db, version.id).status, 'ready', String(getVersion(app.db, version.id).error));
     const item = app.db.get<{ id: string }>('SELECT id FROM approval_items WHERE version_id = ?', version.id)!;
     const listing = listingsForVersion(app.db, version.id)[0];
-    await assert.rejects(publishListing(app, listing.id), /no valid approval/);
+    await assert.rejects(publishListing(app, listing.id), /or was never approved\. Approve it in Review first/);
     assert.equal(calls, 0, 'no remote call without approval');
     decide(app, item.id, { decision: 'approved' });
-    await assert.rejects(publishListing(app, listing.id), /needs reconciliation/);
+    await assert.rejects(publishListing(app, listing.id), /didn't hear back.*It won't retry by itself/);
     assert.equal(getListing(app.db, listing.id).status, 'needs_reconciliation');
-    await assert.rejects(publishListing(app, listing.id), /Reconcile/);
+    await assert.rejects(publishListing(app, listing.id), /didn't tell us if it worked/);
     assert.equal(calls, 1, 'no blind retry after an unknown outcome');
     reconcileListing(app, listing.id, { outcome: 'not_published' });
     assert.equal(getListing(app.db, listing.id).status, 'ready');
@@ -172,7 +172,7 @@ test('publishing with a verified adapter is idempotent and unknown outcomes requ
     const res = await publishListing(app, listing.id);
     assert.equal(res.status, 'published_verified');
     assert.equal(calls, 2, 'one retry after the operator confirmed nothing was published');
-    await assert.rejects(publishListing(app, listing.id), /already published/);
+    await assert.rejects(publishListing(app, listing.id), /already up, so it won't be posted a second time/);
     assert.equal(calls, 2, 'a published listing is never published twice');
     const ext = app.db.all<{ verification: string }>('SELECT verification FROM external_listings WHERE listing_id = ?', listing.id);
     assert.deepEqual(ext.map((e) => e.verification), ['api_verified']);

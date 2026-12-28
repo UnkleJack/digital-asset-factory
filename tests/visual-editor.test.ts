@@ -59,7 +59,7 @@ test('save as a variation makes a new product with the edited words; the origina
   assert.notEqual(nv.status, 'failed', nv.error ?? '');
   assert.equal((nv.content_provenance as { generator: string }).generator, 'user_edit');
   assert.equal((getVersion(app.db, version.id).content as { coverSubtitle: string }).coverSubtitle, original.coverSubtitle, 'original unchanged');
-  assert.throws(() => createVariation(app, product.id, { axes: {} }), /must change at least one/);
+  assert.throws(() => createVariation(app, product.id, { axes: {} }), /Change something first/);
 });
 
 test('Change design or paper preview follows the dropdowns and saves nothing', async () => {

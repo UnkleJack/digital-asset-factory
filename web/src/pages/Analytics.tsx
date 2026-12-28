@@ -23,7 +23,7 @@ function Trends({ m }: { m: any }) {
     <Card title="Last 12 weeks" actions={<span className="small muted">Hover a week for its numbers.</span>}>
       <div className="grid g2">
         <WeeklyBars title="Products made and approved, per week" weeks={s.weeks} series={[{ name: 'Made (versions)', values: s.made, slot: 1 }, { name: 'Approved', values: s.approved, slot: 3 }, { name: 'Rejected', values: s.rejected, slot: 2 }]} />
-        <RankBars title="QA failure rate by product type" max={1} format={(v) => pct(v)} rows={m.production.qaByType.map((r: any) => ({ label: label(r.type), value: r.runs ? r.failed / r.runs : 0, note: `${r.failed} of ${r.runs}` }))} />
+        <RankBars title="How often the checks stop each product type" max={1} format={(v) => pct(v)} rows={m.production.qaByType.map((r: any) => ({ label: label(r.type), value: r.runs ? r.failed / r.runs : 0, note: `${r.failed} of ${r.runs}` }))} />
         <WeeklyLines title="Orders per week, by source" weeks={s.weeks} series={salesSeries(s.sales, 'orders')} />
         <WeeklyLines title="Revenue per week, by source" weeks={s.weeks} series={salesSeries(s.sales, 'revenue_cents')} format={(c) => money(c)} />
       </div>
@@ -37,7 +37,7 @@ export function Analytics() {
   const toast = useToast();
   return (
     <div className="page">
-      <PageHead title="Analytics" sub="Production and sales numbers. Sales from different sources are never added together." actions={<ActionButton onClick={async () => { const r = await api('/recommendations/refresh', { body: {} }); toast(`${r.created} new recommendation(s)`); recs.reload(); }}>Refresh recommendations</ActionButton>} />
+      <PageHead page="/analytics" sub="Sales from different sources are never added together." actions={<ActionButton onClick={async () => { const r = await api('/recommendations/refresh', { body: {} }); toast(`${r.created} new recommendation(s)`); recs.reload(); }}>Refresh recommendations</ActionButton>} />
       <OldNotes />
       <Recommendations recs={recs} />
       <Async state={st}>{(m) => (
@@ -130,8 +130,8 @@ function Recommendations({ recs }: { recs: ReturnType<typeof useApi<Rec[]>> }) {
   return (
     <Card title="Recommendations" actions={dismissed.length ? <button className="small" onClick={() => setShowDismissed(!showDismissed)}>{showDismissed ? 'Hide dismissed' : `Show dismissed (${dismissed.length})`}</button> : undefined}>
       <details className="small" style={{ marginBottom: 8 }}><summary className="muted">What are these, and what do Accept and Dismiss do?</summary>
-        <p style={{ margin: '6px 0 0' }}>The app looks at your QA history, review decisions, recorded publications and sales, and suggests what to do next: make more of a type that sells, fix a product type that keeps failing QA, bundle a group of approved products, retire a listing that gets no views, or try a type you have never made. The app refreshes every few hours (Settings → Selling → Analytics), and <b>Refresh recommendations</b> does it now.</p>
-        <p style={{ margin: '6px 0 0' }}><b>Accept</b> starts the work. <i>Produce more</i> and <i>Try a small run</i> open the New product window filled in; nothing is made or spent until you press Start. <i>Improve the template</i> adds a pinned rule to Notes for the AI from the failures it saw, then shows that type's items on Rework. A bundle suggestion opens <b>Build a pack</b> with those products already picked. A retire suggestion marks the listing retired here (take it down on Etsy or Gumroad yourself). Once accepted, a suggestion keeps count of what came of it since: products made, approved, and recorded orders.</p>
+        <p style={{ margin: '6px 0 0' }}>The app looks at how your products did in the automatic checks, review decisions, recorded publications and sales, and suggests what to do next: make more of a type that sells, fix a product type that keeps failing the checks, bundle a group of approved products, retire a listing that gets no views, or try a type you have never made. The app refreshes every few hours (Settings → Selling → Suggestions on Sales), and <b>Refresh recommendations</b> does it now.</p>
+        <p style={{ margin: '6px 0 0' }}><b>Accept</b> starts the work. <i>Produce more</i> and <i>Try a small run</i> open the New product window filled in; nothing is made or spent until you press Start. <i>Improve the template</i> adds a pinned rule to Notes for the AI from the failures it saw, then shows that type's items on Fix. A bundle suggestion opens <b>Build a pack</b> with those products already picked. A retire suggestion marks the listing retired here (take it down on Etsy or Gumroad yourself). Once accepted, a suggestion keeps count of what came of it since: products made, approved, and recorded orders.</p>
         <p style={{ margin: '6px 0 0' }}>There is one card per thing: a refresh updates a card's numbers instead of adding a second one, and takes a card away by itself once its reason no longer holds. <b>Dismiss</b> hides a suggestion for good, even if its numbers change later. You can add a reason; if it's vague the AI gives you a tip, and it goes through either way. <b>Undo</b> under Show dismissed brings one back.</p>
         <p style={{ margin: '6px 0 0' }}>Both choices go into <Link to="/ai-notes">Notes for the AI</Link>, so new ideas and products lean toward what you took up and away from what you turned down.</p>
       </details>
@@ -168,7 +168,7 @@ function RecRow({ r, reload }: { r: Rec; reload: () => void }) {
     <tr>
       <td><Pill value={r.status === 'open' ? 'new' : r.status} text={label(r.kind)} /></td>
       <td>
-        <b>{r.title}</b><div className="small">{r.rationale}</div><div className="small muted">Evidence: {JSON.stringify(r.evidence)}</div>
+        <b>{r.title}</b><div className="small">{r.rationale}</div><details className="small muted"><summary>The numbers behind it</summary>{JSON.stringify(r.evidence)}</details>
         {r.outcome && <div className="small">Since you accepted: <b>{r.outcome.made}</b> made · <b>{r.outcome.approved}</b> approved · <b>{r.outcome.orders}</b> recorded orders</div>}
         {r.status === 'dismissed' && <div className="small muted">{r.dismiss_reason ? `Your reason: ${r.dismiss_reason}` : 'No reason given'}</div>}
         {dismissing && (

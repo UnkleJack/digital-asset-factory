@@ -32,7 +32,7 @@ export function ModelShelf() {
       <input placeholder="Pack title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} style={{ width: 200 }} />
       <ActionButton className="primary" onClick={async () => {
         const r = await api<any>('/models/products', { body: { modelIds: sel, title: title || undefined } });
-        toast('Pack started. It will appear in Batch approval when it is ready.');
+        toast("Pack started. It comes to Review when it's ready.");
         setSel([]); setTitle(''); models.reload();
         nav(`/products/${r.productId}`);
       }}>Make a pack from {sel.length} selected</ActionButton></> : undefined}>

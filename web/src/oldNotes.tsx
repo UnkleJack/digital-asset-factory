@@ -7,7 +7,7 @@ import { ago, label } from './format.ts';
 
 type OldNote = { id: string; kind: string; text: string; title: string | null; status: 'refused' | 'failed'; message: string | null; createdAt: string };
 
-const WHAT: Record<string, string> = { dismiss: 'Dismiss suggestion', rejected: 'Reject', revision_requested: 'Return for revision', regenerate_requested: 'Regenerate', variation: 'Make variation', note: 'Rework note', lesson: 'Lesson' };
+const WHAT: Record<string, string> = { dismiss: 'Dismiss suggestion', rejected: 'Reject', revision_requested: 'Send back', regenerate_requested: 'Send back (fresh try)', variation: 'Make variation', note: 'Note on Fix', lesson: 'Lesson' };
 
 export function OldNotes() {
   const st = useApi<OldNote[]>('/reason-queue');

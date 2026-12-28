@@ -8,7 +8,7 @@
 **QA Review** shows one asset's pages, the factory's own QA checklist and its task, and lets you **APPROVE**, **REJECT** or **DELETE** it. The **Bin** holds what you deleted.
 
 ## 2. Why they exist
-Approval is the one human step. QA Review uses the *same* approval as back-office Batch approval, so a decision made here is recorded there too, and the reverse.
+Approval is the one human step. QA Review uses the *same* approval as back-office Review, so a decision made here is recorded there too, and the reverse.
 
 ## 3. When to use them
 After MAKE IT, for game-style review. The back office also offers a full review ("FULL REVIEW IN THE BACK OFFICE").

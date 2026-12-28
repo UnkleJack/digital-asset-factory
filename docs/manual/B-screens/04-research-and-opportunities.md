@@ -1,10 +1,10 @@
-# Research & opportunities
+# Ideas (was Research & opportunities)
 
 **Route:** `/research` (three tabs) · **Menu:** Make · **Verification:** screen and tabs captured live (VERIFIED). Adding, scoring and producing from an idea was NOT exercised in this pass (code and Walkthrough only).
 
 This chapter also covers the three things that are *not* separate screens: **Opportunity details** (a pop-up), **Research data** (a tab) and **Scoring** (a tab).
 
-![Research & opportunities](../images/research.png)
+![Ideas](../images/research.png)
 
 ## 1. What this screen is
 A list of product ideas ("opportunities") with the evidence behind each and a score that shows its working.
@@ -24,7 +24,7 @@ Nothing. An empty list says "No opportunities".
 
 **Top right**
 - **Suggest ideas with AI:** set **How many** (1 to 10) and an optional focus. Needs a text AI key. Ideas are labelled **AI idea** and carry *no demand numbers* (the AI is told not to invent any).
-- **Add opportunity:** Title, Product type, Audience, Theme, Search keywords (comma separated), Description, "What would make it different?", and **Peak season months** (leave unticked for evergreen).
+- **Add an idea:** Title, Product type, Audience, Theme, Search keywords (comma separated), Description, "What would make it different?", and **Peak season months** (leave unticked for evergreen).
 
 **Tabs:** Opportunities · Research data · How scoring works.
 
@@ -50,7 +50,7 @@ Nothing. An empty list says "No opportunities".
 Each factor is a 0 to 10 value; the score is the weighted average of the factors that have values, scaled to 0 to 100. **Confidence** weights each piece of evidence by quality: measured 100 percent, external estimate 80, AI hypothesis 30, unknown 0. Weights and thresholds (default minimum score 60, minimum confidence 0.35) are set in Settings → Quality & rules → Scoring.
 
 ## 6. Step-by-step: from idea to product
-1. Press **Add opportunity**. Enter a title (for example "Ocean Explorer Word Search"), product type, audience, theme, keywords. **Save**.
+1. Press **Add an idea**. Enter a title (for example "Ocean Explorer Word Search"), product type, audience, theme, keywords. **Save**.
 2. Open it. Press **Make preview** to see a free sample.
 3. Add evidence: on the Research data tab, record any real numbers you have (for example a keyword's monthly searches, evidence kind "External tool estimate").
 4. Back in the idea, press **Re-score**.
@@ -77,7 +77,7 @@ Idea "Ocean Explorer Word Search": type Word search, theme Ocean, audience Kids.
 | CSV rows skipped | Read the row-numbered list and fix the columns |
 
 ## 11. What happens next
-The product appears in [Product library](05-product-library.md) and, when finished, [Batch approval](12-batch-approval.md).
+The product appears in [Products](05-product-library.md) and, when finished, [Review](12-batch-approval.md).
 
 ## 12. Completion checklist
 - [ ] I added or opened an idea.
@@ -85,4 +85,4 @@ The product appears in [Product library](05-product-library.md) and, when finish
 - [ ] I approved or produced it.
 
 ---
-**Previous:** [Research digest](03-research-digest.md) · **Next:** [Product library](05-product-library.md)
+**Previous:** [Emailed digest](03-research-digest.md) · **Next:** [Products](05-product-library.md)

@@ -70,7 +70,7 @@ test('regenerate with no notes is a fresh try with a new seed; discard archives 
   reworkDiscard(app, version.id);
   assert.equal(getProduct(app.db, product.id).status, 'archived');
   assert.equal(onList(version.id), false);
-  assert.throws(() => reworkRegenerate(app, version.id, ''), /discarded/);
+  assert.throws(() => reworkRegenerate(app, version.id, ''), /in the archive/);
 });
 
 test('the product page knows when a product needs fixing, so it can show Regenerate', async () => {

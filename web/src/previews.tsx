@@ -112,6 +112,9 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
   const [tabs, setTabs] = useState<PreviewItem[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [minimized, setMinimized] = useState(false);
+  // The dark theme dims product pages (owner, 2026-12-28); this shows the open one as it really looks. Back to dimmed
+  // on the next load, so a white page never lights up a dark room by itself.
+  const [trueColors, setTrueColors] = useState(false);
   const openPreview = useCallback((item: PreviewItem) => {
     setTabs((t) => (t.some((x) => x.key === item.key) ? t : [...t, item]));
     setActive(item.key);
@@ -140,7 +143,7 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
           <button type="button" className="small" onClick={() => setMinimized(false)}>Previews ({tabs.length}) ▲</button>
         </div>
       ) : (
-        <div className="preview-dock" role="dialog" aria-label="Previews">
+        <div className={`preview-dock${trueColors ? ' true-colors' : ''}`} role="dialog" aria-label="Previews">
           <div className="preview-tabs" role="tablist">
             {tabs.map((t) => (
               <div key={t.key} className={`preview-tab${t.key === current?.key ? ' on' : ''}`} role="tab" aria-selected={t.key === current?.key}>
@@ -150,6 +153,7 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
             ))}
             <span className="pt-spacer" />
             {current?.downloadUrl && <DownloadButton url={current.downloadUrl} fileName={current.fileName ?? current.title} />}
+            {(current?.kind === 'image' || current?.kind === 'pdf') && <button type="button" className="small pt-colors" onClick={() => setTrueColors(!trueColors)} title="The dark theme dims white pages so they're easier on your eyes. The files themselves never change.">{trueColors ? 'Dim it again' : 'Show real colors'}</button>}
             <button type="button" className="small" onClick={() => setMinimized(true)} title="Hide the previews (Esc). They stay open.">Minimize</button>
             <button type="button" className="small" onClick={() => { setTabs([]); setActive(null); }}>Close all</button>
           </div>

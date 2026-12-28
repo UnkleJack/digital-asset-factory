@@ -1,5 +1,5 @@
 // The warning gate: a version with open QA warnings (yellow flags) can't be approved until the owner ticks
-// "I accept these warnings"; the acceptance is recorded; the AI help endpoint only suggests.
+// "These are fine"; the acceptance is recorded; the AI help endpoint only suggests.
 import { test, after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { bootstrap, type App } from '../src/app/bootstrap.ts';
@@ -55,8 +55,8 @@ test('a yellow-flagged version cannot be approved until the warnings are accepte
   app.db.run("DELETE FROM qa_results WHERE severity = 'warning' AND passed = 0 AND qa_run_id IN (SELECT id FROM qa_runs WHERE version_id = ?)", versionId);
   addWarning(versionId, 'text_density', 'Page 2 is crowded');
   assert.equal(openWarnings(app, versionId).length, 1);
-  assert.throws(() => decide(app, itemId, { decision: 'approved' }), /1 QA warning.*I accept these warnings/);
-  assert.throws(() => decide(app, itemId, { decision: 'approved', acceptWarnings: false }), /I accept these warnings/);
+  assert.throws(() => decide(app, itemId, { decision: 'approved' }), /1 thing needs a look first/);
+  assert.throws(() => decide(app, itemId, { decision: 'approved', acceptWarnings: false }), /tick the box that says you're fine with it/);
   assert.equal(getVersion(app.db, versionId).status, 'ready', 'still not approved');
 
   decide(app, itemId, { decision: 'approved', acceptWarnings: true, warningNote: 'Fine for a tracker' });
@@ -98,8 +98,8 @@ test('approvals made before the gate are held back from packing and publishing u
   assert.equal(warningsCleared(app, versionId), false);
   assert.deepEqual(unacceptedApprovals(app).map((r) => r.versionId), [versionId]);
   assert.equal(unacceptedApprovals(app)[0].itemId, itemId);
-  await assert.rejects(prepareExport(app, etsy.id), /warnings you haven't accepted/, 'no export or publishing');
-  assert.match(feedProduct(app, productId).backlog ?? '', /haven't accepted/, 'not packed');
+  await assert.rejects(prepareExport(app, etsy.id), /things you haven't looked at yet/, 'no export or publishing');
+  assert.match(feedProduct(app, productId).backlog ?? '', /things you haven't looked at yet/, 'not packed');
   assert.equal(getVersion(app.db, versionId).status, 'approved', 'the approval itself is kept');
   assert.equal(itemDetail(app, itemId).warningsCleared, false);
 

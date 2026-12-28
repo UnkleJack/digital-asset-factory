@@ -15,7 +15,7 @@
 
 ## Step 1: open New product
 
-Open **Product library** in the sidebar and press **New product** (top right). The Dashboard has the same button.
+Open **Products** in the sidebar and press **New product** (top right). **+ New product** at the top of the menu does the same from any screen.
 
 ![New product window with the Quick start presets, categories and kinds](../images/library-new-product-mandala.png)
 
@@ -76,7 +76,7 @@ The **Files** card lists what was made. For six pages the test run produced:
 | `HOW-TO-USE.txt`, `LICENSE.txt` | Printing tips and usage terms |
 | `sample-mandala-coloring-pages.zip` | Everything above in one download. This is the file a customer gets |
 
-Open the **QA** tab. You should see about 20 checks, all passed. The mandala-specific ones are worth knowing:
+Open the **Checks** tab. You should see about 20 checks, all passed. The mandala-specific ones are worth knowing:
 
 - `mandala_viewbox`: every line stays inside the drawing box.
 - `mandala_min_stroke`: no line is thinner than 0.2 mm when printed. The test run's thinnest line was about 0.46 mm.
@@ -97,12 +97,12 @@ For a real product, open the PDF and page through it. [What to check before you 
 
 > **Consequence:** approving records your decision for this exact version and the listings you tick. It does not publish anything. Any later edit to the files or listing cancels the approval.
 
-1. Open **Batch approval**. Your product is in a batch called **Manual — (title)**.
+1. Open **Review**. Your product is in the list on the left. Click it.
 2. Click the batch name, then press **Review** on the item.
 3. Look at **Listings — choose where to approve**. Each marketplace card shows the title, price, tags and a **What you keep after the marketplace's fees** line (for a $5.99 Etsy planner the test copy showed $5.17 per sale, 86 percent, plus $0.20 to list it).
-4. Tick the marketplaces you want, then press **Approve for Etsy** (the button names what you ticked).
+4. Tick the marketplaces you want, then press **Approve**.
 
-**What happens next:** the item shows your decision. The product pill on the library becomes **Approved**. The product appears on the **Factory floor**, where it joins a cart of similar products.
+**What happens next:** the item shows your decision. The product pill on the library becomes **Approved**. The product appears on **Packs**, where it joins a pack in progress with similar products.
 
 **If Approve is greyed out:** hover over it. Typical reasons are a failed QA, no marketplace ticked, or yellow warnings you have not accepted.
 
@@ -117,7 +117,7 @@ For a real product, open the PDF and page through it. [What to check before you 
 
 - [ ] The product page shows **v1 Ready**, **QA Passed**, and six succeeded steps.
 - [ ] You opened at least one page preview and the cover looks right.
-- [ ] You approved it in Batch approval and the library shows **Approved**.
+- [ ] You approved it in Review and the library shows **Approved**.
 - [ ] You know where the ZIP is (Files card, `...zip`).
 
 ## What you learned

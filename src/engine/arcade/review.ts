@@ -4,7 +4,7 @@ import { AppError, conflict, notFound, validation } from '../../core/errors.ts';
 import { newId } from '../../core/ids.ts';
 import { audit } from '../../logging/logger.ts';
 import { getProduct, getVersion, listingsForVersion } from '../../db/repos.ts';
-import { createBatch, addToBatch } from '../approval/batches.ts';
+import { reviewItemFor } from '../approval/batches.ts';
 import { decide } from '../approval/service.ts';
 import { latestQaResults, openWarnings } from '../approval/warnings.ts';
 import { submitWithReason, reasonTip } from '../approval/reasonQueue.ts';
@@ -55,15 +55,6 @@ function currentVersion(app: AppContext, productId: string) {
   const p = getProduct(app.db, productId);
   if (!p.current_version_id) throw validation('This item has no version yet.');
   return { product: p, version: getVersion(app.db, p.current_version_id) };
-}
-
-/** The approval item to decide on; items made outside a batch (a pack built on the floor) get one here. */
-function approvalItemFor(app: AppContext, productId: string, versionId: string): string {
-  const item = app.db.value<string>('SELECT id FROM approval_items WHERE version_id = ? ORDER BY added_at DESC LIMIT 1', versionId);
-  if (item) return item;
-  const title = app.db.value<string>('SELECT title FROM products WHERE id = ?', productId) ?? 'item';
-  addToBatch(app, createBatch(app, `Arcade review — ${title}`.slice(0, 120), 'manual'), versionId);
-  return app.db.value<string>('SELECT id FROM approval_items WHERE version_id = ? ORDER BY added_at DESC LIMIT 1', versionId)!;
 }
 
 export async function reviewScreen(app: AppContext, productId: string) {
@@ -150,7 +141,7 @@ export async function approve(app: AppContext, productId: string, input: ReviewI
   }
   const { opened, ms } = durationSince(input.openedAt);
   const liked = (input.likedNote ?? '').trim().slice(0, 2000);
-  const itemId = approvalItemFor(app, product.id, version.id);
+  const itemId = reviewItemFor(app, version.id, 'Arcade review');
   const result = decide(app, itemId, { decision: 'approved', notes: liked, acceptWarnings: input.acceptWarnings, warningNote: input.warningNote });
   if (liked || input.warningNote?.trim()) void maybeDigest(app);
   const checklist = latestQaResults(app, version.id).map((r) => ({ check: r.check_code, passed: !!r.passed, severity: r.severity }));
@@ -177,7 +168,7 @@ export async function reject(app: AppContext, productId: string, input: ReviewIn
   if (!input.anyway && steersTheChecker(reason)) throw reasonTip('Write the reason about the item only: which part is wrong, then what is wrong with it.');
   const { opened, ms } = durationSince(input.openedAt);
   const signals = signalsFor(app, { outcome: 'REJECT', durationMs: ms, likedNote: '', reason });
-  const itemId = approvalItemFor(app, product.id, version.id);
+  const itemId = reviewItemFor(app, version.id, 'Arcade review');
   // Specificity check: the factory's AI reason check. A vague reason throws a tip unless it is sent anyway.
   const r = await submitWithReason(app, { action: 'decision', itemId, decision: 'rejected', notes: reason }, input);
   const passed = r.check === 'passed';
@@ -198,7 +189,7 @@ export function remake(app: AppContext, productId: string) {
   const { product, version } = currentVersion(app, productId);
   if (!['failed', 'qa_failed', 'rejected'].includes(version.status)) throw validation('Only a version that failed or was rejected is made again here.');
   if (app.db.get('SELECT 1 FROM arcade_bin WHERE product_id = ?', productId)) throw validation('This item is in the bin. Restore it first.');
-  const r = decide(app, approvalItemFor(app, product.id, version.id), { decision: 'regenerate_requested', notes: '' });
+  const r = decide(app, reviewItemFor(app, version.id, 'Arcade review'), { decision: 'regenerate_requested', notes: '' });
   return { newVersionId: r.newVersionId };
 }
 

@@ -84,7 +84,7 @@ function mustExist(app: AppContext, a: ReasonAction): void {
   if ((a.action === 'note' || a.action === 'rework_regenerate') && !app.db.value('SELECT 1 FROM product_versions WHERE id = ?', a.versionId)) throw notFound('Version', a.versionId);
   if (a.action === 'lesson_edit' && !app.db.value('SELECT 1 FROM note_lessons WHERE id = ?', a.lessonId)) throw notFound('Lesson', a.lessonId);
   if (a.action === 'variation' && !app.db.value('SELECT 1 FROM products WHERE id = ?', a.productId)) throw notFound('Product', a.productId);
-  if (a.action === 'rec_dismiss' && getRecommendation(app, a.recId).status !== 'open') throw conflict('This recommendation was already decided.');
+  if (a.action === 'rec_dismiss' && getRecommendation(app, a.recId).status !== 'open') throw conflict('You already decided on this suggestion.');
 }
 
 function apply(app: AppContext, a: ReasonAction): unknown {
@@ -107,7 +107,7 @@ function apply(app: AppContext, a: ReasonAction): unknown {
  */
 export async function submitWithReason<T = unknown>(app: AppContext, a: ReasonAction, opts: { anyway?: boolean } = {}): Promise<Submitted<T>> {
   mustExist(app, a);
-  if (!textOf(a).trim()) throw validation('Write a reason first.', [{ field: 'notes', message: 'Write a reason first.' }]);
+  if (!textOf(a).trim()) throw validation("Write a few words on what's wrong first.", [{ field: 'notes', message: "Write a few words on what's wrong first." }]);
   if (opts.anyway) return { result: apply(app, a) as T, check: 'anyway' };
   const versionId = a.action === 'decision' ? app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', a.itemId) ?? null : a.action === 'note' || a.action === 'rework_regenerate' ? a.versionId : null;
   // A rewrite after a tip is judged against that tip, so the AI doesn't ask for something new each time.
@@ -161,7 +161,7 @@ export function listReasonQueue(app: AppContext): QueuedNote[] {
 function openRow(app: AppContext, id: string, allowed: string): Row {
   const r = app.db.get<Row>('SELECT * FROM reason_queue WHERE id = ?', id);
   if (!r) throw notFound('Note', id);
-  if (r.status !== allowed) throw conflict(r.status === 'applied' ? 'That note was already used.' : 'That note is no longer open.');
+  if (r.status !== allowed) throw conflict(r.status === 'applied' ? 'That note was already used.' : 'That note was already dealt with.');
   return r;
 }
 
@@ -169,7 +169,7 @@ function openRow(app: AppContext, id: string, allowed: string): Row {
 export function useRefusedNote(app: AppContext, id: string, text: string): { status: 'applied' | 'failed'; message?: string } {
   const r = openRow(app, id, 'refused');
   const t = text.trim().slice(0, 4000);
-  if (!t) throw validation('Write a reason first.', [{ field: 'notes', message: 'Write a reason first.' }]);
+  if (!t) throw validation("Write a few words on what's wrong first.", [{ field: 'notes', message: "Write a few words on what's wrong first." }]);
   const old = json<ReasonAction>(r.action, null as unknown as ReasonAction);
   const status = finish(app, id, old.action === 'lesson_add' || old.action === 'lesson_edit' ? { ...old, text: t } : { ...old, notes: t });
   return status === 'applied' ? { status } : { status, message: app.db.value<string>('SELECT message FROM reason_queue WHERE id = ?', id) };

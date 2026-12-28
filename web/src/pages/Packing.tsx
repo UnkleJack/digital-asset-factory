@@ -21,8 +21,7 @@ export function Packing() {
   return (
     <div className="page">
       <PageHead
-        title="Factory floor"
-        sub="Turns approved products into bundles (packs) of similar items, to sell together."
+        page="/packing"
         actions={<>
           <ActionButton onClick={run('/packing/remix', (r) => `New pack started around "${r.tag.tag}" with ${r.added} item(s)`)} title="Start a pack around a tag your best sellers share but haven't been packed under">↻ Pack from best sellers</ActionButton>
           <ActionButton onClick={run('/packing/break', (r) => `Sorted: ${r.placed} placed in packs, ${r.sealed.length} pack(s) finished${r.dissolved.length ? `, ${r.dissolved.length} emptied` : ''}, ${r.stillWaiting} still waiting`)} title="Try again now to place the products waiting to be packed (with a looser match), even if products are still being made. The app does this by itself whenever nothing is being made.">☕ Sort the waiting ones now</ActionButton>
@@ -47,7 +46,7 @@ export function Packing() {
             <Card title={`Waiting to be packed (${d.backlog.length})`}>
               {d.backlog.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing waiting. Every approved product is in a pack in progress or already packed.</p> : <Backlog items={d.backlog} carts={d.open} onDone={st.reload} />}
             </Card>
-            <Card title="Packed: now bundles" actions={<span className="small muted">Approve each in Batch approval; then it is ready to sell</span>}>
+            <Card title="Packed: now bundles" actions={<span className="small muted">Approve each one in Review, then it's ready to sell</span>}>
               {d.closed.length === 0 ? <p className="muted small" style={{ margin: 0 }}>No packs finished yet.</p> : (
                 <div className="stack">{d.closed.map((c: any) => (
                   <div key={c.id} className="spread small">
@@ -71,11 +70,11 @@ function HowItWorks({ d }: { d: any }) {
   const [open, setOpen] = useState(() => typeof window === 'undefined' || localStorage.getItem('floor:how') !== 'closed');
   return (
     <details className="how-it-works" open={open} onToggle={(e) => { const o = (e.target as HTMLDetailsElement).open; setOpen(o); localStorage.setItem('floor:how', o ? 'open' : 'closed'); }}>
-      <summary><b>How the factory floor works</b></summary>
+      <summary><b>How packs work</b></summary>
       <ol>
-        <li>You <b>approve</b> a product in <Link to="/batches">Batch approval</Link> (with any warnings accepted). Only approved products come here.</li>
+        <li>You <b>approve</b> a product in <Link to="/batches">Review</Link> (with anything flagged looked at). Only approved products come here.</li>
         <li>It goes into a <b>pack in progress</b> with products that share its tags: theme, audience, season, style. Related kinds count as a match (for example mandalas and geometric patterns both fit a coloring pack). Up to {d.slots} packs are in progress at once.</li>
-        <li>When a pack reaches {d.settings.targetSize} products, it is <b>finished</b>{d.settings.autoBuild ? ' by itself' : ' when you press Pack it'}: it becomes one <b>bundle</b> product, which goes to Batch approval. Once you approve that, it's ready to list and sell.</li>
+        <li>When a pack reaches {d.settings.targetSize} products, it is <b>finished</b>{d.settings.autoBuild ? ' by itself' : ' when you press Pack it'}: it becomes one <b>bundle</b> product, which goes to Review. Once you approve that, it's ready to list and sell.</li>
         <li>A product that fits no pack is <b>waiting to be packed</b>, with the closest pack and what it's missing. When nothing is being made, the app tries again with a looser match, and puts leftovers into a mixed pack.</li>
         {d.settings.autoUnjam && <li>If every pack slot is taken and products are still waiting, the app <b>makes room</b> by itself: it finishes the fullest pack that has at least {d.settings.minSize}, or empties the smallest one when the waiting products would make a bigger pack.</li>}
       </ol>
