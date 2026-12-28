@@ -1,24 +1,30 @@
 :root {
-  /* === DAOINE THEME: Dark Gray + Lime Green + Soft Lemon === */
-  --bg: #1a1a1a;              /* Deep dark gray background */
-  --surface: #232323;         /* Slightly lighter surface */
-  --surface-2: #2a2a2a;       /* Elevated surface */
-  --border: #3d3d3d;          /* Subtle borders */
-  --text: #f0f0d8;            /* Soft lemon/cream text */
-  --muted: #9a9a8a;           /* Muted lemon-gray */
-  --primary: #a8ff00;         /* Lime green primary */
-  --primary-ink: #1a1a1a;     /* Dark text on primary */
-  --primary-soft: #3d4a00;    /* Soft lime for backgrounds */
-  --ok: #66ff66;              /* Success green */
-  --ok-soft: #1a3d1a;
-  --warn: #ffcc00;            /* Warning amber */
-  --warn-soft: #3d3600;
-  --bad: #ff4444;             /* Error red */
-  --bad-soft: #3d1a1a;
-  --info: #88ccff;            /* Info blue */
-  --info-soft: #1a2a3d;
-  --sidebar: #141414;
-  --sidebar-text: #c8c8b8;
+  /* === DAOINE THEME: dark gray, lime and soft lemon, toned down for a dark room (owner, 2026-12-28: "softer tones on
+     the eyes"). Nothing here is near white and no colour glows; text still clears 4.5:1 on every surface. === */
+  --bg: #1b1b19;              /* Warm dark gray background */
+  --surface: #232320;         /* Slightly lighter surface */
+  --surface-2: #2a2a26;       /* Elevated surface */
+  --border: #3a3a34;          /* Subtle borders */
+  --text: #cbc8b4;            /* Dimmed lemon text */
+  --muted: #a19f8d;           /* Muted lemon-gray */
+  --primary: #9bb068;         /* Soft lime */
+  --primary-ink: #1b1b19;     /* Dark text on primary */
+  --primary-soft: #30351f;    /* Soft lime for backgrounds */
+  --ok: #8fbb87;              /* Success green */
+  --ok-soft: #232f22;
+  --warn: #d0ab62;            /* Warning amber */
+  --warn-soft: #352d1d;
+  --bad: #d68c82;             /* Error red */
+  --bad-soft: #382523;
+  --info: #92b0c6;            /* Info blue */
+  --info-soft: #232c34;
+  --sidebar: #171715;
+  --sidebar-text: #b3b09f;
+  /* Product pages are mostly white paper, the brightest thing on the screen, so the dark theme shows them dimmed.
+     The preview window has a button for their real colours. */
+  --pic-dim: brightness(.68);
+  --pic-dim-open: brightness(.55);   /* a whole page filling the preview window */
+  --pic-button: inline-flex;
   --radius: 10px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
@@ -50,6 +56,9 @@
     --info-soft: #d8e8f5;
     --sidebar: #d0d0c8;
     --sidebar-text: #4a4a3a;
+    --pic-dim: none;
+    --pic-dim-open: none;
+    --pic-button: none;
   }
 }
 :root[data-theme="light"] {
@@ -72,6 +81,9 @@
     --info-soft: #d8e8f5;
     --sidebar: #d0d0c8;
     --sidebar-text: #4a4a3a;
+    --pic-dim: none;
+    --pic-dim-open: none;
+    --pic-button: none;
     color-scheme: light;
 }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -96,6 +108,9 @@
   --info-soft: #00213d;
   --sidebar: #000000;
   --sidebar-text: #ffffff;
+  --pic-dim: none;
+    --pic-dim-open: none;
+  --pic-button: none;
   --shadow: none;
   color-scheme: dark;
 }
@@ -120,6 +135,9 @@
   --info-soft: #dbe6f4;
   --sidebar: #e9dfc6;
   --sidebar-text: #4a3c26;
+  --pic-dim: none;
+    --pic-dim-open: none;
+  --pic-button: none;
   color-scheme: light;
 }
 
@@ -241,7 +259,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); widt
 .thumb.sq { aspect-ratio: 1; }
 .product-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
 .pcard { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
-.pcard:hover { text-decoration: none; border-color: var(--primary); box-shadow: 0 4px 20px rgba(168, 255, 0, 0.1); }
+.pcard:hover { text-decoration: none; border-color: var(--primary); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25); }
 .pcard .img { aspect-ratio: 4/3; background: var(--surface-2); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .pcard .img img { height: 100%; object-fit: contain; background: var(--surface); }
 .pcard .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
@@ -308,7 +326,7 @@ details.advanced { border-top: 1px solid var(--border); padding-top: 12px; margi
 .pick { position: relative; flex-direction: column; align-items: stretch; gap: 6px; white-space: normal; text-align: left; padding: 8px; }
 .pick .img { aspect-ratio: 4/3; background: var(--surface-2); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 8px; }
 .pick .img img { height: 100%; object-fit: contain; background: var(--surface); }
-.pick.on { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary), 0 0 16px rgba(168, 255, 0, 0.2); background: var(--surface); }
+.pick.on { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); background: var(--surface); }
 .pick .tick { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: calc(14px * var(--text-scale)); z-index: 1; }
 .pick.on .tick { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
 .digest-run { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
@@ -321,7 +339,6 @@ details.advanced { border-top: 1px solid var(--border); padding-top: 12px; margi
   --paper: #faf9f4;      /* Warm off-white paper */
   --ink: #1a1a14;        /* Dark warm ink */
   --line: #d8d8c8;
-  --primary: #7acc00;    /* Lime for print accents */
   --accent: #a8ff00;
   --soft: #f0f5e0;
 }
@@ -335,11 +352,11 @@ details.advanced { border-top: 1px solid var(--border); padding-top: 12px; margi
 .carts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .cart { display: flex; flex-direction: column; gap: 10px; min-height: 280px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); transition: border-color 0.15s, box-shadow 0.15s; }
 .cart.empty { border-style: dashed; justify-content: center; align-items: center; text-align: center; opacity: .75; }
-.cart.full { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), 0 0 20px rgba(168, 255, 0, 0.25); }
+.cart.full { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .cart .slot-no { font-family: ui-monospace, monospace; font-size: calc(11px * var(--text-scale)); letter-spacing: .06em; color: var(--primary); text-transform: uppercase; }
 .cart-name { font-family: var(--display); font-weight: 500; font-size: calc(18px * var(--text-scale)); line-height: 1.2; }
 .cart .fill { height: 10px; border-radius: 5px; background: var(--border); overflow: hidden; }
-.cart .fill > div { height: 100%; background: linear-gradient(90deg, #5a7a00, var(--primary)); transition: width .3s; }
+.cart .fill > div { height: 100%; background: var(--primary); transition: width .3s; }
 .cart-items { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
 .cart-item { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; }
 .cart-item a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
@@ -481,14 +498,19 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .preview-tab .pt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
 .preview-tab .pt-x { padding: 6px 8px 6px 2px; opacity: 0.7; }
 .pt-spacer { flex: 1; }
-.preview-body { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; justify-content: center; background: #2a2a2a; }
+.preview-body { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; justify-content: center; background: var(--surface-2); }
 .preview-img { max-width: 100%; height: auto; display: block; margin: 12px auto; background: #fff; }
 .preview-pdf { width: 100%; }
-.preview-pdf-status { padding: 10px 16px; color: #ddd; text-align: center; }
+.preview-pdf-status { padding: 10px 16px; color: var(--muted); text-align: center; }
 .preview-pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; }
 .preview-pdf-page { display: block; max-width: 100%; height: auto; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
 .preview-text { width: 100%; margin: 0; padding: 16px; white-space: pre-wrap; background: var(--surface); color: var(--text); font-size: calc(13px * var(--text-scale)); }
 .preview-other { padding: 30px; color: var(--text); background: var(--surface); width: 100%; height: 100%; }
+/* White pages, dimmed in the dark theme only (see --pic-dim). */
+.main img, .modal img { filter: var(--pic-dim); }
+.preview-img, .preview-pdf-page { filter: var(--pic-dim-open); }
+.preview-dock.true-colors .preview-img, .preview-dock.true-colors .preview-pdf-page { filter: none; }
+.preview-tabs .pt-colors { display: var(--pic-button); }
 @media (max-width: 760px) { .preview-dock { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; } }
 .thumb-btn { background: none; border: 0; padding: 0; cursor: zoom-in; font: inherit; color: inherit; }
 
@@ -498,8 +520,8 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 .choice span { display: flex; flex-direction: column; gap: 2px; }
 .choice.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
 .swatch { width: 36px; height: 36px; border-radius: 8px; flex: none; border: 1px solid var(--border); }
-.sw-system { background: linear-gradient(135deg, #1a1a1a 50%, #e8e8e0 50%); }
-.sw-dark { background: linear-gradient(135deg, #1a1a1a 60%, #a8ff00 60%); }
+.sw-system { background: linear-gradient(135deg, #1b1b19 50%, #e8e8e0 50%); }
+.sw-dark { background: linear-gradient(135deg, #1b1b19 60%, #9bb068 60%); }
 .sw-light { background: linear-gradient(135deg, #f0f0e8 60%, #7acc00 60%); }
 .sw-contrast { background: linear-gradient(135deg, #000 60%, #ffe600 60%); }
 .sw-paper { background: linear-gradient(135deg, #fbf6ea 60%, #1f6f6b 60%); }
@@ -517,7 +539,8 @@ span.chip.tag button { border: none; background: none; padding: 0 2px; color: in
 /* Analytics charts (#19). Series colours: the validated reference palette, slots 1-4, stepped for each surface.
    Dark steps on the dark and high-contrast themes; light steps on light and paper (the three paler light steps
    sit under 3:1 on the light surface, so every chart also has a hover read-out and a "Show as a table" view). */
-:root { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; }
+:root { --series-1: #5b8fd0; --series-2: #d0704a; --series-3: #3a9a80; --series-4: #c49a3c; } /* softened 2026-12-28 with the dark theme; still 4.5:1 on the cards */
+:root[data-theme="contrast"] { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; } }
 :root[data-theme="light"], :root[data-theme="paper"] { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; }
 .chart { margin: 0 0 18px; }

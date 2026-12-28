@@ -787,7 +787,7 @@ Each part is explained below. Many fields have a one-line plain explanation unde
 
 ### General
 
-- **Appearance.** A theme and a text size for the back office (Match my computer, Dark, Light, High contrast, Warm paper) and, separately, for the arcade (Classic neon, Clean, High contrast, Synthwave). Changes show straight away.
+- **Appearance.** A theme and a text size for the back office (Match my computer, Dark, Light, High contrast, Warm paper) and, separately, for the arcade (Classic neon, Clean, High contrast, Synthwave). Changes show straight away. **Dark** is made for a dark room: soft colors, nothing near white, and product pages (which are mostly white paper) shown dimmed. The files themselves never change. To judge a page's true colors, open it and press **Show real colors**. **Match my computer** uses Dark only while your computer is in dark mode.
 - **Shop.** Shop name (printed on every footer and in the license), time zone (when plans run), currency, this computer's name. **Save**.
 - **New product defaults.** What the New product form starts with: paper, orientation, black and white, design system, audience, license and which marketplaces get listings. You can still change any of it on each product.
 - **Behavior.** How many rows a list shows before **Load more** (25, 50 or 100).
