@@ -1,21 +1,21 @@
 {
-  "recordedAt": "2026-12-29T03:04:43.431Z",
+  "recordedAt": "2026-12-29T01:56:48.455Z",
   "platform": "linux",
   "nodeVersion": "v26.15.1",
-  "codeFingerprint": "968622116eec048d",
+  "codeFingerprint": "b59ccf2a8260873b",
   "typecheck": {
     "ok": true,
     "errorLines": []
   },
   "tests": {
-    "total": 570,
-    "passed": 566,
+    "total": 546,
+    "passed": 542,
     "failed": 0,
     "skipped": 4,
     "todo": 0,
     "cancelled": 0,
-    "durationMs": 1444915,
-    "files": 88
+    "durationMs": 1573493,
+    "files": 87
   },
   "failures": []
 }
