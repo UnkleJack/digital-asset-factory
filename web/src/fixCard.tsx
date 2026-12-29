@@ -7,6 +7,7 @@ import { usePreviews } from './previews.tsx';
 import { SavedBoxes, type SavedBox } from './reviewBoxes.tsx';
 import { StartOverWindow } from './startOver.tsx';
 import { regenerateLabel, regenerateReworkItem } from './regenerate.ts';
+import { useRemakeSettings } from './remakeSettings.tsx';
 import { explain, type Fix, type Kickback, type Problem } from './kickback.ts';
 
 /*
@@ -101,6 +102,7 @@ function RemakeBox({ item, onDone }: { item: FixItem; onDone: () => void }) {
   const { openPreview } = usePreviews();
   const [notes, setNotes] = useState([item.startedOver ? '' : item.notes, ...item.myNotes.map((n) => n.notes)].filter(Boolean).join('\n'));
   const busy = item.latest?.status === 'in_progress';
+  const settings = useRemakeSettings(item.versionId, notes);
   return (
     <div className="workbench">
       <div className="wb-pages">
@@ -116,8 +118,9 @@ function RemakeBox({ item, onDone }: { item: FixItem; onDone: () => void }) {
         <label className="f">What should change? <span className="field-help">Say which part and what's wrong with it. Any boxes you drew go along too. Leave it empty for a fresh try.</span>
           <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} />
         </label>
+        {settings.box}
         <div className="row">
-          <ActionButton className="primary" disabled={busy} onClick={async () => { toast((await advise((anyway) => regenerateReworkItem(item.versionId, notes, anyway), 'Remake it anyway')).message); onDone(); }}>{regenerateLabel(notes)}</ActionButton>
+          <ActionButton className="primary" disabled={busy} onClick={async () => { toast((await advise((anyway) => regenerateReworkItem(item.versionId, notes, anyway, settings.params), 'Remake it anyway')).message); onDone(); }}>{regenerateLabel(notes)}</ActionButton>
           <Link className="btn" to={`/products/${item.productId}?open=variation`} title="Makes a separate product based on this one. This one stays as it is.">Make a variation instead</Link>
         </div>
         <p className="small muted" style={{ margin: 0 }}><b>What happens next:</b> a new version is made, checked, and waits for you in Review. When you approve it, this card clears by itself.</p>

@@ -51,6 +51,7 @@ export function checkHelp(code: string): CheckHelp | undefined {
 
 /** One line under a settings field, by its path (part.key or part.group.key). */
 export const FIELD_HINTS: Record<string, string> = {
+  'generation.nvidia.thinking': 'NVIDIA\'s Nemotron models think before they answer, and you wait while they do. "On" is NVIDIA\'s normal. "Low" and "Off" should be faster, but may write worse. Try Compare thinking (AI providers and keys, on this tab) before you change it. Other models ignore this.',
   'generation.quickChecks.checkProvider': 'Which AI does the quick checks: the reason check on your review notes and "Help me with this" on QA warnings. "Same as the main text AI" uses your normal first choice and backups. Pick another one to try it first; a paid one (Anthropic) is used here even with paid backups off.',
   'generation.quickChecks.checkModel': 'The model for the AI picked above, for example claude-haiku-5-5 for Anthropic (fast and very cheap). Leave empty to use that provider\'s own model setting.',
   'generation.quickChecks.timeoutSeconds': 'The longest you wait on one quick check, in seconds (10 to 300), across every AI it tries. Past it, a review note waits in the queue and is checked again in a minute.',

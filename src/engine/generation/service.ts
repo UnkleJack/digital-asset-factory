@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { z } from 'zod';
 import type { AppContext } from '../../app/context.ts';
 import type { ProductTypeDefinition, TypeContext, ArtworkItem, ImageGenerator } from '../producttypes/types.ts';
@@ -5,7 +7,7 @@ import { briefClause } from '../producttypes/types.ts';
 import { CONTENT_LIBRARY_REVISION } from '../producttypes/library.ts';
 import { learningBrief } from './learning.ts';
 import { styleExamplesBrief } from '../references/examples.ts';
-import { estimateTextCostUsd, estimateImageCostUsd, type Usage, type AiTextProviderId, type QuickLane } from './providers.ts';
+import { estimateTextCostUsd, estimateImageCostUsd, type Usage, type AiTextProviderId, type QuickLane, type StructuredRequest, type ThinkingLevel } from './providers.ts';
 import { AppError, ProviderError, errorMessage, permanent } from '../../core/errors.ts';
 import { newId } from '../../core/ids.ts';
 import { seededRandom, sha256 } from '../../core/hash.ts';
@@ -89,7 +91,7 @@ export function quickLane(app: AppContext, now = Date.now()): QuickLane {
 /** The token limit a short call is asked again with after its answer was cut off at its own small limit. */
 export const CUT_OFF_RETRY_TOKENS = 4096;
 
-export async function structuredCall<T>(app: AppContext, req: { purpose: string; schema: z.ZodType<T>; system: string; prompt: string; maxTokens?: number; trace: CallTrace; noBrief?: boolean; quick?: boolean }): Promise<{ data: T; provenance: Provenance }> {
+export async function structuredCall<T>(app: AppContext, req: { purpose: string; schema: z.ZodType<T>; system: string; prompt: string; maxTokens?: number; trace: CallTrace; noBrief?: boolean; quick?: boolean; thinking?: ThinkingLevel; only?: StructuredRequest<T>['only'] }): Promise<{ data: T; provenance: Provenance; reply: { thinkingRefused: boolean; thought: boolean } }> {
   const g = app.settings.get('generation');
   if (app.settings.get('general').aiPaused) throw new ProviderError(g.textProvider, 'unconfigured', 'AI is paused (Settings → General → Master switches). Turn it back on to use this.');
   const provider = app.providers.text;
@@ -105,7 +107,7 @@ export async function structuredCall<T>(app: AppContext, req: { purpose: string;
   let lastErr: unknown = null;
   // One deadline for the whole quick check, re-asks after a bad answer included: it's the owner's wait.
   const quick = req.quick ? quickLane(app) : undefined;
-  const runSettings = (attempt: number) => ({ effort: quick ? 'low' : g.anthropic.effort, maxTokens, attempt, ...(quick ? { quick: { timeoutSeconds: g.quickChecks.timeoutSeconds, first: quick.first ?? 'main', model: quick.model ?? '' } } : {}) });
+  const runSettings = (attempt: number) => ({ effort: quick ? 'low' : g.anthropic.effort, maxTokens, attempt, thinking: req.thinking ?? g.nvidia.thinking, ...(quick ? { quick: { timeoutSeconds: g.quickChecks.timeoutSeconds, first: quick.first ?? 'main', model: quick.model ?? '' } } : {}) });
   // Price the call at the dearest model it could land on: a backup provider may answer it.
   const models = req.trace.budget ? ((await provider.candidateModels?.()) ?? [provider.model()]) : [];
   for (let attempt = 0; attempt <= g.invalidOutputRetries; attempt++) {
@@ -116,15 +118,15 @@ export async function structuredCall<T>(app: AppContext, req: { purpose: string;
     }
     const startedAt = new Date().toISOString();
     try {
-      const res = await provider.generateStructured({ schema: req.schema, system: req.system, prompt: req.prompt, maxTokens, ...(quick ? { quick } : {}) });
+      const res = await provider.generateStructured({ schema: req.schema, system: req.system, prompt: req.prompt, maxTokens, ...(quick ? { quick } : {}), ...(req.thinking ? { thinking: req.thinking } : {}), ...(req.only ? { only: req.only } : {}) });
       const cost = estimateTextCostUsd(res.model, res.usage.inputTokens, res.usage.outputTokens, g.textPrices);
       req.trace.budget?.record(cost.usd);
       const servedBy = res.provider ?? provider.id;
       runIds.push(recordRun(app, { trace: req.trace, purpose: req.purpose, provider: servedBy, model: res.model, promptHash, settings: runSettings(attempt), usage: res.usage, costUsd: cost.usd, costBasis: cost.basis, status: 'succeeded', startedAt }));
-      return { data: res.data, provenance: { generator: servedBy as AiTextProviderId, model: res.model, promptHash, generationRunIds: runIds, servedByFallback: res.servedByFallback } };
+      return { data: res.data, provenance: { generator: servedBy as AiTextProviderId, model: res.model, promptHash, generationRunIds: runIds, servedByFallback: res.servedByFallback }, reply: { thinkingRefused: !!res.thinkingRefused, thought: !!res.thought } };
     } catch (err) {
       lastErr = err;
-      runIds.push(recordRun(app, { trace: req.trace, purpose: req.purpose, provider: provider.id, model: provider.model(), promptHash, settings: runSettings(attempt), usage: null, costUsd: null, costBasis: 'unknown', status: 'failed', error: errorMessage(err), startedAt }));
+      runIds.push(recordRun(app, { trace: req.trace, purpose: req.purpose, provider: req.only?.provider ?? provider.id, model: req.only?.model ?? provider.model(), promptHash, settings: runSettings(attempt), usage: null, costUsd: null, costBasis: 'unknown', status: 'failed', error: errorMessage(err), startedAt }));
       if (!(err instanceof ProviderError) || err.kind !== 'invalid_output') throw err;
       // Cut off at the token limit: asking again with the same limit fails the same way (a thinking model such as
       // NVIDIA's Nemotron Ultra spends a 300-token reason check on thinking every time; 442 cut-offs in the
@@ -146,7 +148,12 @@ export async function generateContent(app: AppContext, def: ProductTypeDefinitio
   const mode = await textMode(app);
   if (mode.mode === 'deterministic') return deterministic(mode.reason);
   const p = def.contentPrompt(ctx);
-  const { data, provenance } = await structuredCall(app, { purpose: `content:${def.id}`, schema: def.contentSchema, system: p.system, prompt: p.user + briefClause(ctx.brief), maxTokens: p.maxTokens, trace });
+  // Words that don't fit this product's settings (six scenes for a ten-page set) count as a bad answer, so the AI is asked again.
+  const schema = def.contentProblem ? def.contentSchema.superRefine((c, issue) => {
+    const problem = def.contentProblem!(ctx, c);
+    if (problem) issue.addIssue({ code: 'custom', message: problem });
+  }) : def.contentSchema;
+  const { data, provenance } = await structuredCall(app, { purpose: `content:${def.id}`, schema, system: p.system, prompt: p.user + briefClause(ctx.brief), maxTokens: p.maxTokens, trace });
   return { content: data, provenance };
 }
 
@@ -162,11 +169,12 @@ export async function imageGeneratorFor(app: AppContext, trace: CallTrace): Prom
     const startedAt = new Date().toISOString();
     const promptHash = sha256(prompt);
     try {
-      const res = await provider.generateImage({ prompt, size: opts.size });
+      const res = await provider.generateImage({ prompt, size: opts.size, ...(opts.reworded && { reworded: opts.reworded }) });
       trace.budget?.record(est.usd);
       const servedBy = res.provider ?? provider.id;
-      const runId = recordRun(app, { trace, purpose: 'artwork', provider: servedBy, model: res.model, promptHash, settings: { size: opts.size, quality: g.openai.quality }, usage: res.usage, costUsd: est.usd, costBasis: est.basis, status: 'succeeded', startedAt });
-      return { png: res.png, widthPx: res.widthPx, heightPx: res.heightPx, provenance: { generator: servedBy, provider: servedBy, model: res.model, promptHash, generationRunId: runId } };
+      const usedHash = res.reworded && opts.reworded ? sha256(opts.reworded) : promptHash;
+      const runId = recordRun(app, { trace, purpose: 'artwork', provider: servedBy, model: res.model, promptHash: usedHash, settings: { size: opts.size, quality: g.openai.quality }, usage: res.usage, costUsd: est.usd, costBasis: est.basis, status: 'succeeded', startedAt });
+      return { ...(await asPng(app, res)), provenance: { generator: servedBy, provider: servedBy, model: res.model, promptHash: usedHash, generationRunId: runId, ...(res.reworded && { prompt: opts.reworded }) } };
     } catch (err) {
       recordRun(app, { trace, purpose: 'artwork', provider: provider.id, model: provider.model(), promptHash, settings: { size: opts.size }, usage: null, costUsd: null, costBasis: 'unknown', status: 'failed', error: errorMessage(err), startedAt });
       throw err;
@@ -174,9 +182,70 @@ export async function imageGeneratorFor(app: AppContext, trace: CallTrace): Prom
   };
 }
 
+/**
+ * A picture as a real PNG. Cloudflare and Pollinations send JPEG, which used to be saved and sold as "coloring-01.png":
+ * the page looked right, but the PNG files the listing promises weren't PNG.
+ */
+async function asPng(app: AppContext, res: { png: Buffer; widthPx: number; heightPx: number }): Promise<{ png: Buffer; widthPx: number; heightPx: number }> {
+  const b = res.png;
+  if (b.length > 8 && b.readUInt32BE(0) === 0x89504e47) return { png: b, widthPx: res.widthPx, heightPx: res.heightPx };
+  const mime = b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp' : 'image/png';
+  return app.renderer.toPng(b, mime);
+}
+
+const KEPT_PICTURES = 'pictures-in-progress';
+
+/** Where a version's finished pictures wait while the rest of its set is being made. */
+export const keptPicturesDir = (app: AppContext, versionId: string) => join(app.paths.dataDir, KEPT_PICTURES, versionId);
+
+/** Called once a set is complete and saved with the product. */
+export function clearKeptPictures(app: AppContext, versionId: string): void {
+  rmSync(keptPicturesDir(app, versionId), { recursive: true, force: true });
+}
+
+/** Pictures kept for versions that will never be finished: replaced, rejected or gone. */
+function sweepKeptPictures(app: AppContext): void {
+  const root = join(app.paths.dataDir, KEPT_PICTURES);
+  if (!existsSync(root)) return;
+  for (const id of readdirSync(root)) {
+    const status = app.db.value<string>('SELECT status FROM product_versions WHERE id = ?', id);
+    if (status !== 'in_progress' && status !== 'failed') rmSync(join(root, id), { recursive: true, force: true });
+  }
+}
+
+/**
+ * Keeps each picture as soon as it is made, so a set that stops part way (the day's free pictures ran out, one scene was
+ * turned down) goes on from there. Before, every finished picture was made again and used up the allowance twice.
+ */
+function keepingPictures(app: AppContext, versionId: string, make: ImageGenerator): ImageGenerator {
+  const dir = keptPicturesDir(app, versionId);
+  const asked = new Map<string, number>();
+  return async (prompt, opts) => {
+    const key = sha256(`${opts.size}\n${prompt}`);
+    const nth = (asked.get(key) ?? 0) + 1; // the same words twice in a set are two pictures
+    asked.set(key, nth);
+    const file = join(dir, `${key}-${nth}`);
+    if (existsSync(`${file}.json`)) {
+      try {
+        const kept = JSON.parse(readFileSync(`${file}.json`, 'utf8')) as { widthPx: number; heightPx: number; provenance: Record<string, unknown> };
+        return { ...kept, png: readFileSync(`${file}.png`) };
+      } catch {
+        // Not readable (the Mac switched off mid-write): make it again.
+      }
+    }
+    const img = await make(prompt, opts);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${file}.png`, img.png);
+    writeFileSync(`${file}.json`, JSON.stringify({ widthPx: img.widthPx, heightPx: img.heightPx, provenance: img.provenance }));
+    return img;
+  };
+}
+
 export async function generateArtwork(app: AppContext, def: ProductTypeDefinition, ctx: TypeContext<unknown>, content: unknown, trace: CallTrace): Promise<ArtworkItem[]> {
   if (!def.generateArtwork) return [];
-  const imageGen = def.artwork === 'ai-image' ? await imageGeneratorFor(app, trace) : null;
+  const make = def.artwork === 'ai-image' ? await imageGeneratorFor(app, trace) : null;
+  if (make) sweepKeptPictures(app);
+  const imageGen = make && trace.versionId ? keepingPictures(app, trace.versionId, make) : make;
   try {
     return await def.generateArtwork(ctx, content, seededRandom(ctx.seed ^ 0x5bd1e995), imageGen);
   } catch (err) {

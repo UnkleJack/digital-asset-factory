@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
-import { ProviderError } from '../../core/errors.ts';
+import { ONE_PICTURE_KINDS, ProviderError } from '../../core/errors.ts';
 import type { Settings } from '../../config/settings.ts';
 import type { SecretName } from '../../config/secrets.ts';
 import { clockTime, type Pacer } from './pacing.ts';
@@ -19,6 +19,26 @@ export interface StructuredRequest<T> {
   maxTokens?: number;
   /** Set for quick checks (Settings → Generation → Quick checks). Unset for every other call. */
   quick?: QuickLane;
+  /** How much an NVIDIA Nemotron model thinks first. Unset: Settings → Generation → NVIDIA → Thinking. */
+  thinking?: ThinkingLevel;
+  /** Ask exactly this provider and model, with no backups and no second wait after a timeout (the thinking comparison). */
+  only?: { provider: AiTextProviderId; model: string };
+  /** Set by the router: another free provider is ready, so a timeout moves on instead of waiting on this one again. */
+  hasBackup?: boolean;
+}
+
+export type ThinkingLevel = 'on' | 'low' | 'off';
+
+/**
+ * Nemotron models think before they answer unless told not to. NVIDIA's model pages give the switch as
+ * `chat_template_kwargs` (read 2026-12-29): enable_thinking on every one, with medium_effort for less thinking on
+ * Ultra and Nemotron 3.5, and low_effort on Nemotron 3 Super. 'on' sends nothing, which is how the app always
+ * called them. Other models are left alone: they don't know these names.
+ */
+export function thinkingParams(model: string, level: ThinkingLevel): Record<string, unknown> {
+  if (level === 'on' || !/nemotron/i.test(model)) return {};
+  if (level === 'off') return { chat_template_kwargs: { enable_thinking: false } };
+  return { chat_template_kwargs: { enable_thinking: true, [/nemotron-3-super/i.test(model) ? 'low_effort' : 'medium_effort']: true } };
 }
 
 /**
@@ -57,6 +77,10 @@ export interface StructuredResult<T> {
   servedByFallback: boolean;
   /** Which provider answered, when a router picked one of several. */
   provider?: string;
+  /** The provider refused the thinking setting, so the answer was made without it. */
+  thinkingRefused?: boolean;
+  /** The reply carried a thinking trace. */
+  thought?: boolean;
 }
 
 export interface TextProvider {
@@ -67,6 +91,8 @@ export interface TextProvider {
   candidateModels?(): Promise<string[]>;
   /** A routed provider: does this one provider have a key, whether or not it is in the chain? */
   isProviderConfigured?(id: AiTextProviderId): Promise<boolean>;
+  /** Epoch ms until which every model here is resting after a timeout, or null when at least one can be asked. */
+  restingUntil?(): number | null;
   generateStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>>;
 }
 
@@ -80,13 +106,16 @@ export interface ImageResult {
   servedByFallback?: boolean;
   /** Cloudflare only: the Neurons it charged for this picture, from its `cf-ai-neurons` reply header. */
   neurons?: number;
+  /** The first words were turned down and this picture came from `reworded`. */
+  reworded?: boolean;
 }
 
 export interface ImageProvider {
   readonly id: string;
   isConfigured(): Promise<boolean>;
   model(): string;
-  generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult>;
+  /** `reworded` is only used by RoutedImageProvider, when the first words are turned down. */
+  generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape'; reworded?: string }): Promise<ImageResult>;
 }
 
 const FALLBACK_MODELS = new Set(['claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5']);
@@ -209,6 +238,8 @@ export interface OpenAICompatibleConfig {
   baseUrl: string;
   timeoutMs: number;
   maxRetries: number;
+  /** NVIDIA only. */
+  thinking?: ThinkingLevel;
 }
 
 /**
@@ -260,27 +291,84 @@ export class OpenAICompatibleTextProvider implements TextProvider {
     // Quick checks: one try at one model (the checks model when this provider was picked for checks), cut to
     // the time left. Moving on to the next provider is the retry.
     const cfg = q ? { ...this.cfg(), maxRetries: 0, timeoutMs: Math.min(this.cfg().timeoutMs, quickTimeLeft(this.id, q)) } : this.cfg();
-    const models = q ? [(q.first === this.id && q.model) || cfg.model] : this.models();
+    const wanted = q ? (q.first === this.id && q.model) || cfg.model : req.only ? req.only.model : cfg.model;
+    const models = q ? [this.standIn(wanted)] : req.only ? [wanted] : this.awakeModels();
     let lastErr: ProviderError | null = null;
     for (let i = 0; i < models.length; i++) {
       const model = models[i]!;
       try {
         const res = await this.withRetries(key, { ...cfg, model }, req, i < models.length - 1);
-        return i > 0 ? { ...res, servedByFallback: true } : res;
+        // A short quick check getting through says nothing about long answers, so only a normal call ends a rest.
+        if (!q && !req.only) this.resting.delete(model);
+        return model !== wanted ? { ...res, servedByFallback: true } : res;
       } catch (err) {
         lastErr = err instanceof ProviderError ? err : new ProviderError(this.id, 'server', String(err), err);
+        if (lastErr.kind === 'timeout' && !q && !req.only) this.rest(model);
         // The provider says this model is gone. Before giving up on the provider, try the model the app
         // currently ships as this provider's default, once: a saved setting can be older than the code.
-        const current = this.defaultModel?.();
+        const current = req.only ? undefined : this.defaultModel?.();
         if (isModelGone(lastErr) && current && !models.includes(current)) {
-          models.push(current);
+          // Straight after the missing one, ahead of the backups: on 2026-12-26 it stood behind a backup that hung,
+          // so every answer cost 3 extra minutes.
+          models.splice(i + 1, 0, current);
           this.onRetiredModel(model, current, lastErr);
         }
+        if (isModelGone(lastErr) && !req.only) this.rest(model, true);
         if (i === models.length - 1 || !shouldTryNextModel(lastErr)) break;
         this.onModelFallback(model, lastErr);
       }
     }
     throw lastErr!;
+  }
+
+  /**
+   * Models to leave alone for a while, and until when. Without this every call ran into the same trouble again:
+   * on 2026-12-20 and 21 about 12 minutes each (4 tries of 3 minutes), and on 2026-12-26 about 3 minutes each,
+   * because the main model answered "not found" and the first backup then hung. `gone`: the provider said "not
+   * found", so the app's current default stands in for it. Kept in memory only, and tried again after the rest:
+   * a model can come back.
+   */
+  private resting = new Map<string, { until: number; gone: boolean }>();
+  /** Minutes a model rests after a timeout or a "not found". 0: never. The app sets it to Settings → Generation → pacing → cooldown. */
+  restMinutes: () => number = () => 0;
+  /** Called when a model starts resting. */
+  onRest: (model: string, untilMs: number, why: 'hung' | 'gone') => void = () => {};
+
+  private rest(model: string, gone = false): void {
+    const mins = this.restMinutes();
+    if (!(mins > 0)) return;
+    const until = Date.now() + mins * 60_000;
+    this.resting.set(model, { until, gone });
+    this.onRest(model, until, gone ? 'gone' : 'hung');
+  }
+
+  private restOf(model: string): { until: number; gone: boolean } | null {
+    const r = this.resting.get(model);
+    return r && r.until > Date.now() ? r : null;
+  }
+
+  /** The app's current default in place of a model the provider lately said it doesn't have, otherwise the model itself. */
+  private standIn(model: string): string {
+    return (this.restOf(model)?.gone && this.defaultModel?.()) || model;
+  }
+
+  /** The owner's models in order, with the stand-in for any that is missing. */
+  private lineUp(): string[] {
+    const own = this.models();
+    return [...new Set(own.map((m) => { const s = this.standIn(m); return s !== m && own.includes(s) ? m : s; }))];
+  }
+
+  /** The models worth asking now, in order. When all of them are resting, all of them: better a slow try than none. */
+  private awakeModels(): string[] {
+    const all = this.lineUp();
+    const awake = all.filter((m) => !this.restOf(m));
+    return awake.length ? awake : all;
+  }
+
+  /** When every model here is resting: the time the first one is back. Otherwise null. */
+  restingUntil(): number | null {
+    const rests = this.lineUp().map((m) => this.restOf(m)?.until ?? 0);
+    return rests.every((t) => t > 0) ? Math.min(...rests) : null;
   }
 
   /** The app's current default model for this provider, tried once when a saved model turns out to be retired. */
@@ -292,15 +380,30 @@ export class OpenAICompatibleTextProvider implements TextProvider {
   /** Called when the provider says a saved model no longer exists and the current default is tried instead. */
   onRetiredModel: (model: string, replacement: string, err: ProviderError) => void = () => {};
 
-  /** `hasNextModel`: a backup model is waiting, so a timeout moves on to it instead of waiting on this model again. */
+  /**
+   * `hasNextModel`: a backup model is waiting, so a timeout moves on to it instead of waiting on this model again.
+   * The same goes when another provider is ready (req.hasBackup): asking a model that just hung for its full time
+   * limit again, up to four times over, held the backups up for 12 minutes.
+   */
   private async withRetries<T>(key: string, cfg: OpenAICompatibleConfig, req: StructuredRequest<T>, hasNextModel = false): Promise<StructuredResult<T>> {
     let lastErr: ProviderError | null = null;
     let jsonMode = true;
+    const thinking = this.id === 'nvidia' ? thinkingParams(cfg.model, req.thinking ?? cfg.thinking ?? 'on') : {};
+    let sendThinking = Object.keys(thinking).length > 0;
+    let thinkingRefused = false;
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
       if (attempt > 0) await this.sleep(Math.min(20_000, 500 * 2 ** attempt));
       try {
-        return await this.once(key, cfg, req, jsonMode);
+        const res = await this.once(key, cfg, req, jsonMode, sendThinking ? thinking : {});
+        return thinkingRefused ? { ...res, thinkingRefused } : res;
       } catch (err) {
+        // The thinking switch is an extra some models may refuse. Ask again without it rather than fail the work.
+        if (sendThinking && err instanceof ProviderError && err.kind === 'bad_request' && /chat_template|enable_thinking|(low|medium)_effort|extra (inputs|fields)/i.test(err.message)) {
+          sendThinking = false;
+          thinkingRefused = true;
+          attempt--;
+          continue;
+        }
         // Some models served by these providers reject JSON mode outright. The schema is in the
         // prompt anyway, so turn it off and ask again (once; this does not use up a retry).
         if (jsonMode && err instanceof ProviderError && err.kind === 'bad_request' && /response_format|json_object|json mode/i.test(err.message)) {
@@ -310,16 +413,17 @@ export class OpenAICompatibleTextProvider implements TextProvider {
         }
         lastErr = err instanceof ProviderError ? err : new ProviderError(this.id, 'server', String(err), err);
         if (lastErr.errorClass !== 'transient' || lastErr.kind === 'invalid_output') break;
-        if (lastErr.kind === 'timeout' && hasNextModel) break;
+        if (lastErr.kind === 'timeout' && (hasNextModel || req.hasBackup || req.only)) break;
       }
     }
     throw lastErr!;
   }
 
-  private async once<T>(key: string, cfg: OpenAICompatibleConfig, req: StructuredRequest<T>, jsonMode: boolean): Promise<StructuredResult<T>> {
+  private async once<T>(key: string, cfg: OpenAICompatibleConfig, req: StructuredRequest<T>, jsonMode: boolean, extra: Record<string, unknown> = {}): Promise<StructuredResult<T>> {
     const jsonSchema = z.toJSONSchema(req.schema as z.ZodType, { io: 'input', unrepresentable: 'any' });
     const system = `${req.system}\n\nRespond with ONLY one JSON object (no markdown code fences, no commentary before or after) that strictly matches this JSON Schema:\n${JSON.stringify(jsonSchema)}`;
     let res: Response;
+    let text: string;
     try {
       res = await fetch(`${cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
@@ -330,16 +434,19 @@ export class OpenAICompatibleTextProvider implements TextProvider {
           max_tokens: req.maxTokens,
           ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
           temperature: 0.7,
+          ...extra,
         }),
         signal: AbortSignal.timeout(cfg.timeoutMs),
       });
+      // Read inside the same try: the time limit can also run out after the headers arrive, and that used to be
+      // filed as a server error, which asks the same stuck model again.
+      text = await res.text();
     } catch (err) {
       const name = (err as Error)?.name;
       if (name === 'TimeoutError' || name === 'AbortError') throw new ProviderError(this.id, 'timeout', 'The request timed out.', err);
       throw new ProviderError(this.id, 'connection', 'Could not reach the API (offline, blocked network, or wrong base URL).', err);
     }
-    const text = await res.text();
-    let body: { choices?: { message?: { content?: string }; finish_reason?: string }[]; error?: { message?: string } | string; usage?: { prompt_tokens?: number; completion_tokens?: number }; model?: string } = {};
+    let body: { choices?: { message?: { content?: string; reasoning_content?: string | null; reasoning?: string | null }; finish_reason?: string }[]; error?: { message?: string } | string; usage?: { prompt_tokens?: number; completion_tokens?: number }; model?: string } = {};
     try {
       body = text ? JSON.parse(text) : {};
     } catch {
@@ -373,6 +480,7 @@ export class OpenAICompatibleTextProvider implements TextProvider {
       usage: { inputTokens: body.usage?.prompt_tokens ?? null, outputTokens: body.usage?.completion_tokens ?? null, images: null },
       model: body.model || cfg.model,
       servedByFallback: false,
+      ...((choice?.message?.reasoning_content || choice?.message?.reasoning) ? { thought: true } : {}),
     };
   }
 }
@@ -559,8 +667,28 @@ export class RoutedTextProvider implements TextProvider {
     let tried = 0;
     const failures: { id: string; err: unknown }[] = [];
     const q = req.quick;
-    for (const p of this.chain(q?.first)) {
-      if (!(await p.isConfigured())) continue;
+    if (req.only) {
+      const p = this.providers[req.only.provider];
+      if (!p || !(await p.isConfigured())) throw new ProviderError(req.only.provider, 'unconfigured', `No ${providerLabel(req.only.provider)} API key is configured (Settings → AI).`);
+      const held = this.pacer?.blocked(p.id);
+      if (held) throw this.skipped(p.id, held);
+      await this.pacer?.wait(p.id);
+      try {
+        return { ...(await p.generateStructured(req)), provider: p.id };
+      } catch (err) {
+        if (err instanceof ProviderError && err.kind === 'rate_limit') this.pacer?.rateLimited(p.id);
+        throw err;
+      }
+    }
+    const ready: TextProvider[] = [];
+    for (const p of this.chain(q?.first)) if (await p.isConfigured()) ready.push(p);
+    // A provider whose models all hung lately goes to the back of the line while a free one is ready, and is
+    // still asked if those fail. A paid provider is never a reason to hurry past a free one.
+    const free = (p: TextProvider) => !(PAID_TEXT_PROVIDERS as readonly string[]).includes(p.id) && !this.pacer?.blocked(p.id);
+    const resting = q ? [] : ready.filter((p) => p.restingUntil?.());
+    const awake = ready.filter((p) => !resting.includes(p));
+    const line = resting.length && awake.some(free) ? [...awake.filter((p) => free(p)), ...resting, ...awake.filter((p) => !free(p))] : ready;
+    for (const [i, p] of line.entries()) {
       tried++;
       if (q && q.deadline - Date.now() < 1000) {
         // Out of time: stop here rather than start another provider the owner would have to wait on.
@@ -577,7 +705,8 @@ export class RoutedTextProvider implements TextProvider {
       }
       try {
         await this.pacer?.wait(p.id);
-        const res = await p.generateStructured(req);
+        const hasBackup = !q && line.slice(i + 1).some((n) => free(n) && !n.restingUntil?.());
+        const res = await p.generateStructured(hasBackup ? { ...req, hasBackup } : req);
         const intended = (q?.first && this.providers[q.first]) || this.active();
         return { ...res, provider: res.provider ?? p.id, servedByFallback: res.servedByFallback || p !== intended };
       } catch (err) {
@@ -1699,7 +1828,7 @@ export class RoutedImageProvider implements ImageProvider {
     return false;
   }
 
-  async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
+  async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape'; reworded?: string }): Promise<ImageResult> {
     let lastErr: unknown = null;
     let tried = 0;
     const failures: { id: string; err: unknown }[] = [];
@@ -1717,10 +1846,9 @@ export class RoutedImageProvider implements ImageProvider {
         continue;
       }
       try {
-        const res = await p.generateImage(req);
+        const res = await this.askTwice(p, req);
         return { ...res, provider: res.provider ?? p.id, servedByFallback: res.servedByFallback || p !== this.active() };
       } catch (err) {
-        if (err instanceof ProviderError && err.kind === 'invalid_output') throw err;
         if (err instanceof ProviderError && err.dailyCap) {
           this.pacer?.capped(p.id, err);
           if (this.waitAtDailyCap(p.id)) throw err;
@@ -1735,6 +1863,23 @@ export class RoutedImageProvider implements ImageProvider {
     if (failures.length > 1) throw allProvidersFailed(failures, lastErr);
     if (lastErr) throw lastErr;
     throw new ProviderError(this.activeId(), 'unconfigured', tried ? 'No image provider answered.' : 'No AI image provider is configured (Settings → AI).');
+  }
+
+  /**
+   * A free provider that turns one picture down, or sends back something that isn't a picture, is asked once more before
+   * a backup is, in other words when it turned the first ones down. Seen live 2026-12-29: Cloudflare's filter called "a
+   * symmetrical mandala made of flower petals" NSFW once, and drew it from the same words the next three times. The backup may be the one that stamps its name on pictures. Paid
+   * providers aren't asked twice, since they may charge for both.
+   */
+  private async askTwice(p: ImageProvider, req: { prompt: string; size: 'portrait' | 'square' | 'landscape'; reworded?: string }): Promise<ImageResult> {
+    const { reworded, ...first } = req;
+    try {
+      return await p.generateImage(first);
+    } catch (err) {
+      if (!(err instanceof ProviderError) || !ONE_PICTURE_KINDS.has(err.kind) || (PAID_IMAGE_PROVIDERS as readonly string[]).includes(p.id)) throw err;
+      if (err.kind === 'invalid_output' || !reworded) return p.generateImage(first);
+      return { ...(await p.generateImage({ ...first, prompt: reworded })), reworded: true };
+    }
   }
 
   chain(): ImageProvider[] {

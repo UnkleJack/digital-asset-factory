@@ -2,6 +2,7 @@ import type { AppContext } from '../../app/context.ts';
 import { fixEarlierVersions } from './workbench.ts';
 import { getProduct, getVersion, listingsForVersion, updateVersion, nameOf } from '../../db/repos.ts';
 import { productType } from '../producttypes/registry.ts';
+import { remakeChanges } from './remakeSettings.ts';
 import { json } from '../../db/sqlite.ts';
 import { MARKETPLACE_LABELS, type Marketplace } from '../../core/marketplaces.ts';
 import { createVersion } from '../specification/service.ts';
@@ -98,7 +99,7 @@ const notApprovable = (status: string) => ({
 /** Listing fields as the owner says them. */
 const FIELD_WORDS: Record<string, string> = { title: 'the title', description: 'the description', tags: 'the tags', price: 'the price', images: 'the pictures', files: 'the files' };
 
-type DecideInput = { decision: Decision; marketplaces?: string[]; notes?: string; acceptWarnings?: boolean; warningNote?: string; boxIds?: string[] };
+type DecideInput = { decision: Decision; marketplaces?: string[]; notes?: string; acceptWarnings?: boolean; warningNote?: string; boxIds?: string[]; /** Settings changed next to a Send back note (page count, detail...). */ params?: Record<string, unknown> };
 
 /** Any decision ends a "Hold for research" or a "Set aside" on the item. If the decision is refused, both stay. */
 export function decide(app: AppContext, itemId: string, input: DecideInput, actor: AuditActor = 'user'): { decisionIds: string[]; newVersionId?: string } {
@@ -182,8 +183,8 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
   const next = input.decision === 'revision_requested'
     // Seed-drawn kinds (mandala, maze, patterns...): the notes only reach the listing, so keeping the seed would draw the
     // same pages again. Roll new ones, like Redo with a note (owner, 2026-12-09).
-    ? createVersion(app, { origin: 'revision', fromVersionId: version.id, revisionNotes: withBoxes, changeNote: 'Returned for revision', ...(!productType(getProduct(app.db, version.product_id).product_type).aiContent && { specChanges: { newSeed: true } }) }, actor)
-    : createVersion(app, { origin: 'regenerate', fromVersionId: version.id, changeNote: withBoxes || 'Regenerated', specChanges: { newSeed: true } }, actor);
+    ? createVersion(app, { origin: 'revision', fromVersionId: version.id, revisionNotes: withBoxes, changeNote: 'Returned for revision', ...remakeChanges(!productType(getProduct(app.db, version.product_id).product_type).aiContent, input.params) }, actor)
+    : createVersion(app, { origin: 'regenerate', fromVersionId: version.id, changeNote: withBoxes || 'Regenerated', ...remakeChanges(true, input.params) }, actor);
   startPipeline(app, next.id, { marketplaces: markets });
   for (const b of new Set([item.batch_id, ...batchesContaining(app, version.id)])) addToBatch(app, b, next.id);
   return { decisionIds: [id], newVersionId: next.id };

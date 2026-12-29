@@ -134,6 +134,8 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
       const compatText = (id: Exclude<AiTextProviderId, 'anthropic'>) => {
         const p = new OpenAICompatibleTextProvider(id, () => secrets.get(TEXT_PROVIDER_META[id].secretName), () => settings.get('generation')[id]);
         p.onModelFallback = (model, err) => log.warn('Text model failed; trying the next model at the same provider', { provider: id, model, err: err.message });
+        p.restMinutes = () => (opts.pacing === false ? 0 : settings.get('generation').pacing.cooldownMinutes);
+        p.onRest = (model, until, why) => log.warn(why === 'gone' ? 'The provider says this text model is not there; skipping it for a while' : 'Text model hung for its full time limit; skipping it for a while', { provider: id, model, until: new Date(until).toISOString() });
         p.defaultModel = () => (shippedGeneration ??= SettingsSchema.parse({}).generation)[id].model;
         p.onRetiredModel = (model, replacement, err) => log.warn('A saved AI model no longer exists; trying the current default instead. Pick a current model in Settings → Generation.', { provider: id, model, replacement, err: err.message });
         return p;

@@ -15,10 +15,10 @@ import { reworkRegenerate, variationForReview, type VariationRequest } from './w
 import { decideRecommendation, getRecommendation } from '../analytics/service.ts';
 
 export type ReasonAction =
-  | { action: 'decision'; itemId: string; decision: Exclude<Decision, 'approved'>; notes: string; boxIds?: string[] }
+  | { action: 'decision'; itemId: string; decision: Exclude<Decision, 'approved'>; notes: string; boxIds?: string[]; params?: Record<string, unknown> }
   | { action: 'note'; versionId: string; notes: string }
   /** Regenerate with notes from the Rework workbench or the product page (owner, 2026-12-08: check these too). */
-  | { action: 'rework_regenerate'; versionId: string; notes: string }
+  | { action: 'rework_regenerate'; versionId: string; notes: string; params?: Record<string, unknown> }
   /** Make variation with a note to the AI (owner, 2026-12-08). The note steers the new product's words and listing. */
   | { action: 'variation'; productId: string; notes: string; input: VariationRequest }
   /** Dismiss an Analytics suggestion with a reason (owner, 2026-12-09: optional reason box, checked like the rest). */
@@ -89,9 +89,9 @@ function mustExist(app: AppContext, a: ReasonAction): void {
 
 function apply(app: AppContext, a: ReasonAction): unknown {
   let result: unknown;
-  if (a.action === 'decision') result = decide(app, a.itemId, { decision: a.decision, notes: a.notes, boxIds: a.boxIds });
+  if (a.action === 'decision') result = decide(app, a.itemId, { decision: a.decision, notes: a.notes, boxIds: a.boxIds, params: a.params });
   else if (a.action === 'note') result = addReviewNote(app, a.versionId, a.notes);
-  else if (a.action === 'rework_regenerate') result = reworkRegenerate(app, a.versionId, a.notes);
+  else if (a.action === 'rework_regenerate') result = reworkRegenerate(app, a.versionId, a.notes, 'user', a.params);
   else if (a.action === 'variation') result = variationForReview(app, a.productId, a.input, a.notes);
   else if (a.action === 'rec_dismiss') result = decideRecommendation(app, a.recId, 'dismissed', 'user', a.notes);
   else if (a.action === 'lesson_add') result = addLesson(app, a.text);

@@ -10,6 +10,7 @@ import { addToBatch, batchesContaining, createBatch } from './batches.ts';
 import { createVariation, setProductStatus } from '../bundling/service.ts';
 import { markFixed, reworkList } from './rework.ts';
 import { productType } from '../producttypes/registry.ts';
+import { remakeChanges } from './remakeSettings.ts';
 
 /**
  * Makes a new version of the product from the Fix page and starts producing it. With notes, the notes (plus the
@@ -17,7 +18,7 @@ import { productType } from '../producttypes/registry.ts';
  * fresh try with a new seed, like Send back with no note. The new version goes into the review batch the old one was in, or a new
  * "Remake" batch, so it shows up in Review. The Fix item stays on the list until that version is approved.
  */
-export function reworkRegenerate(app: AppContext, versionId: string, notes = '', actor: AuditActor = 'user'): { newVersionId: string } {
+export function reworkRegenerate(app: AppContext, versionId: string, notes = '', actor: AuditActor = 'user', params?: Record<string, unknown>): { newVersionId: string } {
   const old = getVersion(app.db, versionId);
   const product = getProduct(app.db, old.product_id);
   if (product.status !== 'active') throw conflict('This product is in the archive. Open it from Products and press Restore, then try again.');
@@ -25,11 +26,12 @@ export function reworkRegenerate(app: AppContext, versionId: string, notes = '',
   const current = getVersion(app.db, product.current_version_id);
   if (current.status === 'in_progress') throw conflict("A newer version of this product is being made right now. It comes to Review when it's ready.");
   const text = notes.trim().slice(0, 4000);
+  const withSettings = (newSeed: boolean) => remakeChanges(newSeed, params);
   const next = text.length >= 3
     // On kinds whose pages come from a random seed and not from AI-written words (mandalas, mazes, patterns...), the note
     // only reaches the listing, so keeping the seed would draw the same pages again. Roll new ones (owner, 2026-12-09).
-    ? createVersion(app, { origin: 'revision', fromVersionId: current.id, revisionNotes: text, changeNote: 'Remade with your note', ...(!productType(product.product_type).aiContent && { specChanges: { newSeed: true } }) }, actor)
-    : createVersion(app, { origin: 'regenerate', fromVersionId: current.id, changeNote: 'Remade: fresh try', specChanges: { newSeed: true } }, actor);
+    ? createVersion(app, { origin: 'revision', fromVersionId: current.id, revisionNotes: text, changeNote: 'Remade with your note', ...withSettings(!productType(product.product_type).aiContent) }, actor)
+    : createVersion(app, { origin: 'regenerate', fromVersionId: current.id, changeNote: 'Remade: fresh try', ...withSettings(true) }, actor);
   const markets = listingsForVersion(app.db, current.id).map((l) => l.marketplace);
   startPipeline(app, next.id, { marketplaces: markets.length ? markets : undefined });
   const batches = batchesContaining(app, current.id);

@@ -6,6 +6,7 @@ import { CompactList, CompactRow, useReveal } from '../compact.tsx';
 import { ActionButton, AssetImg, Async, Card, CheckList, Loading, Modal, PageHead, Pill, useAdvice, useToast } from '../ui.tsx';
 import { BoxDrawer, SavedBoxes, type DraftBox } from '../reviewBoxes.tsx';
 import { OldNotes } from '../oldNotes.tsx';
+import { useRemakeSettings } from '../remakeSettings.tsx';
 import { ReasonPicks } from '../reasons.tsx';
 import { ago, bytes, generatorLabel, label, money, pct, usd } from '../format.ts';
 import { ProfitLine } from '../profit.tsx';
@@ -314,9 +315,11 @@ function ItemCard({ it, onDecided, reload, onStartOver }: { it: any; onDecided: 
   // One button for what used to be "Return for revision" and "Regenerate" (owner, 2026-12-26): a note guides the new
   // version, no note is a fresh try.
   const note = notes.trim();
+  const settings = useRemakeSettings(box === 'send' ? v.id : null, notes);
+  const changed = settings.params && { params: settings.params };
   const sendBack = () => (note.length >= 3
-    ? decide('revision_requested', { notes, ...drawn }, 'Sent back. A new version is being made with your note. This one is in Fix under "Being remade".')
-    : decide('regenerate_requested', { notes: '', ...drawn }, 'Sent back. A fresh version is being made. This one is in Fix under "Being remade".'));
+    ? decide('revision_requested', { notes, ...drawn, ...changed }, 'Sent back. A new version is being made with your note. This one is in Fix under "Being remade".')
+    : decide('regenerate_requested', { notes: '', ...drawn, ...changed }, 'Sent back. A fresh version is being made. This one is in Fix under "Being remade".'));
   const reject = () => decide('rejected', { notes, ...drawn }, 'Rejected. It is in Fix with your note, waiting for you to pick what to do.');
   const hold = async () => { await api(`/batch-items/${it.item.id}/hold`, { body: { note: notes } }); toast('On hold. It stays in this list, marked "On hold".'); close(); reload(); };
   const release = async () => { await api(`/batch-items/${it.item.id}/hold`, { method: 'DELETE' }); toast('Off hold'); reload(); };
@@ -386,10 +389,11 @@ function ItemCard({ it, onDecided, reload, onStartOver }: { it: any; onDecided: 
           <label className="composer-q" htmlFor="review-note">{box === 'send' ? 'What should change?' : 'Why are you turning it down?'}</label>
           <ReasonPicks notes={notes} setNotes={setNotes} />
           <textarea id="review-note" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} autoFocus placeholder={box === 'send' ? 'Say which part and what, like "make the title on the cover bigger"' : 'Say which part and what\'s wrong, like "the title on the cover is too small to read"'} />
+          {box === 'send' && settings.box}
           <BoxDrawer previews={it.previews} boxes={boxes} setBoxes={setBoxes} />
           {checking && <p className="small" role="status" style={{ margin: 0 }}><span className="spinner" /> The AI is reading your note. This usually takes 15 to 30 seconds. If it's too slow or can't be reached, your note goes through without a tip.</p>}
           <p className="small muted" style={{ margin: 0 }}><b>What happens next:</b> {box === 'send'
-            ? 'a new version is made using your note and comes back to this list. This one moves to Fix under "Being remade", so you can see it\'s handled. Leave the box empty for a fresh try with nothing changed on purpose.'
+            ? 'a new version is made using your note and comes back to this list. This one moves to Fix under "Being remade", so you can see it\'s handled. Leave the box empty for a fresh try.'
             : 'this version can never be sold. It goes to Fix with your note, and nothing more happens until you pick what to do there. Your note is saved for the AI to learn from.'}</p>
           <div className="row">
             {box === 'send'

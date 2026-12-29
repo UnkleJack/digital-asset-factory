@@ -15,6 +15,7 @@ import { CompactList, PreviewButton } from '../compact.tsx';
 import { ProfitLine } from '../profit.tsx';
 import { SavedBoxes } from '../reviewBoxes.tsx';
 import { regenerateLabel, regenerateReworkItem } from '../regenerate.ts';
+import { useRemakeSettings } from '../remakeSettings.tsx';
 import { KickbackBox } from '../fixCard.tsx';
 import { explain, fieldProblem } from '../kickback.ts';
 
@@ -93,7 +94,7 @@ type AiScope = { writesWords: boolean; artwork: string };
 function AiScopeNote({ ai, typeName, inVariation }: { ai?: AiScope; typeName: string; inVariation?: boolean }) {
   if (!ai) return null;
   const text = !ai.writesWords
-    ? `On a ${typeName.toLowerCase()} the AI only writes the listing (title, description, tags). The pages come from the Factory's own maker, so a note can't steer them. ${inVariation ? 'To change the pages, change the settings below.' : 'A redo with a note still draws new pages (a fresh random pattern); to choose how they change, use Change design / paper, or Make variation with different settings.'}`
+    ? `On a ${typeName.toLowerCase()} the AI only writes the listing (title, description, tags). The pages come from the Factory's own maker, so a note can't steer them. ${inVariation ? 'To change the pages, change the settings below.' : 'Every remake draws new pages; the settings above say how many and what kind.'}`
     : ai.artwork === 'ai-image'
       ? 'The AI rewrites the words (including the picture descriptions the images are drawn from) and the listing. It can\'t change the page layout: page count, boxes and headers come from the product\'s settings.'
       : 'The AI rewrites the words and the listing. It can\'t change the page layout: page count, dates, boxes, headers and footers come from the product\'s settings.';
@@ -121,8 +122,9 @@ function RegenerateWindow({ items, ai, typeName, current, onClose, onDone }: { i
   const busy = current?.status === 'in_progress';
   const onFix = items.length > 0;
   const versionId = items[0]?.versionId ?? current?.id;
+  const settings = useRemakeSettings(versionId, notes);
   return (
-    <Modal title="Remake with a note" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" disabled={busy || !versionId} onClick={async () => { const r = await advise((anyway) => regenerateReworkItem(versionId, notes, anyway), 'Remake it anyway'); toast(r.message); onDone(r.newVersionId); }}>{regenerateLabel(notes)}</ActionButton></>}>
+    <Modal title="Remake with a note" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" disabled={busy || !versionId} onClick={async () => { const r = await advise((anyway) => regenerateReworkItem(versionId, notes, anyway, settings.params), 'Remake it anyway'); toast(r.message); onDone(r.newVersionId); }}>{regenerateLabel(notes)}</ActionButton></>}>
       {onFix && <>
         <p className="small muted" style={{ marginTop: 0 }}>Why it came back:</p>
         <ul className="small" style={{ marginTop: 0 }}>
@@ -134,6 +136,7 @@ function RegenerateWindow({ items, ai, typeName, current, onClose, onDone }: { i
       <label className="f">What should change? <span className="field-help">Say which part and what's wrong with it.{onFix ? ' Any boxes you drew go along too.' : ''} Leave it empty for a fresh try.</span>
         <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} placeholder="e.g. make the prompts on every page about fitness and healthy eating" />
       </label>
+      {settings.box}
       <AiScopeNote ai={ai} typeName={typeName} />
       <p className="small muted" style={{ marginBottom: 0 }}><b>What happens next:</b> the new version is checked and waits for you in Review.{onFix ? ' When you approve it, this product leaves the Fix page by itself.' : ''}</p>
     </Modal>

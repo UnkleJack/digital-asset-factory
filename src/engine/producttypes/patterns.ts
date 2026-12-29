@@ -25,8 +25,11 @@ const FAMILY_KEYWORDS: Record<PatternFamily, string[]> = {
 const NAME_A = ['Prism', 'Facet', 'Mosaic', 'Lattice', 'Tile', 'Weave', 'Ripple', 'Vertex', 'Orbit', 'Grid', 'Spiral', 'Echo'];
 const NAME_B = ['Field', 'Garden', 'Study', 'Path', 'Bloom', 'Current', 'Window', 'Rhythm', 'Drift', 'Frame', 'Pulse', 'Harbor'];
 
+/** 30 until 2026-12-29, when mandalas and patterns both went to 50. */
+const PATTERN_MAX_PAGES = 50;
+
 const PatternParams = z.object({
-  pages: z.number().int().min(1).max(30).default(8),
+  pages: z.number().int().min(1).max(PATTERN_MAX_PAGES).default(8),
   /** Which family of patterns. Each page picks one of the family's variants from its seed. */
   family: z.enum(PATTERN_FAMILIES).default('tessellate'),
   /** coloring = black line art to color in; print = wall-art prints in the design system's colors. */
@@ -37,7 +40,7 @@ const PatternParams = z.object({
   cover: z.boolean().default(true),
 });
 type PatternP = z.infer<typeof PatternParams>;
-const PatternContent = z.object({ coverSubtitle: z.string().min(3).max(90), pageTitles: z.array(z.string().min(2).max(40)).min(1).max(30) });
+const PatternContent = z.object({ coverSubtitle: z.string().min(3).max(90), pageTitles: z.array(z.string().min(2).max(40)).min(1).max(PATTERN_MAX_PAGES) });
 type PatternC = z.infer<typeof PatternContent>;
 
 /**

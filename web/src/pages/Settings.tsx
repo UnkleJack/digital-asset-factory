@@ -8,6 +8,7 @@ import { LicenseButton } from '../license.tsx';
 import { Link, useSearchParams } from 'react-router';
 import { api, errorText, setDefaultPageSize, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
+import { CompareThinking } from '../compareThinking.tsx';
 import { ActionButton, Async, Card, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { AI_PROVIDER_LABELS, bytes, fmtDate, label, providerLabel } from '../format.ts';
 
@@ -95,7 +96,7 @@ export function Settings() {
 }
 
 function Part({ part, st }: { part: string; st: any }) {
-  if (part === 'ai') return <AiProviders onChanged={st.reload} />;
+  if (part === 'ai') return <AiProviders settings={st} onChanged={st.reload} />;
   if (part === 'integrations') return <Integrations onChanged={st.reload} />;
   if (part === 'general') return <GeneralTab onSaved={st.reload} />;
   if (part === 'backups') return <Backups />;
@@ -189,13 +190,19 @@ const SELECT_OPTIONS: Record<string, string[]> = {
   effort: ['low', 'medium', 'high', 'xhigh', 'max'],
   quality: ['low', 'medium', 'high'],
   aiDisclosure: ['art_only', 'art_and_text'],
+  // Generation → NVIDIA: how much a Nemotron model thinks first (owner, 2026-12-29).
+  thinking: ['on', 'low', 'off'],
   // Generation → Vision: the picture-reading AI for boxes on reject notes.
   provider: ['off', 'nvidia', 'gemini', 'anthropic', 'openrouter', 'github', 'mistral', 'together', 'groq', 'huggingface', 'cerebras'],
   // Generation → Quick checks: the reason check and "Help me with this" (owner, 2026-12-08).
   checkProvider: ['main', 'anthropic', 'nvidia', 'gemini', 'openrouter', 'cerebras', 'mistral', 'github', 'together', 'groq', 'huggingface'],
 };
 
+// A key can name its field ("thinking.off") when the same word means something else in another field.
 const OPTION_LABELS: Record<string, string> = {
+  'thinking.on': 'On (NVIDIA\'s normal)',
+  'thinking.low': 'Low (thinks less)',
+  'thinking.off': 'Off (answers straight away)',
   main: 'Same as the main text AI (and its backups)',
   art_only: 'Etsy AI disclosure: only when AI made the artwork',
   art_and_text: 'Etsy AI disclosure: also when AI wrote the page text',
@@ -228,7 +235,7 @@ function FieldInput({ name, value, onChange, long }: { name: string; value: any;
   if (typeof value === 'number') return <label className="f">{text}<input type="number" step="any" value={value} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} /></label>;
   if (Array.isArray(value)) return <ListField text={text} value={value} onChange={onChange} />;
   if (long) return <label className="f" style={{ gridColumn: '1 / -1' }}>{text}<textarea rows={12} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>;
-  if (SELECT_OPTIONS[name]) return <label className="f">{text}<select value={value ?? ''} onChange={(e) => onChange(e.target.value)}>{SELECT_OPTIONS[name].map((o) => <option key={o} value={o}>{OPTION_LABELS[o] ?? label(o)}</option>)}</select></label>;
+  if (SELECT_OPTIONS[name]) return <label className="f">{text}<select value={value ?? ''} onChange={(e) => onChange(e.target.value)}>{SELECT_OPTIONS[name].map((o) => <option key={o} value={o}>{OPTION_LABELS[`${name}.${o}`] ?? OPTION_LABELS[o] ?? label(o)}</option>)}</select></label>;
   return <label className="f">{text}<input value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>;
 }
 
@@ -304,8 +311,8 @@ function TestResult({ r }: { r: any }) {
   return r.ok ? <span className="small"><Pill value="ready" text="Working" /> {r.account ?? r.model ?? r.to ?? ''}{r.ms ? ` · ${r.ms} ms` : ''}{r.warning && <span style={{ color: 'var(--warn)' }}> — {r.warning}</span>}</span> : <span className="small" style={{ color: 'var(--bad)' }}>{r.error}</span>;
 }
 
-function AiProviders({ onChanged }: { onChanged: () => void }) {
-  const settings = useApi<any>('/settings');
+/** `settings` is the page's own copy, so a Save in the Generation card shows up here at once. */
+function AiProviders({ settings, onChanged }: { settings: any; onChanged: () => void }) {
   const [tests, setTests] = useState<Record<string, any>>({});
   return (
     <>
@@ -316,7 +323,7 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
       </Card>
       <Card title="Test the connection">
         <p className="small muted" style={{ marginTop: 0 }}>Each test makes one <b>real API call</b> and checks the answer. If your chosen provider fails, the test says which backup answered instead.</p>
-        <Async state={settings}>{(d) => {
+        <Async state={settings}>{(d: any) => {
           const g = d.settings.generation;
           const activeCfg = g.textProvider === 'deterministic' ? null : g[g.textProvider];
           return <div className="kv" style={{ marginBottom: 12 }}>
@@ -338,7 +345,8 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
         <p className="small muted">Change the first choice, backup order and models under the Generation tab. The picture-reading AI is under Generation → Vision: pick a provider and type a model that can read pictures.</p>
       </Card>
     </div>
-    <FreeAiCheck vision={settings.data?.settings?.generation?.vision} onChanged={() => { settings.reload(); onChanged(); }} />
+    <FreeAiCheck vision={settings.data?.settings?.generation?.vision} onChanged={onChanged} />
+    <CompareThinking nvidia={settings.data?.settings?.generation?.nvidia} onChanged={onChanged} />
     </>
   );
 }
