@@ -63,6 +63,16 @@ export function resolveParams(productTypeId: string, base: Record<string, unknow
   return parsed.data as Record<string, unknown>;
 }
 
+/**
+ * A saved product's settings, brought up to what its type expects today: settings added since get their defaults, and
+ * renamed ones their new names. Without this, a product saved before a setting existed crashes when it is remade.
+ * Settings the type can't read at all are handed over as they were saved.
+ */
+function currentParams(spec: SpecRow): Record<string, unknown> {
+  const parsed = productType(spec.product_type).paramsSchema.safeParse(spec.params);
+  return parsed.success ? (parsed.data as Record<string, unknown>) : spec.params;
+}
+
 function uniqueSlug(app: AppContext, title: string): string {
   const base = slugify(title);
   let slug = base;
@@ -79,7 +89,7 @@ export function buildContextFromSpec(app: AppContext, spec: SpecRow, title: stri
   const audience = aud ? { name: aud.name, profile: AudienceProfileSchema.parse(JSON.parse(aud.profile)) } : null;
   return {
     title,
-    params: spec.product_type === 'bundle' ? withMemberPageCounts(app, spec.params) : spec.params,
+    params: spec.product_type === 'bundle' ? withMemberPageCounts(app, spec.params) : currentParams(spec),
     paper: spec.paper,
     tokens: applyAudienceAndPaper(tokens, audience?.profile ?? null, spec.paper),
     audience,
