@@ -2,7 +2,7 @@ import { basename } from 'node:path';
 import type { AppContext } from '../app/context.ts';
 import { productType } from '../engine/producttypes/registry.ts';
 import { versionContext, contentSignature } from '../engine/specification/service.ts';
-import { generateContent, generateArtwork, type CallTrace } from '../engine/generation/service.ts';
+import { generateContent, clearKeptPictures, generateArtwork, type CallTrace } from '../engine/generation/service.ts';
 import { renderProduct } from '../engine/rendering/renderProduct.ts';
 import { addMemberPages, memberPreviews, type BundleMember } from '../engine/bundling/pages.ts';
 import { runDeliverableQa, runReleaseQa } from '../engine/qa/service.ts';
@@ -91,6 +91,7 @@ export async function runStage(app: AppContext, job: JobRow): Promise<unknown> {
         app.assets.write(`${dir}/${folder}/${item.name}`, item.data, { productId: product.id, versionId, kind: item.kind === 'svg' ? 'artwork_svg' : 'artwork_png', role: item.role, mime: item.kind === 'svg' ? 'image/svg+xml' : 'image/png', widthPx: item.widthPx, heightPx: item.heightPx, pageIndex: i, provenance: item.provenance });
       });
       updateVersion(app.db, versionId, { stage: 'artwork_generated' });
+      if (def.artwork === 'ai-image') clearKeptPictures(app, versionId);
       result = { artwork: art.length };
       break;
     }

@@ -16,6 +16,7 @@ import { machineName } from '../../config/machine.ts';
 import { encodePng } from '../../storage/thumbnail.ts';
 import { resolveChromePath } from '../../config/chrome.ts';
 import { checkFreeAis, latestChecks } from '../../engine/generation/aiCheck.ts';
+import { comparePlan, comparisonView, pickSide, startComparison, stopComparison } from '../../engine/generation/thinkingCompare.ts';
 
 export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps): void {
   s.get('/api/settings', async () => ({ settings: app.settings.all(), sections: SETTINGS_KEYS, machine: machineName(app) }));
@@ -107,6 +108,21 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
       throw validation(errorMessage(err));
     }
     return latestChecks(app);
+  });
+
+  // "Compare thinking": the same products written with NVIDIA's thinking on and off (or low), judged blind.
+  s.get('/api/ai/compare-thinking', async () => ({ comparison: comparisonView(app), plan: await comparePlan(app) }));
+  s.post('/api/ai/compare-thinking/stop', async () => { stopComparison(app); return { comparison: comparisonView(app) }; });
+  s.post('/api/ai/compare-thinking', async (req) => {
+    const { against } = parse(z.object({ against: z.enum(['low', 'off']) }), req.body, 'thinking comparison');
+    const { id } = await startComparison(app, against);
+    audit(app.db, 'user', 'ai.compared', 'provider', 'nvidia', { against, id });
+    return { comparison: comparisonView(app) };
+  });
+  s.post('/api/ai/compare-thinking/pick', async (req) => {
+    const b = parse(z.object({ id: z.string(), pairId: z.string(), pick: z.enum(['a', 'b', 'same']) }), req.body, 'pick');
+    pickSide(app, b.id, b.pairId, b.pick);
+    return { comparison: comparisonView(app) };
   });
 
   s.get('/api/logs', async (req) => {

@@ -21,6 +21,7 @@ import { errorMessage, validation, conflict } from '../../core/errors.ts';
 import { searchBudgetSpent, searchBudgetMessage } from '../../engine/digest/search.ts';
 import { int, parse, LIST_MAX, totalHeader, type Q, type P } from './util.ts';
 import { submitWithReason, listReasonQueue, useRefusedNote, clearOldNote } from '../../engine/approval/reasonQueue.ts';
+import { checkRemakeParams, remakeSettings, RemakeParams } from '../../engine/approval/remakeSettings.ts';
 import { createBoxes, describeNow, discardBoxes, boxPicture, MAX_BOXES } from '../../engine/approval/reviewBoxes.ts';
 
 const BoxSchema = z.object({ previewId: z.string().min(1).max(80), x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0).max(1), h: z.number().min(0).max(1) });
@@ -173,11 +174,14 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
   // with a tip. A fresh try (no notes, or under 3 characters, which the workbench treats as none) starts at once.
   s.post('/api/rework/:versionId/regenerate', async (req) => {
     const versionId = (req.params as P).versionId;
-    const b = parse(z.object({ notes: z.string().max(4000).optional(), anyway: z.boolean().optional() }), req.body ?? {}, 'regenerate');
+    const b = parse(z.object({ notes: z.string().max(4000).optional(), params: RemakeParams, anyway: z.boolean().optional() }), req.body ?? {}, 'regenerate');
     const notes = b.notes ?? '';
-    if (notes.trim().length < 3) return reworkRegenerate(app, versionId, '');
-    return (await submitWithReason(app, { action: 'rework_regenerate', versionId, notes }, b)).result;
+    checkRemakeParams(app, versionId, b.params);
+    if (notes.trim().length < 3) return reworkRegenerate(app, versionId, '', 'user', b.params);
+    return (await submitWithReason(app, { action: 'rework_regenerate', versionId, notes, ...(b.params && { params: b.params }) }, b)).result;
   });
+  // The settings shown next to a note: the ones the pages are made from, so a note like "at least 25" can be followed.
+  s.get('/api/versions/:versionId/remake-settings', async (req) => remakeSettings(app, (req.params as P).versionId));
   s.post('/api/rework/:versionId/discard', async (req) => reworkDiscard(app, (req.params as P).versionId));
   s.delete('/api/rework/:versionId/fixed', async (req) => markFixed(app, (req.params as P).versionId, false));
 
@@ -240,8 +244,12 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     return startFresh(app, (req.params as P).id, b);
   });
   s.post('/api/batch-items/:id/decision', async (req) => {
-    const b = parse(z.object({ decision: z.enum(['approved', 'rejected', 'revision_requested', 'regenerate_requested']), marketplaces: z.array(z.string()).optional(), notes: z.string().max(4000).optional(), acceptWarnings: z.boolean().optional(), warningNote: z.string().max(2000).optional(), boxes: z.array(BoxSchema).max(MAX_BOXES).optional(), anyway: z.boolean().optional() }), req.body, 'decision');
+    const b = parse(z.object({ decision: z.enum(['approved', 'rejected', 'revision_requested', 'regenerate_requested']), marketplaces: z.array(z.string()).optional(), notes: z.string().max(4000).optional(), acceptWarnings: z.boolean().optional(), warningNote: z.string().max(2000).optional(), boxes: z.array(BoxSchema).max(MAX_BOXES).optional(), params: RemakeParams, anyway: z.boolean().optional() }), req.body, 'decision');
     const itemId = (req.params as P).id;
+    if (b.params) {
+      if (b.decision !== 'revision_requested' && b.decision !== 'regenerate_requested') throw validation('Settings only go with Send back.');
+      checkRemakeParams(app, app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', itemId), b.params);
+    }
     if (b.decision === 'approved' && b.boxes?.length) throw validation('Boxes go with a Reject or Send back note, not an approval.');
     // Boxes drawn on the page previews: saved (and cut out) first, then looked at by the picture-reading AI when one is ready.
     let boxIds: string[] = [];
@@ -256,7 +264,7 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     // (Regenerate's note is optional, so an empty one skips the check.)
     if (b.decision !== 'approved' && (b.decision !== 'regenerate_requested' || b.notes?.trim())) {
       try {
-        return (await submitWithReason(app, { action: 'decision', itemId, decision: b.decision, notes: b.notes ?? '', ...(boxIds.length && { boxIds }) }, b)).result;
+        return (await submitWithReason(app, { action: 'decision', itemId, decision: b.decision, notes: b.notes ?? '', ...(boxIds.length && { boxIds }), ...(b.params && { params: b.params }) }, b)).result;
       } catch (err) {
         discardBoxes(app, boxIds);
         throw err;

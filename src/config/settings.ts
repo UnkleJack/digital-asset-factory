@@ -218,6 +218,9 @@ export const SettingsSchema = z.object({
       // text too, but no text call to it has been seen live yet. Settings → Check the free AIs tries it.
       model: z.string().min(1).default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
       backupModels: backupModels.unwrap().default(() => ['nvidia/nemotron-3-ultra-550b-a55b', 'minimaxai/minimax-m3.1-flash']),
+      // How much a Nemotron model thinks before it answers. 'on' is NVIDIA's default and stays the app's default until
+      // the owner has compared the results blind (Settings → AI → Compare thinking), as agreed 2026-12-29.
+      thinking: z.enum(['on', 'low', 'off']).default('on'),
       baseUrl: z.url().default('https://integrate.api.nvidia.com/v1'),
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),

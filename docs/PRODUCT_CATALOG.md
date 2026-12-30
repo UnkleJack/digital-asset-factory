@@ -136,7 +136,7 @@ Every type can get a listing on: Etsy, Gumroad, Other shops. A new product start
 
 | Setting | Tab | Default | Allowed | What it does |
 | --- | --- | --- | --- | --- |
-| `pages` | How much | 10 | 1 to 30 | How many pages inside. |
+| `pages` | How much | 10 | 1 to 50 | How many pages inside. |
 | `detail` | Look and style | medium | simple, medium, detailed, intricate | How intricate each design is. |
 | `symmetry` | Look and style | auto | auto, 6, 8, 10, 12, 16, 18, 20, 24 | How many times each design repeats around its centre. |
 | `motifSet` | Look and style | classic | classic, botanical, geometric, celestial | The family of shapes used. |
@@ -741,7 +741,7 @@ Every type can get a listing on: Etsy, Gumroad, Other shops. A new product start
 
 | Setting | Tab | Default | Allowed | What it does |
 | --- | --- | --- | --- | --- |
-| `pages` | How much | 8 | 1 to 30 | How many pages inside. |
+| `pages` | How much | 8 | 1 to 50 | How many pages inside. |
 | `family` | Look and style | tessellate | tessellate, girih, opart, truchet, guilloche, fractal, lace, herringbone | The pattern style. |
 | `mode` | Look and style | coloring | coloring, print | Coloring line art, or a filled print for the wall. |
 | `density` | Look and style | medium | light, medium, dense | How busy the pattern is. |

@@ -161,6 +161,34 @@ export function deterministicCopy(title: string, hints: ReturnType<ReturnType<ty
   return { title: fitTitle([title, ...kw.slice(0, 4)], rules.titleMax), description, tags: hints.keywords };
 }
 
+/** What the AI is asked for one marketplace's listing. Also used by the thinking comparison, so both ask the same thing. */
+export function listingRequest(app: AppContext, m: Marketplace, def: ReturnType<typeof productType>, ctx: ReturnType<typeof versionContext>['ctx'], version: ReturnType<typeof versionContext>['version']) {
+  const rules = rulesFor(app, m);
+  const hints = def.listingHints(ctx, version.content);
+  return {
+    purpose: `listing:${m}`,
+    schema: ListingCopy,
+    system: `${AI_SYSTEM_BASE}\n- Describe the product honestly. Never claim it is a bestseller, popular, award-winning, or guaranteed to produce results.\n- State clearly that it is a digital download and no physical item ships.${ctx.licenseTier && ctx.licenseTier !== 'personal' ? `\n- Say plainly that it comes with a ${ctx.licenseTier} use license (the license file is included in the download). Do not describe what the license allows beyond that.` : ''}\n- Do not mention AI or how the item was made.`,
+    prompt: `Write a ${m === 'generic' ? 'web shop' : m} listing for a digital product.
+Product title: ${ctx.title}
+Type: ${def.name}. Paper: ${ctx.paper.size} ${ctx.paper.orientation}.
+Audience: ${ctx.audience?.name ?? 'general adults'}. Theme: ${ctx.theme?.name ?? 'none'}.
+Features: ${hints.features.join('; ')}
+Included files: ${hints.included.join('; ')}
+How to use: ${hints.usage}
+Candidate search keywords: ${hints.keywords.join(', ')}
+Constraints: title at most ${rules.titleMax} characters and front-loaded with the most important search phrase; description ${rules.descriptionMin}-${Math.min(rules.descriptionMax, 3000)} characters with short sections (What's included, Features, How it works, Please note); exactly ${Math.min(rules.tagsMax, 13)} tags, each at most ${rules.tagMaxLen} characters, lowercase, no repeated words from the title where avoidable.${version.revision_notes ? `\nReviewer notes to apply: ${version.revision_notes}` : ''}${briefClause(ctx.brief)}`,
+    maxTokens: 6000,
+  };
+}
+
+/** Could the next text call land on a model with a price above zero? A model with no known price counts as free, as in the cost limit itself. */
+async function mayCost(app: AppContext): Promise<boolean> {
+  const prices = app.settings.get('generation').textPrices;
+  const models = (await app.providers.text.candidateModels?.()) ?? [app.providers.text.model()];
+  return models.some((m) => (prices[m]?.inputPerMTok ?? 0) > 0 || (prices[m]?.outputPerMTok ?? 0) > 0);
+}
+
 export async function prepareListings(app: AppContext, versionId: string, marketplaces: Marketplace[], trace: CallTrace = {}, actor: AuditActor = 'worker'): Promise<ListingRow[]> {
   const { version, product, ctx } = versionContext(app, versionId);
   const def = productType(product.product_type);
@@ -173,28 +201,35 @@ export async function prepareListings(app: AppContext, versionId: string, market
   const price = s.marketplaces.defaultPriceCents[product.product_type] ?? DEFAULT_PRICES[product.product_type] ?? productType(product.product_type).defaultPriceCents ?? 499;
   const mode = await textMode(app);
   const out: ListingRow[] = [];
-  for (const m of marketplaces) {
-    if (!s.marketplaces[m].enabled) continue;
+  const wanted = [...new Set(marketplaces)].filter((m) => s.marketplaces[m].enabled);
+  const ask = (m: Marketplace) => structuredCall(app, { ...listingRequest(app, m, def, ctx, version), trace: { ...trace, versionId } })
+    .then((r) => ({ ok: true as const, r }), (err: unknown) => ({ ok: false as const, err }));
+  // Every marketplace's copy is written at the same time (owner, 2026-12-29): it used to be one after the other, so
+  // two shops took twice as long. The rows below are still checked and saved one by one, in order, as before.
+  // Except when a paid AI could answer inside a run with a cost limit: the limit is checked before each call against
+  // what the calls before it cost, so those still go one at a time.
+  const copies = new Map<Marketplace, ReturnType<typeof ask>>();
+  if (mode.mode === 'ai') {
+    const oneAtATime = !!trace.budget && (await mayCost(app));
+    for (const m of wanted) {
+      const answer = ask(m);
+      copies.set(m, answer);
+      if (oneAtATime && !(await answer).ok) break;
+    }
+    // Wait for all of them before saving anything, so a failure never leaves a call running behind a finished job.
+    await Promise.all(copies.values());
+  }
+  let failed: { err: unknown } | null = null;
+  for (const m of wanted) {
     const rules = rulesFor(app, m);
     let copy: z.infer<typeof ListingCopy>;
     let provenance: Provenance;
     if (mode.mode === 'ai') {
-      const r = await structuredCall(app, {
-        purpose: `listing:${m}`,
-        schema: ListingCopy,
-        system: `${AI_SYSTEM_BASE}\n- Describe the product honestly. Never claim it is a bestseller, popular, award-winning, or guaranteed to produce results.\n- State clearly that it is a digital download and no physical item ships.${ctx.licenseTier && ctx.licenseTier !== 'personal' ? `\n- Say plainly that it comes with a ${ctx.licenseTier} use license (the license file is included in the download). Do not describe what the license allows beyond that.` : ''}\n- Do not mention AI or how the item was made.`,
-        prompt: `Write a ${m === 'generic' ? 'web shop' : m} listing for a digital product.
-Product title: ${ctx.title}
-Type: ${def.name}. Paper: ${ctx.paper.size} ${ctx.paper.orientation}.
-Audience: ${ctx.audience?.name ?? 'general adults'}. Theme: ${ctx.theme?.name ?? 'none'}.
-Features: ${hints.features.join('; ')}
-Included files: ${hints.included.join('; ')}
-How to use: ${hints.usage}
-Candidate search keywords: ${hints.keywords.join(', ')}
-Constraints: title at most ${rules.titleMax} characters and front-loaded with the most important search phrase; description ${rules.descriptionMin}-${Math.min(rules.descriptionMax, 3000)} characters with short sections (What's included, Features, How it works, Please note); exactly ${Math.min(rules.tagsMax, 13)} tags, each at most ${rules.tagMaxLen} characters, lowercase, no repeated words from the title where avoidable.${version.revision_notes ? `\nReviewer notes to apply: ${version.revision_notes}` : ''}${briefClause(ctx.brief)}`,
-        maxTokens: 6000,
-        trace: { ...trace, versionId },
-      });
+      // One shop failing doesn't throw away what was written for the others: those are saved, then the step fails.
+      const answer = await copies.get(m);
+      if (!answer) continue; // never asked: an earlier shop failed while going one at a time
+      if (!answer.ok) { failed ??= { err: answer.err }; continue; }
+      const r = answer.r;
       copy = r.data;
       provenance = r.provenance;
     } else {
@@ -243,6 +278,7 @@ Constraints: title at most ${rules.titleMax} characters and front-loaded with th
       out.push(getListing(app.db, id));
     }
   }
+  if (failed) throw failed.err;
   updateVersion(app.db, versionId, { stage: 'listing_prepared' });
   return out;
 }
