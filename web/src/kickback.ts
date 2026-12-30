@@ -52,6 +52,7 @@ const STEPS: Record<string, string> = {
   research_digest: 'putting the research digest together',
   structure_idea: 'reading a saved idea',
   recheck_listings: 'checking the listings again',
+  build_from_picture: 'drawing a new picture from one of yours',
 };
 export const stepName = (jobType: string): string => STEPS[jobType] ?? jobType.replace(/_/g, ' ');
 
@@ -150,7 +151,7 @@ export function explainCheck(p: Problem): Explained {
   return { name: help?.name ?? QA_CHECKS.content_consistency.name, why: `Something in it doesn't add up: ${p.message.replace(/\.$/, '')}.`, todo: help?.fix ?? REMAKE, fix: 'fresh' };
 }
 
-const NAMES: Record<string, string> = { anthropic: 'Anthropic', openai: 'OpenAI', nvidia: 'NVIDIA', groq: 'Groq', gemini: 'Google Gemini', openrouter: 'OpenRouter', huggingface: 'Hugging Face', cloudflare: 'Cloudflare', pollinations: 'Pollinations', replicate: 'Replicate', fal: 'Fal.ai' };
+const NAMES: Record<string, string> = { anthropic: 'Anthropic', openai: 'OpenAI', nvidia: 'NVIDIA', groq: 'Groq', gemini: 'Google Gemini', openrouter: 'OpenRouter', huggingface: 'Hugging Face', cloudflare: 'Cloudflare', pollinations: 'Pollinations', replicate: 'Replicate', fal: 'Fal.ai', comfyui: 'ComfyUI' };
 /** "nvidia: HTTP 429 …" → NVIDIA. */
 const aiName = (error: string) => Object.entries(NAMES).find(([id]) => new RegExp(`(^|[\\s(])${id}: `, 'i').test(error))?.[1];
 

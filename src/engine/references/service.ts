@@ -38,6 +38,8 @@ export interface ReferenceRow {
   height_px: number | null;
   sha256: string;
   use_as_example: number;
+  /** The picture this one was built from (Build from this picture), or null. */
+  built_from: string | null;
   made_at: string;
   created_at: string;
 }
@@ -162,7 +164,7 @@ export function tagReferences(app: AppContext, input: { ids: string[]; add?: str
 
 export function importReferenceImage(
   app: AppContext,
-  input: { fileName: string; data: Buffer; label?: string; sourceTool?: string; prompt?: string; notes?: string; madeAt?: string; tags?: string[] },
+  input: { fileName: string; data: Buffer; label?: string; sourceTool?: string; prompt?: string; notes?: string; madeAt?: string; tags?: string[]; builtFrom?: string },
   actor: AuditActor = 'user',
 ): ImportOutcome {
   const fileName = input.fileName.slice(0, 200);
@@ -195,6 +197,7 @@ export function importReferenceImage(
     height_px: img.heightPx,
     sha256: hash,
     use_as_example: 1,
+    built_from: input.builtFrom ?? null,
     made_at: madeAt,
     created_at: new Date().toISOString(),
   };
@@ -259,6 +262,7 @@ export function importReferenceText(
     height_px: null,
     sha256: hash,
     use_as_example: 1,
+    built_from: null,
     made_at: madeAt,
     created_at: new Date().toISOString(),
   };

@@ -438,6 +438,7 @@ When the AI writes, it sees up to 8 recent examples of the kind that fits the jo
 - With pictures ticked, a **Tags for the N ticked** box appears. Type or click tags, then press **Add tags** or **Remove tags** to change them all at once. Each picture holds up to 12 tags; any already full are skipped, and the message says how many.
 - Under each image: its file name, the tool, its size and date, its tags, and which products use it.
 - **Edit** changes the tool, prompt and tags. Press **Save** or **Cancel** when you're done.
+- **Build from this picture** opens a window. Pick **New picture with the same shapes** or **Redraw as clean outlines**, change the words if you like, set how close it should stay, and press **Draw it**. ComfyUI has to be running on this computer. The new picture joins the library with the same tags, marked AI-made, and yours stays as it is. Check that ComfyUI is ready under **Settings → AI → ComfyUI on this computer**.
 - **Delete** removes the file (it asks first). It's greyed out while a product uses the image.
 - Once you've picked at least one image, a **Product title** box and a **Make coloring product from N selected** button appear in the card's corner. Pressing it starts the product and opens its page. It shows up in Review when it's ready.
 
