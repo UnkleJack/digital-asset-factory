@@ -873,9 +873,9 @@ Ticked boxes are on/off settings. A box marked "one per line" takes a list. Boxe
 
 ### Backups
 
-- **Your backup.** There is one backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. **Back up now** updates it: the database is copied whole, and product files are copied only when they are new or changed (files the app no longer has are removed from the backup). The card says when it was last updated, where it is, what it holds and what the last run changed. API keys aren't included, because they stay in the Keychain.
+- **Your backup.** There is one backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. **Back up now** updates it: the database is copied whole, and product files are copied only when they are new or changed (files the app no longer has are removed from the backup). [Authorship records](#authorship-records) are never removed from it. The card says when it was last updated, where it is, what it holds and what the last run changed. API keys aren't included, because they stay in the Keychain.
 - **See what's inside** lists the products the backup's database holds and its files by folder.
-- **Backup folder.** Leave it empty to keep the backup on this computer. Paste the full path of a cloud-synced folder (for example iCloud Drive) to get a copy off this computer with no extra steps. The backup goes in a folder called "Asset Foundry backup" inside it.
+- **Backup folder.** Leave it empty to keep the backup on this computer. Paste the full path of a cloud-synced folder (for example iCloud Drive) to get a copy off this computer with no extra steps. The backup goes in a folder called "Asset Foundry backup" inside it, and then runs by itself once a day while the app is on. If one fails, the card says why.
 - **Old full copies.** Backups made before the rolling backup, each a complete copy. **See what's inside** first, then **Delete** to free the space.
 - **To restore,** quit the app and run `npm run restore -- rolling` in Terminal. Your current data is moved aside, not deleted.
 
