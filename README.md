@@ -185,7 +185,8 @@ has no record of are listed and left alone.
 ## Backup and restore
 
 - **Settings → Backups** or `npm run backup` makes a consistent snapshot of the database and every
-  generated file. Migrations also back up automatically before changing the schema.
+  generated file. With a backup folder chosen it also runs once a day by itself. Authorship records
+  (`data/images`) are only ever added to it, never deleted. Migrations also back up automatically before changing the schema.
 - To restore: quit the app, run `npm run restore` to list backups, then `npm run restore -- <name>`.
   Your current data is moved aside (not deleted); the command prints where.
 - To move to another computer, copy the whole data folder (with the app stopped). API keys are not

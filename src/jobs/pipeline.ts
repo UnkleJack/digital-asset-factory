@@ -14,6 +14,7 @@ import type { AssetRecord } from '../storage/assetStore.ts';
 import { getVersion, updateVersion } from '../db/repos.ts';
 import { enqueue, type JobRow, type JobType } from './queue.ts';
 import { permanent } from '../core/errors.ts';
+import { recordUnusedPictures, recordVersionArtwork, safely } from '../engine/records/service.ts';
 import type { ArtworkItem } from '../engine/producttypes/types.ts';
 
 export const STAGES: JobType[] = ['generate_content', 'generate_artwork', 'render', 'qa', 'package', 'prepare_listings'];
@@ -83,6 +84,8 @@ export async function runStage(app: AppContext, job: JobRow): Promise<unknown> {
         result = { skipped: 'no artwork stage for this product type' };
         break;
       }
+      // A redraw replaces this version's pictures. Any that no record holds yet are recorded before they go.
+      safely(app, 'pictures about to be redrawn', () => recordVersionArtwork(app, versionId, { filledInLater: true }));
       app.assets.removeVersionRole(versionId, ['source']);
       for (const a of app.assets.forVersion(versionId, 'deliverable')) if (a.kind.startsWith('artwork_')) app.db.run('DELETE FROM assets WHERE id = ?', a.id);
       const art = await generateArtwork(app, def, ctx, version.content, trace(job, app));
@@ -91,6 +94,8 @@ export async function runStage(app: AppContext, job: JobRow): Promise<unknown> {
         app.assets.write(`${dir}/${folder}/${item.name}`, item.data, { productId: product.id, versionId, kind: item.kind === 'svg' ? 'artwork_svg' : 'artwork_png', role: item.role, mime: item.kind === 'svg' ? 'image/svg+xml' : 'image/png', widthPx: item.widthPx, heightPx: item.heightPx, pageIndex: i, provenance: item.provenance });
       });
       updateVersion(app.db, versionId, { stage: 'artwork_generated' });
+      safely(app, 'new pictures', () => recordVersionArtwork(app, versionId));
+      if (def.artwork === 'ai-image') safely(app, 'AI pictures that were not used', () => recordUnusedPictures(app, versionId));
       if (def.artwork === 'ai-image') clearKeptPictures(app, versionId);
       result = { artwork: art.length };
       break;

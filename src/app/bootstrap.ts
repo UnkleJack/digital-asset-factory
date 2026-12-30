@@ -37,6 +37,9 @@ import { resolveChromePath } from '../config/chrome.ts';
 import { systemClock, type Clock } from '../core/time.ts';
 import { recoverDrafts } from '../engine/arcade/drafts.ts';
 import type { AppContext } from './context.ts';
+import { recordStore } from '../engine/records/store.ts';
+import { reindexBooks } from '../engine/records/books.ts';
+import { safely } from '../engine/records/service.ts';
 import { SettingsVisionProvider, type VisionProvider } from '../engine/generation/vision.ts';
 
 export interface BootstrapOptions {
@@ -197,5 +200,8 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
   };
   // Product types built in the app join the built-in ones (Templates → Your product types).
   loadCustomTypes(app);
+  // Authorship records on disk that the database doesn't know, for example after an older backup was put back.
+  const found = safely(app, 'reading in record folders', () => recordStore(app).reindex() + reindexBooks(app));
+  if (found) log.info('Read in authorship records the database did not know', { records: found });
   return app;
 }

@@ -601,6 +601,10 @@ export const SettingsSchema = z.object({
     // cloud-synced folder (iCloud Drive, Google Drive, Dropbox) gives an off-computer copy with no extra steps.
     folder: z.string().trim().max(1000).default(''),
   }).prefault({}),
+  records: z.object({
+    // Who the steps in authorship records are by, filled in for you on the Authorship tab of a product (owner, 2026-12-28).
+    yourName: z.string().trim().max(200).default(''),
+  }).prefault({}),
   arcade: z.object({
     // The arcade's credit meter runs on this test number until live provider headroom is wired in
     // (spec milestone 6). The arcade always labels it TEST so it is never mistaken for live data.

@@ -21,6 +21,8 @@ import { withProfit } from '../listing/service.ts';
 import { holdFor, clearHold } from './holds.ts';
 import { setAsideFor, endSetAside } from './setAside.ts';
 import { whyAgain } from './reviewList.ts';
+import { recordDecision, safely } from '../records/service.ts';
+import { recordBook } from '../records/books.ts';
 
 export { holdForResearch, releaseHold, listHolds } from './holds.ts';
 export { setAside, putBack, listSetAside } from './setAside.ts';
@@ -108,6 +110,11 @@ export function decide(app: AppContext, itemId: string, input: DecideInput, acto
   if (versionId) clearHold(app, versionId, actor, 'decided');
   // Deciding a set-aside item (opened from the Set aside list) brings it back under the normal rules.
   if (versionId) endSetAside(app, versionId);
+  if (versionId) {
+    const when = app.db.value<string>('SELECT decided_at FROM approval_decisions WHERE id = ?', result.decisionIds[0]);
+    safely(app, 'your decision', () => recordDecision(app, versionId, { kept: input.decision === 'approved', why: (input.notes ?? '').trim(), by: actor === 'user' ? 'you' : 'app', when }));
+    if (input.decision === 'approved') safely(app, 'what went into the set', () => recordBook(app, versionId, { when }));
+  }
   // A newer version passed QA and is approved: its older versions leave the Rework page by themselves.
   if (versionId && input.decision === 'approved') fixEarlierVersions(app, versionId);
   return result;

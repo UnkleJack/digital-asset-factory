@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LicenseButton } from '../license.tsx';
 import { ContentEditor } from '../contentEditor.tsx';
 import { SpriteStudio } from '../spriteStudio.tsx';
+import { AuthorshipTab } from '../records.tsx';
 import { assetPreview, DownloadButton, FileLink, usePreviews } from '../previews.tsx';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, assetUrl, errorText, useApi } from '../api.ts';
@@ -68,12 +69,13 @@ export function ProductDetail() {
               {v.version.status === 'in_progress' && <div className="banner info"><span className="spinner" /> It's being made right now ({label(v.version.stage).toLowerCase()}). This page updates by itself.</div>}
               {/* The card above covers the newest version. An older one, or one you marked done, still says why it stopped. */}
               {['failed', 'qa_failed'].includes(v.version.status) && !(needsFix && v.version.id === p.product.current_version_id) && <StoppedNote v={v} />}
-              <Tabs value={tab} onChange={setTab} tabs={[...(p.product.product_type === 'pixel-sprites' ? [{ id: 'sprites', label: 'Sprite studio' }] : []), { id: 'overview', label: 'Overview' }, { id: 'qa', label: `Checks (${label(v.version.qa_status).toLowerCase()})` }, { id: 'listings', label: `Listings (${v.listings.length})` }, { id: 'provenance', label: 'Provenance & cost' }, { id: 'history', label: 'History & related' }]} />
+              <Tabs value={tab} onChange={setTab} tabs={[...(p.product.product_type === 'pixel-sprites' ? [{ id: 'sprites', label: 'Sprite studio' }] : []), { id: 'overview', label: 'Overview' }, { id: 'qa', label: `Checks (${label(v.version.qa_status).toLowerCase()})` }, { id: 'listings', label: `Listings (${v.listings.length})` }, { id: 'provenance', label: 'Provenance & cost' }, { id: 'authorship', label: 'Authorship' }, { id: 'history', label: 'History & related' }]} />
               {tab === 'sprites' && p.product.product_type === 'pixel-sprites' && <SpriteStudio versionId={v.version.id} isCurrent={v.version.id === p.product.current_version_id} onSaved={(nid) => { setVersionId(nid); prod.reload(); }} />}
               {tab === 'overview' && <Overview v={v} />}
               {tab === 'qa' && <QaTab v={v} />}
               {tab === 'listings' && <ListingsTab v={v} />}
               {tab === 'provenance' && <ProvenanceTab v={v} />}
+              {tab === 'authorship' && <AuthorshipTab productId={p.product.id} />}
               {tab === 'history' && <HistoryTab p={p} />}
               {modal === 'content' && <ContentEditor version={v.version} product={p.product} aiWritesWords={p.ai?.writesWords} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} onVariation={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
               {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} ai={p.ai} typeName={label(p.product.product_type)} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}

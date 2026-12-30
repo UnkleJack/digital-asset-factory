@@ -63,6 +63,7 @@ settings   audit_events   schema_migrations
 | `generation_runs` | provider, model, purpose, prompt hash, settings, tokens, image count, cost estimate and its basis, status, error, timestamps |
 | `assets.provenance` | producing tool (`chrome-pdf@155`, `procedural-svg@1`, `openai-images:<model>`, `exceljs`), source template id + revision, design system id, generation run id |
 | `qa_runs` / `qa_results` | every check, severity, outcome and details for every version |
+| `data/images/<DAF-0001>/record.json` | the authorship record of one product picture: machine steps, human steps, decision, publication and the sha256 of every file. The files are the truth; `image_records`, `image_record_links` and `book_records` are only an index, rebuilt from them at start |
 | `audit_events` | user and system actions (approve, reject, edit, publish, settings changes, secret set — never values) |
 
 Packaged products include a `manifest.json` (internal, not in the customer ZIP) carrying this

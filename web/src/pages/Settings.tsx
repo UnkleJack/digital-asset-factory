@@ -594,6 +594,7 @@ function LicenseRepackaging() {
  */
 function Backups() {
   const st = useApi<any[]>('/backups');
+  const auto = useApi<any>('/backups/status', { poll: 30000 });
   const settings = useApi<any>('/settings');
   const toast = useToast();
   const [folder, setFolder] = useState('');
@@ -606,8 +607,11 @@ function Backups() {
   const old = list.filter((b) => !b.rolling);
   return (
     <div className="stack">
-      <Card title="Your backup" actions={<ActionButton className="primary small" onClick={async () => { const b = await api('/backups', { body: {} }); toast(`Backup updated: ${b.copied} file${b.copied === 1 ? '' : 's'} copied, ${b.removed} removed`); st.reload(); }}>Back up now</ActionButton>}>
-        <p className="small muted" style={{ marginTop: 0 }}>There is <b>one</b> backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. It holds the database and every product file. API keys are not included (they stay in the Keychain), and the Chrome window's cache is skipped.</p>
+      <Card title="Your backup" actions={<ActionButton className="primary small" onClick={async () => { const b = await api('/backups', { body: {} }); toast(`Backup updated: ${b.copied} file${b.copied === 1 ? '' : 's'} copied, ${b.removed} removed`); st.reload(); auto.reload(); }}>Back up now</ActionButton>}>
+        <p className="small muted" style={{ marginTop: 0 }}>There is <b>one</b> backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. It holds the database, every product file and every authorship record. Records are never deleted from it, even if they go missing here. API keys are not included (they stay in the Keychain), and the Chrome window's cache is skipped.</p>
+        {auto.data?.error && <div className="banner bad">The last backup didn't work: {auto.data.error}</div>}
+        {auto.data?.recordProblems.length > 0 && <div className="banner warn">The backup kept its own copy of {auto.data.recordProblems.length} authorship file{auto.data.recordProblems.length === 1 ? '' : 's'}, because the one on this computer has lost or changed something: {auto.data.recordProblems.slice(0, 3).join(' ')}</div>}
+        {auto.data && <p className="small">{auto.data.automatic ? `Runs by itself once a day while the app is on.${auto.data.running ? ' One is running now.' : auto.data.lastOkAt ? ` Last one that worked: ${fmtDate(auto.data.lastOkAt)}.` : ''}` : 'Only runs when you press the button. Pick a backup folder below and it runs by itself once a day.'}</p>}
         {rolling ? (
           <div className="kv">
             <span>Last updated</span><span>{fmtDate(rolling.createdAt)}</span>
@@ -620,10 +624,10 @@ function Backups() {
         <p className="small muted">To restore: quit the app and run <code>npm run restore -- rolling</code>. Your current data is moved aside, not deleted.</p>
       </Card>
       <Card title="Backup folder">
-        <p className="small muted" style={{ marginTop: 0 }}>Leave empty to keep the backup on this computer (in <span className="mono">data/backups/rolling</span>). For a copy off this computer, paste the full path of a cloud-synced folder, for example iCloud Drive: <span className="mono">/Users/you/Library/Mobile Documents/com~apple~CloudDocs</span>. The backup goes in a folder called "Asset Foundry backup" inside it.</p>
+        <p className="small muted" style={{ marginTop: 0 }}>Leave empty to keep the backup on this computer (in <span className="mono">data/backups/rolling</span>). For a copy off this computer, paste the full path of a cloud-synced folder, for example iCloud Drive: <span className="mono">/Users/you/Library/Mobile Documents/com~apple~CloudDocs</span>. The backup goes in a folder called "Asset Foundry backup" inside it, and then runs by itself once a day.</p>
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <label className="f" style={{ flex: 1 }}>Folder<input value={folder} placeholder="Empty = on this computer" onChange={(e) => setFolder(e.target.value)} /></label>
-          <ActionButton className="primary small" disabled={folder.trim() === saved} onClick={async () => { setErr(null); try { await api('/settings/backups', { method: 'PATCH', body: { folder: folder.trim() } }); toast('Saved. The next backup goes there.'); settings.reload(); st.reload(); } catch (e) { setErr(errorText(e)); } }}>Save</ActionButton>
+          <ActionButton className="primary small" disabled={folder.trim() === saved} onClick={async () => { setErr(null); try { await api('/settings/backups', { method: 'PATCH', body: { folder: folder.trim() } }); toast('Saved. The next backup goes there.'); settings.reload(); st.reload(); auto.reload(); } catch (e) { setErr(errorText(e)); } }}>Save</ActionButton>
         </div>
         {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
       </Card>

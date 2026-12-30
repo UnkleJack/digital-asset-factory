@@ -12,6 +12,7 @@ import { AppError, ProviderError, errorMessage, permanent } from '../../core/err
 import { newId } from '../../core/ids.ts';
 import { seededRandom, sha256 } from '../../core/hash.ts';
 import { redact } from '../../logging/logger.ts';
+import { recordUnusedPictures, safely } from '../records/service.ts';
 
 export interface BudgetGuard {
   check(estimateUsd: number | null, what: string): void;
@@ -175,7 +176,7 @@ export async function imageGeneratorFor(app: AppContext, trace: CallTrace): Prom
       const servedBy = res.provider ?? provider.id;
       const usedHash = res.reworded && opts.reworded ? sha256(opts.reworded) : promptHash;
       const runId = recordRun(app, { trace, purpose: 'artwork', provider: servedBy, model: res.model, promptHash: usedHash, settings: { size: opts.size, quality: g.openai.quality }, usage: res.usage, costUsd: est.usd, costBasis: est.basis, status: 'succeeded', startedAt });
-      return { ...(await asPng(app, res)), provenance: { generator: servedBy, provider: servedBy, model: res.model, promptHash: usedHash, generationRunId: runId, ...(res.seed !== undefined && { seed: res.seed }), ...(res.reworded && { prompt: opts.reworded }) } };
+      return { ...(await asPng(app, res)), provenance: { generator: servedBy, provider: servedBy, model: res.model, promptHash: usedHash, generationRunId: runId, prompt: res.reworded && opts.reworded ? opts.reworded : prompt, ...(res.seed !== undefined && { seed: res.seed }), settings: { size: opts.size, ...res.sent }, madeAt: startedAt } };
     } catch (err) {
       recordRun(app, { trace, purpose: 'artwork', provider: provider.id, model: provider.model(), promptHash, settings: { size: opts.size }, usage: null, costUsd: null, costBasis: 'unknown', status: 'failed', error: errorMessage(err), startedAt });
       throw err;
@@ -210,7 +211,9 @@ function sweepKeptPictures(app: AppContext): void {
   if (!existsSync(root)) return;
   for (const id of readdirSync(root)) {
     const status = app.db.value<string>('SELECT status FROM product_versions WHERE id = ?', id);
-    if (status !== 'in_progress' && status !== 'failed') rmSync(join(root, id), { recursive: true, force: true });
+    if (status === 'in_progress' || status === 'failed') continue;
+    safely(app, 'AI pictures of a dropped version', () => recordUnusedPictures(app, id));
+    rmSync(join(root, id), { recursive: true, force: true });
   }
 }
 

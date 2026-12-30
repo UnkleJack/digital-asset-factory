@@ -11,9 +11,13 @@ import { shippedWorkflow, type ComfyWorkflowId } from '../src/engine/generation/
 import { imageGeneratorFor } from '../src/engine/generation/service.ts';
 import { provenanceUsedAi } from '../src/engine/listing/service.ts';
 import { startBuildFrom, listBuilds, buildOptions } from '../src/engine/references/buildFrom.ts';
-import { getReference, importReferenceImage, listReferences, referenceImageAsPng, tagsFor } from '../src/engine/references/service.ts';
+import { createProductFromReferences, getReference, importReferenceImage, listReferences, referenceImageAsPng, tagsFor } from '../src/engine/references/service.ts';
 import { createWorker } from '../src/jobs/handlers.ts';
 import type { Worker } from '../src/jobs/worker.ts';
+import { runStage } from '../src/jobs/pipeline.ts';
+import type { JobRow } from '../src/jobs/queue.ts';
+import { recordStore } from '../src/engine/records/store.ts';
+import { APP_COMMIT } from '../src/core/gitVersion.ts';
 import { lineArtPng, mockServer, type MockReply, type MockServer } from './mockServers.ts';
 import { idle, tempDir } from './helpers.ts';
 
@@ -183,6 +187,25 @@ test('Build from this picture: the new one lands on the shelf with its source, w
   const { provenance } = await referenceImageAsPng(app, made.id);
   assert.equal(provenance.builtFrom, id);
   assert.equal(provenanceUsedAi(provenance), true, 'so the badge and the Etsy disclosure say AI');
+});
+
+test('its authorship record is a machine step that names the picture it started from', async () => {
+  fake.picture = lineArtPng(320, 256); // The shelf keeps one of two identical pictures.
+  const id = shelfPicture();
+  await startBuildFrom(app, { referenceId: id, way: 'reference', words: 'a fox in ferns', closeness: 0.4 });
+  await idle(app);
+  const made = listReferences(app, 'image').find((r) => r.prompt === 'a fox in ferns')!;
+  const { version } = createProductFromReferences(app, { referenceIds: [made.id] });
+  for (const type of ['generate_content', 'generate_artwork']) await runStage(app, { id: 'job_x', type, version_id: version.id, payload: { versionId: version.id } } as unknown as JobRow);
+  const r = recordStore(app).byKey(`import:${made.id}`)!;
+  assert.equal(r.machine_steps.length, 1);
+  const m = r.machine_steps[0]!;
+  assert.deepEqual({ model: m.model, prompt: m.prompt, seed: m.seed, input: m.input_file, daf: m.daf_version }, { model: CKPT, prompt: 'a fox in ferns', seed: String(sent()['5']!.inputs.seed), input: 'imported/fox.png', daf: APP_COMMIT });
+  assert.match(m.settings, /closeness: 0\.4/);
+  assert.ok(m.output_file.startsWith('02-generated/'));
+  assert.equal(r.used_in[0]!.file, m.output_file);
+  assert.deepEqual(r.log.map((l) => [l.what, l.file]), [['imported', 'imported/fox.png']], 'only the picture that was brought in counts as imported');
+  assert.deepEqual(r.human_steps, []);
 });
 
 test('Build from this picture says why it cannot start, or why it failed', async () => {

@@ -6,6 +6,7 @@ import { recordRun } from '../generation/service.ts';
 import { closenessOf, wordsIn, WorkflowError } from '../generation/comfy/workflow.ts';
 import { getReference, importReferenceImage, referenceImageAsPng } from './service.ts';
 import { sha256 } from '../../core/hash.ts';
+import { APP_COMMIT } from '../../core/gitVersion.ts';
 
 /**
  * "Build from this picture" (owner, 2026-12-30): a picture on the Imports shelf goes to ComfyUI on this computer, and
@@ -69,7 +70,7 @@ export async function buildFromJob(app: AppContext, job: JobRow): Promise<unknow
     recordRun(app, { ...run, model: null, settings: { way: p.way, closeness: p.closeness ?? null }, usage: null, status: 'failed', error: err instanceof Error ? err.message : String(err) });
     throw err;
   }
-  recordRun(app, { ...run, model: made.model, settings: { way: p.way, closeness: p.closeness ?? null, seed: made.seed }, usage: { inputTokens: null, outputTokens: null, images: 1 }, status: 'succeeded' });
+  recordRun(app, { ...run, model: made.model, settings: { way: p.way, closeness: p.closeness ?? null, seed: made.seed, dafVersion: APP_COMMIT }, usage: { inputTokens: null, outputTokens: null, images: 1 }, status: 'succeeded' });
   const out = importReferenceImage(app, {
     fileName: `${from.label}-${p.way}.png`,
     data: made.png,

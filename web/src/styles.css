@@ -797,3 +797,17 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .remake-line .fix-title { font-size: calc(16px * var(--text-scale)); }
 .remake-text { flex: 1 1 300px; display: grid; gap: 2px; }
 .remake-text b { font-weight: 500; }
+
+/* Authorship records (web/src/records.tsx) */
+.rec-thumb { width: 56px; height: 56px; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 6px; flex: none; }
+.rec-group { padding: 10px 0; border-top: 1px solid var(--border); }
+.rec-group:first-of-type { border-top: 0; }
+.rec-files { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.rec-file { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.rec-step { padding: 10px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.rec-step:first-of-type { border-top: 0; padding-top: 0; }
+.rec-kv { margin-top: 6px; }
+.rec-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 12px; background: var(--surface-2); border-radius: 8px; font-size: calc(13px * var(--text-scale)); }
+.rec-log { margin: 8px 0 0; padding-left: 18px; }
+.rec-tip { color: var(--warn); }
+.rec-choice { margin-top: 12px; align-items: flex-end; }

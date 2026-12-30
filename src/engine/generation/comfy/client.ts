@@ -226,6 +226,6 @@ export class ComfyImageProvider implements ImageProvider {
 
   async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
     const p = await this.client.make('scratch', { words: req.prompt, size: SIZES[req.size] });
-    return { png: p.png, widthPx: p.widthPx, heightPx: p.heightPx, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: p.model, seed: p.seed };
+    return { png: p.png, widthPx: p.widthPx, heightPx: p.heightPx, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: p.model, seed: p.seed, sent: { ...SIZES[req.size] } };
   }
 }
