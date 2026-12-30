@@ -55,8 +55,8 @@ export const SCREENS: Screen[] = [
     doing: 'Watch approved products get grouped into bundles to sell together.',
     next: 'A full pack becomes one bundle product and goes to Review.' },
 
-  { to: '/listings', label: 'Listings & posting', group: 'sell', icon: '☰', was: 'Marketplace listings, plus Publishing status', also: ['/publishing'],
-    doing: 'Check each shop\'s title, price and tags, then export or post.',
+  { to: '/listings', label: 'Listings & posting', group: 'sell', icon: '☰', was: 'Marketplace listings, plus Publishing status', also: ['/publishing', '/live'],
+    doing: 'Check each shop\'s title, price and tags, export or post, and see what is up where.',
     next: 'Nothing is posted until it is approved and Publishing is unlocked.' },
   { to: '/analytics', label: 'Sales', group: 'sell', icon: '◔', was: 'Analytics',
     doing: 'See what sold, where, and what you kept after fees.',

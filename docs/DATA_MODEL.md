@@ -116,4 +116,5 @@ produces a different fingerprint; the approval is marked `invalidated_at` and pu
 | `plan_runs` | `(plan_id, slot)` unique | A scheduled slot runs at most once |
 | `publication_attempts` | `idempotency_key` unique among `started`/`succeeded`/`unknown` | A publish for the same listing + approval can't be started twice; `unknown` blocks retries until reconciled |
 | `external_listings` | `(marketplace, external_id)` unique | One local record per remote listing |
+| `live_posts` | `(platform, external_id)` unique | Things posted without a DAF listing (the Live tab, migration 032); never read by Sales |
 | `recommendations` | `fingerprint` unique among `open` | The same recommendation isn't repeated while open |

@@ -10,6 +10,7 @@ import { MARKETPLACES } from '../../core/marketplaces.ts';
 import { publishingLocked } from '../../engine/publishing/lock.ts';
 import { pinQueue, markPinPosted, unmarkPinPosted, type PinFilter } from '../../engine/publishing/pins.ts';
 import { adapterForApp, gumroadClientFor, syncGumroadSales, refreshGumroadListings } from '../../engine/publishing/gumroad.ts';
+import { liveItems, addPost, editPost, deletePost, setDown, findGumroadProducts, addGumroadProducts } from '../../engine/publishing/live.ts';
 import { runReleaseQa } from '../../engine/qa/service.ts';
 import { rerunReleaseChecks } from '../../engine/listing/recheck.ts';
 import { enqueue } from '../../jobs/queue.ts';
@@ -123,5 +124,26 @@ export function registerPublishingRoutes(s: FastifyInstance, { app }: ServerDeps
     unmarkPinPosted(app, p.id, int(p.no, 0, 1, 50));
     return { ok: true };
   });
+  // The Live tab. Only the three /gumroad routes contact Gumroad (read only), and the Publishing lock stops them.
+  const PostBody = z.object({ platform: z.string().min(1).max(60), url: z.string().min(8).max(2000), title: z.string().min(1).max(300), priceCents: z.number().int().min(0).max(100_000_000).nullish(), productId: z.string().max(60).nullish(), postedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() });
+  s.get('/api/live', async () => liveItems(app));
+  s.post('/api/live/posts', async (req) => ({ id: addPost(app, parse(PostBody, req.body, 'post')) }));
+  s.patch('/api/live/posts/:id', async (req) => {
+    editPost(app, (req.params as P).id, parse(PostBody, req.body, 'post'));
+    return { ok: true };
+  });
+  s.delete('/api/live/posts/:id', async (req) => {
+    deletePost(app, (req.params as P).id);
+    return { ok: true };
+  });
+  s.post('/api/live/down', async (req) => {
+    const b = parse(z.object({ kind: z.enum(['listing', 'post']), id: z.string().min(1), down: z.boolean() }), req.body, 'post');
+    setDown(app, b.kind, b.id, b.down);
+    return { ok: true };
+  });
+  s.post('/api/live/gumroad/check', async (req) => refreshGumroadListings(app, parse(z.object({ id: z.string().optional() }), req.body, 'check').id));
+  s.post('/api/live/gumroad/find', async () => findGumroadProducts(app));
+  s.post('/api/live/gumroad/add', async (req) => addGumroadProducts(app, parse(z.object({ ids: z.array(z.string()).min(1).max(5000) }), req.body, 'selection').ids));
+
   s.get('/api/listings/:id/raw', async (req) => getListing(app.db, (req.params as P).id));
 }

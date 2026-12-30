@@ -8,19 +8,19 @@ This file is written by the app from its own code, the docs it checks and the la
 
 | | |
 | --- | --- |
-| Tests | all passed: 625 passed, 0 failed, 5 skipped of 630; type check clean. Run on 2026-12-30 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
-| Docs checked | 73 current docs, 1152 statements looked at |
-| Docs that disagree with the code | 1 finding, 1 of them in Constitution Articles 1 to 6 (yours to change) |
+| Tests | all passed: 632 passed, 0 failed, 5 skipped of 637; type check clean. Run on 2026-12-30 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
+| Docs checked | 73 current docs, 1159 statements looked at |
+| Docs that disagree with the code | 2 findings, 1 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
-| The code today | 52 product types, 17 sidebar screens, migrations 001 to 031, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
+| The code today | 52 product types, 17 sidebar screens, migrations 001 to 032, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
 
 ## Test results
 
-Recorded 2026-12-30T09:42:58.560Z on Linux (a cloud session) with Node 26.15.1, from 96 test files in 1733 seconds.
+Recorded 2026-12-30T19:18:50.743Z on Linux (a cloud session) with Node 26.15.1, from 97 test files in 496 seconds.
 
 | Passed | Failed | Skipped | To do | Cancelled | Total |
 | --- | --- | --- | --- | --- | --- |
-| 625 | 0 | 5 | 0 | 0 | 630 |
+| 632 | 0 | 5 | 0 | 0 | 637 |
 
 Type check (`npm run typecheck`): no errors.
 
@@ -33,11 +33,11 @@ Each check reads the true value from the code and compares what the docs say. A 
 | Check | Looked at | Findings |
 | --- | --- | --- |
 | Docs the owner expects to exist | 5 | none |
-| Files and folders named in the docs exist | 316 | none |
+| Files and folders named in the docs exist | 320 | none |
 | Links between docs lead somewhere | 490 | none |
 | Every `npm run` command in the docs exists | 94 | none |
 | The Node version the docs ask for | 6 | none |
-| Migration numbers | 38 | none |
+| Migration numbers | 41 | 1 |
 | How many product types the docs say there are | 4 | none |
 | How many AI providers the docs say there are | 3 | none |
 | Settings named in the docs exist | 14 | none |
@@ -50,6 +50,12 @@ Each check reads the true value from the code and compares what the docs say. A 
 Only you change these articles, so they are listed here and left alone.
 
 - **CONSTITUTION.md:62**: Registered but not listed: pixel-sprites, model-pack. It says: "Article 4 lists the registered product types"
+
+### Everything else
+
+**CONSTITUTION.md**
+
+- line 146: The migrations run 001 to 032. It says: "\| Database migrations \| `src/db/migrations/` (001 to 031; 031 is the index of authorship records; 030 remembers which picture an import was built from; 029 m..."
 
 ## What is untested on the Mac
 

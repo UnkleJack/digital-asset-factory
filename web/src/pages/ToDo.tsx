@@ -65,7 +65,7 @@ function FactoryNumbers({ d }: { d: any }) {
         <Stat value={d.counts.products} label="Products" to="/library" />
         <Stat value={d.counts.inProduction} label="Being made" to="/jobs" />
         <Stat value={d.counts.approved} label="Approved" to="/library?versionStatus=approved" />
-        <Stat value={d.counts.publishedManual + d.counts.publishedVerified} label="Listings up in shops" to="/publishing" />
+        <Stat value={d.counts.publishedManual + d.counts.publishedVerified} label="Listings up in shops" to="/live" />
       </div>
       <div className="grid g2" style={{ marginTop: 14 }}>
         <Card title="Recent stops" actions={<Link to="/jobs">Jobs log</Link>}>

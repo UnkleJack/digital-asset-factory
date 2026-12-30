@@ -811,3 +811,11 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .rec-log { margin: 8px 0 0; padding-left: 18px; }
 .rec-tip { color: var(--warn); }
 .rec-choice { margin-top: 12px; align-items: flex-end; }
+
+/* Live tab (Listings & posting) */
+.live-thumb { width: 44px; height: 56px; object-fit: cover; border-radius: 4px; display: block; filter: brightness(.85); }
+.live-url { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-pick { padding: 8px 10px; cursor: pointer; }
+.live-pick input { width: auto; }
+table.t.live-table th:first-child, table.t.live-table td:first-child { width: 64px; min-width: 0; padding-right: 0; }
+table.t.live-table th:nth-child(3), table.t.live-table td:nth-child(3) { min-width: 170px; }

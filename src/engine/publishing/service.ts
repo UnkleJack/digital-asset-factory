@@ -192,7 +192,7 @@ export function recordManualPublication(app: AppContext, listingId: string, inpu
   const recorded = app.db.get<{ external_url: string }>('SELECT external_url FROM external_listings WHERE listing_id = ?', listing.id);
   if (recorded && recorded.external_url !== input.externalUrl) throw conflict(`This listing is already marked as live at ${recorded.external_url}.`);
   const externalId = (input.externalId?.trim() || input.externalUrl.match(/\/listing\/(\d+)/)?.[1] || input.externalUrl).slice(0, 300);
-  const clash = app.db.get<{ listing_id: string }>('SELECT listing_id FROM external_listings WHERE marketplace = ? AND external_id = ?', listing.marketplace, externalId);
+  const clash = app.db.get<{ listing_id: string }>('SELECT listing_id FROM external_listings WHERE marketplace = ? AND (external_id = ? OR external_url = ?) ORDER BY listing_id = ? DESC', listing.marketplace, externalId, input.externalUrl, listing.id);
   if (clash && clash.listing_id !== listing.id) throw conflict('That address already belongs to another of your listings. Check that you copied the right one.');
   const attempt = startAttempt(app, listing, 'record_manual', approval, listing.marketplace, { externalUrl: input.externalUrl });
   if (attempt.existing) return getListing(app.db, listingId);

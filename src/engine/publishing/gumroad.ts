@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { AppContext } from '../../app/context.ts';
 import { AppError } from '../../core/errors.ts';
 import { newId } from '../../core/ids.ts';
+import { gumroadSlug } from '../../core/platforms.ts';
 import { publishingLocked } from './lock.ts';
 import { adapterFor, gumroadAdapter, OutcomeUnknownError, type AdapterInput, type MarketplaceAdapter, type PublishResult, type ReconcileResult } from './adapters.ts';
 
@@ -37,6 +38,9 @@ export interface GumroadConfig {
   baseUrl: string;
   timeoutMs: number;
 }
+
+/** One product on the owner's account. Price and currency are null when Gumroad doesn't send them. */
+export interface GumroadProduct { id: string; name: string; published: boolean; shortUrl: string | null; priceCents: number | null; currency: string | null }
 
 export class GumroadError extends AppError {
   readonly status: number;
@@ -182,12 +186,12 @@ export class GumroadClient {
   }
 
   /** Every product on the account (id, name, published), following Gumroad's pages. */
-  async listProducts(): Promise<{ id: string; name: string; published: boolean; shortUrl: string | null }[]> {
-    const out: { id: string; name: string; published: boolean; shortUrl: string | null }[] = [];
+  async listProducts(): Promise<GumroadProduct[]> {
+    const out: GumroadProduct[] = [];
     let pageKey: string | undefined;
     for (let page = 0; page < 100; page++) {
-      const res = await this.call<{ products?: { id: string; name?: string; published?: boolean; short_url?: string }[]; next_page_key?: string }>('GET', '/products', { query: pageKey ? { page_key: pageKey } : {} });
-      for (const p of res.products ?? []) out.push({ id: p.id, name: p.name ?? '', published: !!p.published, shortUrl: p.short_url ?? null });
+      const res = await this.call<{ products?: { id: string; name?: string; published?: boolean; short_url?: string; price?: unknown; currency?: unknown }[]; next_page_key?: string }>('GET', '/products', { query: pageKey ? { page_key: pageKey } : {} });
+      for (const p of res.products ?? []) out.push({ id: p.id, name: p.name ?? '', published: !!p.published, shortUrl: p.short_url ?? null, priceCents: typeof p.price === 'number' && Number.isInteger(p.price) && p.price >= 0 ? p.price : null, currency: typeof p.currency === 'string' && /^[a-z]{3}$/i.test(p.currency) ? p.currency.toUpperCase() : null });
       if (!res.next_page_key) break;
       pageKey = res.next_page_key;
     }
@@ -329,30 +333,62 @@ export async function syncGumroadSales(app: AppContext, opts: { sinceDays?: numb
   return { seen, imported, unmatched };
 }
 
+/** The product a pasted link points at. The part after /l/ is what Gumroad keeps the same across its link forms. */
+export function matchGumroadLink(products: GumroadProduct[], url: string | null): GumroadProduct | null {
+  const slug = gumroadSlug(url);
+  const hits = slug ? products.filter((p) => gumroadSlug(p.shortUrl) === slug) : [];
+  return hits.length === 1 ? hits[0] : null;
+}
+
+interface GumroadRow { t: 'external_listings' | 'live_posts'; id: string; external_id: string | null; url: string | null; state: string; removed_by: string | null }
+
 /**
- * Reads back every Gumroad product the app published: live, draft, or gone (deleted on Gumroad). Read only; it
- * changes nothing on Gumroad. Stopped by the Publishing lock, like the sales pull.
+ * Asks Gumroad about each product recorded here: live, draft, or gone (deleted on Gumroad). Read only; it changes
+ * nothing on Gumroad. Stopped by the Publishing lock, like the sales pull. `only` checks a single row.
+ *
+ * Something recorded by hand starts with only its link, not Gumroad's product id. Those are looked up by link in the
+ * account's product list, and the real id is saved. A link that matches nothing is counted as `unmatched` and its state
+ * stays unknown: a link we can't place is not proof that the product was deleted.
  */
-export async function refreshGumroadListings(app: AppContext): Promise<{ checked: number; changed: number; removed: number; locked?: true }> {
+export async function refreshGumroadListings(app: AppContext, only?: string): Promise<{ checked: number; changed: number; removed: number; unmatched?: number; locked?: true }> {
   if (publishingLocked(app)) return { checked: 0, changed: 0, removed: 0, locked: true };
   const client = gumroadClientFor(app);
-  const rows = app.db.all<{ id: string; external_id: string; state: string }>("SELECT id, external_id, state FROM external_listings WHERE marketplace = 'gumroad' AND external_id IS NOT NULL");
-  let changed = 0, removed = 0;
+  const rows = app.db.all<GumroadRow>(`SELECT 'external_listings' AS t, id, external_id, external_url AS url, state, removed_by FROM external_listings WHERE marketplace = 'gumroad'
+    UNION ALL SELECT 'live_posts', id, external_id, url, state, removed_by FROM live_posts WHERE platform = 'gumroad'`).filter((r) => !only || r.id === only);
+  let changed = 0, removed = 0, unmatched = 0;
+  let list: GumroadProduct[] | null = null;
   const now = app.clock.now().toISOString();
   for (const r of rows) {
-    let state: 'active' | 'draft' | 'removed';
+    let state: string;
     let url: string | null = null;
-    try {
-      const p = await client.getProduct(r.external_id);
-      state = p.published ? 'active' : 'draft';
-      url = p.shortUrl;
-    } catch (err) {
-      if (err instanceof GumroadError && err.status === 404) state = 'removed';
-      else throw err;
+    let id = r.external_id;
+    if (!id || /^https?:/i.test(id)) {
+      list ??= await client.listProducts();
+      const hit = matchGumroadLink(list, r.url ?? id);
+      if (hit) {
+        state = hit.published ? 'active' : 'draft';
+        const column = r.t === 'live_posts' ? 'platform' : 'marketplace';
+        // The id can already be on another row (the same product recorded twice); then this row keeps its link.
+        if (!app.db.get(`SELECT 1 FROM ${r.t} WHERE ${column} = 'gumroad' AND external_id = ? AND id <> ?`, hit.id, r.id)) id = hit.id;
+      } else {
+        unmatched++;
+        state = r.removed_by === 'user' ? 'removed' : 'unknown';
+      }
+    } else {
+      try {
+        const p = await client.getProduct(id);
+        state = p.published ? 'active' : 'draft';
+        url = p.shortUrl;
+      } catch (err) {
+        if (err instanceof GumroadError && err.status === 404) state = 'removed';
+        else throw err;
+      }
     }
     if (state !== r.state) changed++;
     if (state === 'removed') removed++;
-    app.db.run('UPDATE external_listings SET state = ?, external_url = coalesce(?, external_url), last_reconciled_at = ?, updated_at = ? WHERE id = ?', state, url, now, now, r.id);
+    // Gumroad's answer wins over what was ticked here: if it says the product is up, it is up.
+    app.db.run(`UPDATE ${r.t} SET state = ?, external_id = ?, ${r.t === 'live_posts' ? 'url = coalesce(?, url)' : 'external_url = coalesce(?, external_url)'}, last_reconciled_at = ?, updated_at = ?,
+      removed_at = CASE WHEN ? = 'removed' THEN coalesce(removed_at, ?) END, removed_by = CASE WHEN ? = 'removed' THEN coalesce(removed_by, 'gumroad') END WHERE id = ?`, state, id, url, now, now, state, now, state, r.id);
   }
-  return { checked: rows.length, changed, removed };
+  return { checked: rows.length, changed, removed, ...(unmatched ? { unmatched } : {}) };
 }

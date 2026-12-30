@@ -630,7 +630,7 @@ The **sort** menu changes the order: newest first, product type, category, shop,
 
 ## 10. Listings & posting
 
-**What it's for:** the text each shop shows for your products, and getting it up there. It's two tabs: **Listing text** and **Posting**. The Publishing lock banner is at the top of both.
+**What it's for:** the text each shop shows for your products, and getting it up there. It's three tabs: **Listing text**, **Posting** and **Live**. The Publishing lock banner is at the top of both.
 
 ### Listing text tab
 
@@ -677,6 +677,19 @@ Export packages, listings you put up yourself, and sorting out the times the app
 - **Did it go up?** appears when we sent a listing to the shop and never heard back. Look at the shop, then either paste the address and press **It's live**, or press **It isn't there**. The app won't try again until you answer, so you can't end up with two.
 
 **Pinterest pins** (the card under the list). Once a listing has a live address, that product's three marketing-kit pins wait here. Each one has **Download image** and **Copy** buttons for its title, description and link. The link is the live address with a tracking ending already on it. The board comes from Settings → Selling → Pinterest boards. Post the pin on Pinterest yourself (Create → Pin), then press **Mark posted** here; **Undo** reverses the record. The app never contacts Pinterest, so the Publishing lock doesn't affect this card. Post each pin once: Pinterest treats the same picture with the same link as repetitive.
+
+### Live tab
+
+What's up right now, grouped by platform. A row is there because the app posted it, you recorded it on the Posting tab, you marked a pin posted, or you added it here.
+
+- **Is it up?** says how the app knows. Gumroad is the only shop it can ask, so Gumroad rows say **Live**, **Draft** or **Deleted on Gumroad**, with when it last checked. Everything else says **Posted, not checked** and "You told the app". Click the link to look for yourself.
+- **Check on Gumroad** asks about one item and **Check all on Gumroad** asks about all of them. Neither changes anything there. Both need Publishing unlocked.
+- **Not found on your Gumroad** means no product on your account has that link. Check the link.
+- **Find my other Gumroad products** reads your Gumroad product list and shows what's missing here. Tick the ones to add.
+- **Add something I posted elsewhere** is for anything you put up without DAF, on any platform. Pick the platform or type its name. **Edit** changes one of these later, and **Delete entry** inside it is for mistakes.
+- **I took it down** is only a note here, so take it down on the platform too. The row is kept: tick **Show taken down** to see it, and press **It's back up** to undo.
+
+Items you add here don't count in Sales.
 
 ---
 

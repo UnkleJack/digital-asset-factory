@@ -86,6 +86,7 @@ function BackOffice() {
           <Route path="/ai-notes" element={<AiNotes />} />
           <Route path="/listings" element={<Selling />} />
           <Route path="/publishing" element={<Selling />} />
+          <Route path="/live" element={<Selling />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/missions" element={<MissionsPage />} />
