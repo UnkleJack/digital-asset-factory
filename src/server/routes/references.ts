@@ -11,6 +11,7 @@ import {
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
 import { parse, type P, type Q } from './util.ts';
+import { buildOptions, listBuilds, startBuildFrom, MAX_WORDS } from '../../engine/references/buildFrom.ts';
 import { fetchImage } from '../../engine/references/fetchImage.ts';
 import { readMandalaFromReference } from '../../engine/references/service.ts';
 
@@ -65,6 +66,12 @@ function summary(o: ImportOutcome) {
   return o;
 }
 
+const BuildBody = z.object({
+  way: z.enum(['reference', 'cleanup']),
+  words: z.string().max(MAX_WORDS),
+  closeness: z.number().min(0).max(1).optional(),
+});
+
 const kindOf = (v: unknown) => (v === 'image' || v === 'text' ? v : undefined);
 
 export function registerReferenceRoutes(s: FastifyInstance, { app }: ServerDeps): void {
@@ -97,6 +104,11 @@ export function registerReferenceRoutes(s: FastifyInstance, { app }: ServerDeps)
 
   // Reads a mandala picture's repeat count and rough detail level, to fill in New product's settings. Nothing is stored.
   s.post('/api/references/:id/read-mandala', async (req) => readMandalaFromReference(app, (req.params as P).id));
+
+  // Build from this picture: ComfyUI draws a new one from it, and it lands on the shelf when it is done.
+  s.get('/api/references/build-options', async () => buildOptions(app));
+  s.get('/api/references/builds', async () => listBuilds(app));
+  s.post('/api/references/:id/build', async (req) => startBuildFrom(app, { referenceId: (req.params as P).id, ...parse(BuildBody, req.body, 'picture') }));
 
   s.post('/api/references/images', async (req) => {
     const b = parse(ImageBody, req.body, 'image');

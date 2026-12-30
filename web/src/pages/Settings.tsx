@@ -183,7 +183,7 @@ function ObjectFields({ value, onChange, path }: { value: any; onChange: (v: any
 
 const SELECT_OPTIONS: Record<string, string[]> = {
   textProvider: ['nvidia', 'gemini', 'openrouter', 'cerebras', 'mistral', 'github', 'together', 'groq', 'huggingface', 'anthropic', 'deterministic'],
-  imageProvider: ['cloudflare', 'pollinations', 'together', 'huggingface', 'gemini', 'openai', 'replicate', 'fal', 'grok', 'none'],
+  imageProvider: ['cloudflare', 'local', 'pollinations', 'together', 'huggingface', 'gemini', 'openai', 'replicate', 'fal', 'grok', 'none'],
   unconfiguredPolicy: ['deterministic', 'fail'],
   // Generation → Cloudflare: what happens when the free daily Neurons run out (owner, 2026-12-11).
   atDailyCap: ['wait', 'use_backups'],
@@ -209,6 +209,7 @@ const OPTION_LABELS: Record<string, string> = {
   ...AI_PROVIDER_LABELS,
   cloudflare: 'Cloudflare Workers AI (FLUX.1 schnell, free daily allowance, pictures you may sell)',
   pollinations: 'Pollinations.ai (FLUX / SD, 100% Free, no key)',
+  local: 'ComfyUI on this computer (free, no key; ComfyUI has to be running)',
   wait: 'Wait for the 00:00 UTC reset (no backups)',
   use_backups: 'Move on to the image backups',
   together: 'Together AI (FLUX / SDXL, free / fast)',
@@ -345,9 +346,28 @@ function AiProviders({ settings, onChanged }: { settings: any; onChanged: () => 
         <p className="small muted">Change the first choice, backup order and models under the Generation tab. The picture-reading AI is under Generation → Vision: pick a provider and type a model that can read pictures.</p>
       </Card>
     </div>
+    <ComfyCheck />
     <FreeAiCheck vision={settings.data?.settings?.generation?.vision} onChanged={onChanged} />
     <CompareThinking nvidia={settings.data?.settings?.generation?.nvidia} onChanged={onChanged} />
     </>
+  );
+}
+
+const COMFY_WORKFLOWS: Record<string, string> = { scratch: '01 Mandala from scratch', reference: '02 Mandala from reference', cleanup: '03 Coloring page cleanup' };
+
+/** "Check ComfyUI": is it running, and does it have what the three workflows need. Makes no picture. */
+function ComfyCheck() {
+  const [r, setR] = useState<any>(null);
+  return (
+    <Card title="ComfyUI on this computer" actions={<ActionButton className="primary small" onClick={async () => setR(await api('/comfyui/check', { body: {} }))}>Check ComfyUI</ActionButton>}>
+      <p className="small muted" style={{ marginTop: 0 }}>ComfyUI draws pictures on this computer, with no key and no daily limit. Start ComfyUI yourself first; DAF doesn't start it. To use it for coloring pages, pick it under <b>Generation → Image provider</b>. It also does <b>Build from this picture</b> on Imports. The check makes no picture, so it only takes a moment.</p>
+      {r && (r.reachable ? (
+        <div className="stack">
+          <span className="small"><Pill value="ready" text="Running" /> {[r.version && `ComfyUI ${r.version}`, r.device, r.memoryGb && `${r.memoryGb} GB memory`].filter(Boolean).join(' · ')}</span>
+          {r.workflows.map((w: any) => <div key={w.id} className="small"><Pill value={w.problems.length ? 'failed' : 'passed'} text={w.problems.length ? 'Not ready' : 'Ready'} /> <b>{COMFY_WORKFLOWS[w.id] ?? w.id}</b>{w.problems.length > 0 && <> {w.problems.join(' ')}</>}</div>)}
+        </div>
+      ) : <span className="small"><Pill value="failed" text="Not running" /> {r.why}</span>)}
+    </Card>
   );
 }
 

@@ -108,6 +108,8 @@ export interface ImageResult {
   neurons?: number;
   /** The first words were turned down and this picture came from `reworded`. */
   reworded?: boolean;
+  /** The number the picture was started from, when the provider says: the same words and seed draw it again. */
+  seed?: number;
 }
 
 export interface ImageProvider {
@@ -589,6 +591,7 @@ function providerLabel(id: string): string {
   if (id === 'anthropic') return 'Anthropic';
   if (id === 'cloudflare') return 'Cloudflare';
   if (id === 'pollinations') return 'Pollinations';
+  if (id === 'local') return 'ComfyUI';
   return (TEXT_PROVIDER_META as Record<string, { label: string }>)[id]?.label ?? id;
 }
 
@@ -1670,69 +1673,6 @@ export class OpenRouterImageProvider implements ImageProvider {
     const dims = pngSize(png);
     if (!dims) throw new ProviderError('openrouter', 'invalid_output', 'The returned image is not a valid PNG.');
     return { png, widthPx: dims.width, heightPx: dims.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: cfg.imageModel ?? 'google/gemini-2.5-flash-image' };
-  }
-}
-
-const LOCAL_IMAGE_SIZES = { portrait: { width: 768, height: 1024 }, square: { width: 1024, height: 1024 }, landscape: { width: 1024, height: 768 } } as const;
-
-export class LocalImageProvider implements ImageProvider {
-  readonly id = 'local';
-  private baseUrl: string;
-
-  constructor(baseUrl = 'http://127.0.0.1:7861') {
-    this.baseUrl = baseUrl.replace(/\/$/, '');
-  }
-
-  async isConfigured(): Promise<boolean> {
-    try {
-      const res = await fetch(`${this.baseUrl}/health`, { signal: AbortSignal.timeout(3000) });
-      if (!res.ok) return false;
-      const body = await res.json();
-      return !!body.model_loaded;
-    } catch {
-      return false;
-    }
-  }
-
-  model(): string {
-    return 'sdxl-base-local';
-  }
-
-  async generateImage(req: { prompt: string; size: 'portrait' | 'square' | 'landscape' }): Promise<ImageResult> {
-    const dims = LOCAL_IMAGE_SIZES[req.size];
-    let res: Response;
-    try {
-      res = await fetch(`${this.baseUrl}/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: req.prompt,
-          width: dims.width,
-          height: dims.height,
-          steps: 30,
-          guidance_scale: 7.5,
-        }),
-        signal: AbortSignal.timeout(300000),
-      });
-    } catch (err) {
-      const name = (err as Error)?.name;
-      if (name === 'TimeoutError' || name === 'AbortError') throw new ProviderError('local', 'timeout', 'Local image request timed out.', err);
-      throw new ProviderError('local', 'connection', 'Could not reach local image server at ' + this.baseUrl, err);
-    }
-    if (!res.ok) {
-      const text = await res.text();
-      throw new ProviderError('local', 'bad_request', `Local server returned HTTP ${res.status}: ${text.slice(0, 200)}`);
-    }
-    const body = await res.json();
-    if (!body.image_url) throw new ProviderError('local', 'invalid_output', 'Local server returned no image URL.');
-    const dataUrl = body.image_url;
-    const commaIdx = dataUrl.indexOf(',');
-    if (commaIdx === -1) throw new ProviderError('local', 'invalid_output', 'Local server returned malformed image URL.');
-    const b64 = dataUrl.slice(commaIdx + 1);
-    const png = Buffer.from(b64, 'base64');
-    const measured = imageSize(png);
-    if (!measured) throw new ProviderError('local', 'invalid_output', 'The returned image is not valid.');
-    return { png, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: body.model ?? 'sdxl-base-local' };
   }
 }
 
