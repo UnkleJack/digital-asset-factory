@@ -5,6 +5,7 @@ import { Worker } from './worker.ts';
 import type { AppContext } from '../app/context.ts';
 import { addPlanRunNote } from '../scheduler/runs.ts';
 import { structureIdeaJob } from '../engine/ideas/service.ts';
+import { buildFromJob } from '../engine/references/buildFrom.ts';
 import { recheckInvalidListings } from '../engine/listing/recheck.ts';
 
 export function createWorker(app: AppContext, extra: Partial<Record<JobType, Handler>> = {}): Worker {
@@ -12,6 +13,7 @@ export function createWorker(app: AppContext, extra: Partial<Record<JobType, Han
   for (const s of STAGES) handlers[s] = runStage;
   handlers.recheck_listings ??= (a) => recheckInvalidListings(a, 'user');
   handlers.structure_idea ??= (a, job) => structureIdeaJob(a, String((job.payload as { ideaId?: string }).ideaId));
+  handlers.build_from_picture ??= buildFromJob;
   return new Worker(app, handlers, {
     onFinalFailure: (a, job, message) => {
       if (STAGES.includes(job.type)) onStageFailedFinal(a, job, message);

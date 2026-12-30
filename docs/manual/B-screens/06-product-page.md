@@ -46,6 +46,7 @@ Have the product made (status Ready, or Failed if you are investigating).
 
   ![Listings tab](../images/product-listings.png)
 - **Provenance & cost:** who or what wrote the content, every AI call with tokens and estimated cost, where each file came from. Cost is estimated from your price table, not an invoice.
+- **Authorship:** one record per picture: every version the machine made, your sketch and working files, what you changed by hand, and a summary of what to claim and what to say a machine made. Only you can add a step by a person. Full steps are in the [walkthrough](../../guide/WALKTHROUGH.md#authorship-records).
 - **History & related:** versions with notes, related products, near-duplicates ("consider merging"), products in the same category and the batches it has been in.
 
 **Tags card.** Tags decide which packs a product can join. Tags from the product itself are fixed; ones you add have an **x**. **Suggest with AI** needs a key.

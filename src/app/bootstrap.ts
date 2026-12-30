@@ -19,7 +19,6 @@ import {
   PollinationsImageProvider,
   CloudflareImageProvider,
   OpenRouterImageProvider,
-  LocalImageProvider,
   RoutedImageProvider,
   ImagePacer,
   OpenAICompatibleTextProvider,
@@ -30,6 +29,8 @@ import {
   type AiTextProviderId,
   type AiImageProviderId,
 } from '../engine/generation/providers.ts';
+import { ComfyClient, ComfyImageProvider } from '../engine/generation/comfy/client.ts';
+import type { WorkflowSource } from '../engine/generation/comfy/workflows.ts';
 import { seedBuiltins } from '../engine/templates/seed.ts';
 import { Pacer } from '../engine/generation/pacing.ts';
 import { resolveChromePath } from '../config/chrome.ts';
@@ -52,6 +53,8 @@ export interface BootstrapOptions {
   textProvider?: TextProvider;
   imageProvider?: ImageProvider;
   visionProvider?: VisionProvider;
+  /** Stand-in ComfyUI workflows (tests). */
+  comfyWorkflows?: WorkflowSource;
 }
 
 export interface App extends AppContext {
@@ -103,7 +106,8 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
       const pollinationsImage = new PollinationsImageProvider(() => settings.get('generation').pollinations);
       const cloudflareImage = new CloudflareImageProvider(() => secrets.get('cloudflare_api_token'), () => settings.get('generation').cloudflare);
       const openRouterImage = new OpenRouterImageProvider(() => secrets.get('openrouter_api_key'), () => settings.get('generation').openrouter);
-      const localImage = new LocalImageProvider();
+      const comfy = new ComfyClient(() => settings.get('generation').comfyui, opts.comfyWorkflows);
+      const localImage = new ComfyImageProvider(comfy);
 
       const imageProviders: Partial<Record<AiImageProviderId, ImageProvider>> = {
         openai: openAiImage,
@@ -181,6 +185,7 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
         imageCloudflare: cloudflareImage,
         imageOpenRouter: openRouterImage,
         imageLocal: localImage,
+        comfy,
       };
     })(),
     async rebuildRenderer() {

@@ -33,6 +33,8 @@ Check each tool's terms before selling what it made. Foundry never trains a mode
 
 **Image library:** a groups row (**All**, **To sort**, one per tag with its count), **Tick all N shown**, and per-picture **Preview**, **Edit**, **Delete** (greyed out while a product uses it). Tick pictures *in the order you want the pages*; each gets a number. A **Tags for the N ticked** box adds or removes tags on all at once. Once something is ticked a **Product title** box and **Make coloring product from N selected** appear.
 
+**Build from this picture** (on each picture): sends it to ComfyUI on this computer and puts the new picture on the same shelf. Your picture is not changed. A way stays greyed out until its ComfyUI workflow has been added to DAF. Tested against a stand-in for ComfyUI only; NOT exercised with a real one.
+
 **Text examples card:** every example, with **Edit**, a **Use as example** box and **Delete**.
 
 ## 6. Step-by-step: pictures to a product
@@ -57,6 +59,7 @@ Tag `mandala`, made with "Sample tool". After importing, the groups row read **A
 | Symptom | Fix |
 | --- | --- |
 | "not imported" | The message says why: not a picture, or too large |
+| **Build from this picture** says ComfyUI isn't answering | Start ComfyUI, then press **Check ComfyUI** in Settings → AI |
 | Delete greyed out | A product uses that picture |
 | Warning on the product | See the warning gate in [Review](12-batch-approval.md) |
 

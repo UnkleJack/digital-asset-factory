@@ -8,19 +8,19 @@ This file is written by the app from its own code, the docs it checks and the la
 
 | | |
 | --- | --- |
-| Tests | all passed: 572 passed, 0 failed, 4 skipped of 576; type check clean. Run on 2026-12-29 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
-| Docs checked | 73 current docs, 1139 statements looked at |
+| Tests | all passed: 582 passed, 0 failed, 5 skipped of 587; type check clean. Run on 2026-12-30 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
+| Docs checked | 73 current docs, 1145 statements looked at |
 | Docs that disagree with the code | 1 finding, 1 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
-| The code today | 52 product types, 17 sidebar screens, migrations 001 to 029, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
+| The code today | 52 product types, 17 sidebar screens, migrations 001 to 030, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
 
 ## Test results
 
-Recorded 2026-12-29T03:31:00.712Z on Linux (a cloud session) with Node 26.15.1, from 89 test files in 1486 seconds.
+Recorded 2026-12-30T08:54:27.173Z on Linux (a cloud session) with Node 26.15.1, from 90 test files in 505 seconds.
 
 | Passed | Failed | Skipped | To do | Cancelled | Total |
 | --- | --- | --- | --- | --- | --- |
-| 572 | 0 | 4 | 0 | 0 | 576 |
+| 582 | 0 | 5 | 0 | 0 | 587 |
 
 Type check (`npm run typecheck`): no errors.
 
@@ -33,11 +33,11 @@ Each check reads the true value from the code and compares what the docs say. A 
 | Check | Looked at | Findings |
 | --- | --- | --- |
 | Docs the owner expects to exist | 5 | none |
-| Files and folders named in the docs exist | 308 | none |
+| Files and folders named in the docs exist | 312 | none |
 | Links between docs lead somewhere | 489 | none |
 | Every `npm run` command in the docs exists | 94 | none |
 | The Node version the docs ask for | 6 | none |
-| Migration numbers | 34 | none |
+| Migration numbers | 36 | none |
 | How many product types the docs say there are | 4 | none |
 | How many AI providers the docs say there are | 3 | none |
 | Settings named in the docs exist | 14 | none |

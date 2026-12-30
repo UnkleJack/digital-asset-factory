@@ -336,6 +336,12 @@ export const SettingsSchema = z.object({
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),
     }).prefault({}),
+    // ComfyUI on this computer (owner, 2026-12-30), the 'local' picture AI. No key and no cost per picture.
+    comfyui: z.object({
+      baseUrl: z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:8188'),
+      // How long to wait for one picture, ComfyUI's own waiting line included.
+      timeoutMinutes: z.number().int().min(1).max(120).default(20),
+    }).prefault({}),
     // Picture-reading AI: looks at the boxes drawn on page previews in reject and revise notes (review boxes).
     // It uses that provider's key, base address and time limit from its own settings above.
     // Owner's pick (2026-11-10): NVIDIA. Its first model, meta/llama-3.2-90b-vision-instruct, was retired by

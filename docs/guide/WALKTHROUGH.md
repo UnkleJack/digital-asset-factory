@@ -260,6 +260,7 @@ Click any product title anywhere in the app to open its page.
 
   ![Marketing kit](images/05g-marketing-kit.png)
 - **Provenance & cost.** Who or what wrote the content, every AI call with its tokens and estimated cost, and where each file came from. Cost is estimated from the price table in Settings, not from an invoice.
+- **Authorship.** Who made what in every picture, one record each ([how it works](#authorship-records)).
 - **History & related.** Every version with its notes, related products, very similar products ("consider merging"), products in the same category and the review batches the product has been in.
 
 **Tags card** (on Overview). Tags decide which packs a product can join, so more tags means more packs it fits.
@@ -268,6 +269,27 @@ Click any product title anywhere in the app to open its page.
 - **✦ Suggest with AI** offers tags. Click one to add it. This needs an AI key.
 
 ---
+
+<a id="authorship-records"></a>
+### Authorship records
+
+Every product picture gets a record in `data/images/`, for example `DAF-0001`. It keeps its own copy of every version the machine made (rejects too), your sketch, your working files, the finished picture and a `record.json` that says who did what. Shop images, previews and pins don't get one.
+
+**What the app writes by itself:** the model, seed, settings and words behind each picture, which version you approved or rejected and why, and where and when it was posted. A box it doesn't know the answer to stays empty.
+
+**What only you can write:** what a person did. Do it on the day you do the work, because each step gets today's date.
+1. Open the product, press the **Authorship** tab, then **Open** on the picture.
+2. **Add my sketch** if you drew one, or **Add a working file** after you change something by hand. A window asks what you did.
+3. Check the **before** and **after** files, write what you changed ("redrew the left wing and added scales"), and press **Save this step**. If your note is too vague to prove anything, the app says so.
+4. **Add my finished picture** if your own version is the final one. This only goes in the record. The product keeps the picture it has.
+
+Nothing in a record can be replaced or taken out. If you get a step wrong, press **Correct it** and the correction goes next to it. If someone else drew part of it, get their rights signed over to you in writing and add that under **Signed papers**. **Check the files** compares every file with the fingerprint taken when it went in.
+
+**Registering or selling.** **What to claim, and what to say a machine made** is the part to copy out. It leaves out your prompts, settings and seeds. Don't send the whole record. It isn't legal advice.
+
+**Sets and bundles** also get one record for the whole set: which pictures went in, their order, which were left out, and the layout. Write down which of those you chose yourself at the bottom of the tab.
+
+**Pictures from before records existed.** While there are any, the Products page shows how many. **See the list** shows what would be made and writes nothing. **Make records** then makes them. Everything it fills in is marked "filled in later".
 
 ## 3. Ideas
 
@@ -438,6 +460,7 @@ When the AI writes, it sees up to 8 recent examples of the kind that fits the jo
 - With pictures ticked, a **Tags for the N ticked** box appears. Type or click tags, then press **Add tags** or **Remove tags** to change them all at once. Each picture holds up to 12 tags; any already full are skipped, and the message says how many.
 - Under each image: its file name, the tool, its size and date, its tags, and which products use it.
 - **Edit** changes the tool, prompt and tags. Press **Save** or **Cancel** when you're done.
+- **Build from this picture** opens a window. Pick **New picture with the same shapes** or **Redraw as clean outlines**, change the words if you like, set how close it should stay, and press **Draw it**. ComfyUI has to be running on this computer. The new picture joins the library with the same tags, marked AI-made, and yours stays as it is. Check that ComfyUI is ready under **Settings → AI → ComfyUI on this computer**.
 - **Delete** removes the file (it asks first). It's greyed out while a product uses the image.
 - Once you've picked at least one image, a **Product title** box and a **Make coloring product from N selected** button appear in the card's corner. Pressing it starts the product and opens its page. It shows up in Review when it's ready.
 

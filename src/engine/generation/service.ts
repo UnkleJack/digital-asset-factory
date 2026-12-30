@@ -165,7 +165,8 @@ export async function imageGeneratorFor(app: AppContext, trace: CallTrace): Prom
   const provider = app.providers.image;
   if (!(await provider.isConfigured())) return null;
   return async (prompt, opts) => {
-    const est = estimateImageCostUsd(provider.model(), 1, g.imagePricePerImageUsd);
+    // ComfyUI draws on this computer, so there is nothing to pay whatever the model is called.
+    const est = provider.id === 'local' ? { usd: 0, basis: 'estimate_from_price_table' as const } : estimateImageCostUsd(provider.model(), 1, g.imagePricePerImageUsd);
     trace.budget?.check(est.usd, 'image');
     const startedAt = new Date().toISOString();
     const promptHash = sha256(prompt);
@@ -175,7 +176,7 @@ export async function imageGeneratorFor(app: AppContext, trace: CallTrace): Prom
       const servedBy = res.provider ?? provider.id;
       const usedHash = res.reworded && opts.reworded ? sha256(opts.reworded) : promptHash;
       const runId = recordRun(app, { trace, purpose: 'artwork', provider: servedBy, model: res.model, promptHash: usedHash, settings: { size: opts.size, quality: g.openai.quality }, usage: res.usage, costUsd: est.usd, costBasis: est.basis, status: 'succeeded', startedAt });
-      return { ...(await asPng(app, res)), provenance: { generator: servedBy, provider: servedBy, model: res.model, promptHash: usedHash, generationRunId: runId, prompt: res.reworded && opts.reworded ? opts.reworded : prompt, ...(res.seed !== undefined && { seed: String(res.seed) }), settings: { size: opts.size, ...res.sent }, madeAt: startedAt } };
+      return { ...(await asPng(app, res)), provenance: { generator: servedBy, provider: servedBy, model: res.model, promptHash: usedHash, generationRunId: runId, prompt: res.reworded && opts.reworded ? opts.reworded : prompt, ...(res.seed !== undefined && { seed: res.seed }), settings: { size: opts.size, ...res.sent }, madeAt: startedAt } };
     } catch (err) {
       recordRun(app, { trace, purpose: 'artwork', provider: provider.id, model: provider.model(), promptHash, settings: { size: opts.size }, usage: null, costUsd: null, costBasis: 'unknown', status: 'failed', error: errorMessage(err), startedAt });
       throw err;

@@ -98,6 +98,19 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
     }
   });
 
+  // "Check ComfyUI": is it running, on what, and does it have every model and node the workflows ask for. Makes no picture.
+  s.post('/api/comfyui/check', async () => {
+    const comfy = app.providers.comfy;
+    if (!comfy) return { reachable: false, why: 'ComfyUI is not set up in this copy of the app.', workflows: [] };
+    const status = await comfy.status();
+    if (!status.reachable) return { ...status, workflows: [] };
+    const workflows = [];
+    for (const id of ['scratch', 'reference', 'cleanup'] as const) {
+      workflows.push({ id, problems: await comfy.missing(id).catch((err) => [errorMessage(err)]) });
+    }
+    return { ...status, workflows };
+  });
+
   // "Check the free AIs": one real call each, results kept so Settings shows when each last worked.
   s.get('/api/ai/checks', async () => latestChecks(app));
   s.post('/api/ai/checks', async (req) => {

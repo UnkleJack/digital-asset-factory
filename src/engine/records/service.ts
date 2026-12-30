@@ -4,11 +4,12 @@ import type { AppContext } from '../../app/context.ts';
 import { localDay, type AssetRecord } from '../../storage/assetStore.ts';
 import type { ListingRow, ProductRow, SpecRow } from '../../db/repos.ts';
 import { getProduct, getSpec, getVersion, nameOf } from '../../db/repos.ts';
+import { json } from '../../db/sqlite.ts';
 import { sha256 } from '../../core/hash.ts';
 import { errorMessage, notFound, validation } from '../../core/errors.ts';
 import { MARKETPLACE_LABELS, type Marketplace } from '../../core/marketplaces.ts';
 import { APP_COMMIT } from '../../core/gitVersion.ts';
-import { recordStore, type FileFolder, type FileSource, type RecordStore } from './store.ts';
+import { recordStore, type FileAdder, type FileFolder, type FileSource, type RecordStore } from './store.ts';
 import { HUMAN_ACTIONS, type HumanAction, type HumanStep, type ImageRecord, type LogEntry, type MachineStep } from './types.ts';
 
 /*
@@ -91,6 +92,39 @@ export function unrecordedPictures(app: AppContext): AssetRecord[] {
   ).map((r) => app.assets.get(r.id));
 }
 
+interface ShelfPicture { id: string; rel_path: string | null; original_name: string; source_tool: string; prompt: string; built_from: string | null; made_at: string; created_at: string }
+
+/**
+ * Puts a picture from the Imports shelf in the record and returns its name there. One the app had ComfyUI build from
+ * another picture is a machine step, with the picture it started from beside it. Anything else was brought in from
+ * outside. Returns '' when it is no longer on the shelf.
+ */
+function addFromShelf(app: AppContext, r: ImageRecord, files: FileAdder, id: string, o: Filled): string {
+  const p = app.db.get<ShelfPicture>('SELECT * FROM reference_items WHERE id = ?', id);
+  if (!p?.rel_path || !existsSync(app.assets.resolve(p.rel_path))) return '';
+  const path = app.assets.resolve(p.rel_path);
+  if (!p.built_from) {
+    const file = files.add('imported', p.original_name, { path });
+    noteImport(r, file, { when: p.created_at, name: p.original_name, tool: p.source_tool, prompt: p.prompt }, o);
+    return file;
+  }
+  const input = addFromShelf(app, r, files, p.built_from, o);
+  const output = files.add('generated', p.original_name, { path });
+  if (r.machine_steps.some((m) => m.output_file === output)) return output;
+  const run = app.db.get<{ model: string | null; settings: string; started_at: string }>(
+    `SELECT g.model, g.settings, g.started_at FROM jobs j JOIN generation_runs g ON g.job_id = j.id AND g.status = 'succeeded'
+      WHERE j.type = 'build_from_picture' AND j.status = 'succeeded' AND json_extract(j.result, '$.referenceId') = ? ORDER BY j.finished_at LIMIT 1`, id);
+  const { seed, dafVersion, ...settings } = json<Record<string, unknown>>(run?.settings ?? '{}', {});
+  r.machine_steps.push({ ...machineStep({ model: run?.model ?? p.source_tool, prompt: p.prompt, seed, settings }, { when: run?.started_at ?? p.created_at, output, input, ...o }), daf_version: text(dafVersion) });
+  return output;
+}
+
+/** Only what was typed in at import. The app can't know who or what made it, so it adds no step for either. */
+function noteImport(r: ImageRecord, file: string, p: { when: string; name: string; tool: string; prompt: string }, o: Filled): void {
+  if (r.log.some((l) => l.what === 'imported' && l.file === file)) return;
+  r.log.push({ when: p.when, what: 'imported', by: 'you', file, original_name: p.name, source_tool: p.tool === 'unknown' ? '' : p.tool, prompt: p.prompt, ...later(o) });
+}
+
 function recordOne(app: AppContext, store: RecordStore, a: AssetRecord, ctx: { product: ProductRow; spec: SpecRow; versionNo: number }, o: Filled): boolean {
   const picture = basename(a.rel_path);
   if (linkFor(app, a.version_id!, picture, a.sha256) || !app.assets.exists(a)) return false;
@@ -105,16 +139,14 @@ function recordOne(app: AppContext, store: RecordStore, a: AssetRecord, ctx: { p
   const drawn = String(p.generator ?? '').startsWith('hand-drawn');
   const edited = p.edited === true;
   store.update(record.id, (r, files) => {
-    const folder: FileFolder = imported ? 'imported' : drawn || edited ? 'edits' : 'generated';
+    const built = imported && p.builtFrom ? addFromShelf(app, r, files, text(p.referenceId), o) : '';
+    const folder: FileFolder = built ? 'generated' : imported ? 'imported' : drawn || edited ? 'edits' : 'generated';
     const file = files.add(folder, imported ? text(p.originalName) || picture : `v${ctx.versionNo}-${picture}`, { path: app.assets.pathOf(a) });
     const before = r.used_in.at(-1)?.file ?? '';
     r.used_in.push({ product_id: ctx.product.id, version_id: a.version_id!, product: ctx.product.title, version: ctx.versionNo, picture, file });
+    if (built) return;
     if (imported) {
-      // Only what was typed in at import. The app can't know who or what made it, so it adds no step for either.
-      if (!r.log.some((l) => l.what === 'imported' && l.file === file)) {
-        const source = text(p.sourceTool);
-        r.log.push({ when: a.created_at, what: 'imported', by: 'you', file, original_name: text(p.originalName), source_tool: source === 'unknown' ? '' : source, prompt: text(p.prompt), ...later(o) });
-      }
+      noteImport(r, file, { when: a.created_at, name: text(p.originalName), tool: text(p.sourceTool), prompt: text(p.prompt) }, o);
     } else if (drawn || edited) {
       const from = edited ? `Started from the app's own ${text(p.generator).split('@')[0]}, seed ${text(p.seed)}.` : 'Drawn in the pixel editor.';
       r.log.push({ when: a.created_at, what: edited ? 'edited_on_screen' : 'drawn_on_screen', by: 'you', version: ctx.versionNo, file, before_file: before === file ? '' : before, note: from, ...later(o) });
