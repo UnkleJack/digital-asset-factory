@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, useApi, usePagedApi, errorText } from '../api.ts';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, usePreview } from '../compact.tsx';
 import { AssetImg, Async, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
+import { OldPicturesNote } from '../records.tsx';
 import { DrawPackButton } from '../spriteStudio.tsx';
 import { ago, label } from '../format.ts';
 import { PackBuilder } from './PackBuilder.tsx';
@@ -39,6 +40,7 @@ export function Library() {
   return (
     <div className="page">
       <PageHead page="/library" actions={<><IdeaButton /><DrawPackButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
+      <OldPicturesNote />
       <Sections types={types.data ?? []} status={status} value={type} onPick={(t) => update('type', t)} />
       <div className="row" style={{ marginBottom: 14 }}>
         <span className="view-switch" role="group" aria-label="View">

@@ -15,6 +15,7 @@ import { applyWaitingNotes } from './engine/approval/reasonQueue.ts';
 import { processBoxQueue } from './engine/approval/reviewBoxes.ts';
 import { spawn } from 'node:child_process';
 import { serviceStatus, serviceTarget } from './ops/macService.ts';
+import { autoBackupDue, runAutoBackup } from './ops/autoBackup.ts';
 
 const port = Number(process.env.DAF_PORT ?? 4317);
 const paths = resolvePaths();
@@ -125,6 +126,12 @@ const boxTimer = setInterval(() => {
   processBoxQueue(app).catch((err) => app.log.warn('Reading waiting review boxes failed', { err: (err as Error).message }));
 }, 60_000);
 setTimeout(checkVerificationCleanup, 120_000);
+// The daily backup, when a folder is chosen in Settings → Backups. Checked often, so days the app was off are caught up.
+const checkBackup = () => {
+  if (autoBackupDue(app)) void runAutoBackup(app);
+};
+const backupTimer = setInterval(checkBackup, 600_000);
+setTimeout(checkBackup, 180_000);
 app.log.info(`${SUITE_NAME} is running at http://127.0.0.1:${port}`, { dataDir: paths.dataDir, chrome: app.renderer.available() });
 if (!app.renderer.available()) app.log.warn('Google Chrome or Microsoft Edge was not found; rendering jobs will fail until one is installed or Settings → Making → Rendering → Chrome path is set.');
 
@@ -145,6 +152,7 @@ async function shutdown(signal: string) {
   clearInterval(digestTimer);
   clearInterval(cleanupTimer);
   clearInterval(boxTimer);
+  clearInterval(backupTimer);
   scheduler.stop();
   await server.close().catch(() => undefined);
   // Wait for worker to finish up to GRACE_MS, then proceed regardless.

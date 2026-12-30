@@ -9,6 +9,7 @@ import { startPipeline } from '../../jobs/pipeline.ts';
 import { refreshBatch, addToBatch, batchesContaining } from './batches.ts';
 import { clearHold } from './holds.ts';
 import { endSetAside, dropOpenNotes } from './setAside.ts';
+import { recordDecision, safely } from '../records/service.ts';
 
 /*
  * "Start over" (owner, 2026-12-14), on Batch approval's Reject popup, for a product that keeps failing and where no
@@ -48,6 +49,7 @@ export function startOver(app: AppContext, itemId: string, noteRaw = '', actor: 
   clearHold(app, version.id, actor, 'decided');
   endSetAside(app, version.id);
   refreshBatch(app, item.batch_id);
+  safely(app, 'your decision', () => recordDecision(app, version.id, { kept: false, why: note, by: actor === 'user' ? 'you' : 'app', when: now }));
   return { decisionId, versionId: version.id, droppedNotes };
 }
 

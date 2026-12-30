@@ -24,6 +24,7 @@ import { registerCustomTypeRoutes } from './routes/customTypes.ts';
 import { registerModelRoutes } from './routes/models.ts';
 import { registerSystemRoutes } from './routes/system.ts';
 import { registerCatalogRoutes } from './routes/catalog.ts';
+import { registerRecordRoutes } from './routes/records.ts';
 import { RemoteGate, registerRemoteRoutes, requestHostName } from './remote.ts';
 import { SUITE_NAME } from '../core/brand.ts';
 
@@ -131,6 +132,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   registerModelRoutes(server, deps);
   registerSystemRoutes(server, deps, gate);
   registerCatalogRoutes(server, deps);
+  registerRecordRoutes(server, deps);
 
   server.all('/api/*', async (_req, reply) => reply.code(404).send({ error: { code: 'not_found', message: 'Unknown API endpoint' } }));
 

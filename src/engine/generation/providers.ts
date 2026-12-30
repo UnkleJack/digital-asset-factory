@@ -108,6 +108,10 @@ export interface ImageResult {
   neurons?: number;
   /** The first words were turned down and this picture came from `reworded`. */
   reworded?: boolean;
+  /** The number the picture was drawn from, when the provider says it or the app chose it. */
+  seed?: string | number;
+  /** What was sent besides the words, for the picture's authorship record. */
+  sent?: Record<string, unknown>;
 }
 
 export interface ImageProvider {
@@ -880,7 +884,7 @@ export class OpenAIImageProvider implements ImageProvider {
     const png = Buffer.from(b64, 'base64');
     const dims = pngSize(png);
     if (!dims) throw new ProviderError('openai', 'invalid_output', 'The returned image is not a valid PNG.');
-    return { png, widthPx: dims.width, heightPx: dims.height, usage: { inputTokens: body.usage?.input_tokens ?? null, outputTokens: body.usage?.output_tokens ?? null, images: 1 }, model: cfg.imageModel };
+    return { png, widthPx: dims.width, heightPx: dims.height, usage: { inputTokens: body.usage?.input_tokens ?? null, outputTokens: body.usage?.output_tokens ?? null, images: 1 }, model: cfg.imageModel, sent: { size: SIZES[req.size], quality: cfg.quality } };
   }
 }
 
@@ -1077,6 +1081,8 @@ export class FalImageProvider implements ImageProvider {
       if (res.status >= 500) throw new ProviderError('fal', 'server', msg);
       throw new ProviderError('fal', 'bad_request', msg);
     }
+    // Read from the text, not the parsed number: Fal's seeds can be longer than a JavaScript number holds exactly.
+    const seed = /"seed"\s*:\s*(\d+)/.exec(text)?.[1];
     const imageUrl = body.images?.[0]?.url;
     if (!imageUrl) throw new ProviderError('fal', 'invalid_output', 'The Fal.ai API response contained no image URL.');
     let imgRes: Response;
@@ -1088,7 +1094,7 @@ export class FalImageProvider implements ImageProvider {
     const png = Buffer.from(await imgRes.arrayBuffer());
     const dims = pngSize(png);
     if (!dims) throw new ProviderError('fal', 'invalid_output', 'The returned image is not a valid PNG.');
-    return { png, widthPx: dims.width, heightPx: dims.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: cfg.model };
+    return { png, widthPx: dims.width, heightPx: dims.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: cfg.model, ...(seed && { seed }), sent: { image_size: FAL_SIZES[req.size], ...(cfg.extraInput ?? {}) } };
   }
 }
 
@@ -1479,7 +1485,7 @@ export class PollinationsImageProvider implements ImageProvider {
     if (!buf.length) throw new ProviderError('pollinations', 'invalid_output', 'Pollinations returned an empty response.');
     const measured = imageSize(buf);
     if (!measured) throw new ProviderError('pollinations', 'invalid_output', 'The returned image format is not valid.');
-    return { png: buf, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: cfg.model };
+    return { png: buf, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: cfg.model, seed, sent: { ...dims } };
   }
 }
 
@@ -1586,7 +1592,7 @@ export class CloudflareImageProvider implements ImageProvider {
     if (!measured) throw new ProviderError('cloudflare', 'invalid_output', 'The returned image format is not valid.');
     // Cloudflare's own count of what this picture cost. Seen live 2026-12-13: 172.80 at 4 steps, 96.00 at 2 steps.
     const neurons = Number(res.headers.get('cf-ai-neurons'));
-    return { png: buf, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: CLOUDFLARE_IMAGE_MODEL, ...(Number.isFinite(neurons) && neurons > 0 && { neurons }) };
+    return { png: buf, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: CLOUDFLARE_IMAGE_MODEL, sent: { steps: cfg.steps }, ...(Number.isFinite(neurons) && neurons > 0 && { neurons }) };
   }
 }
 
@@ -1732,7 +1738,7 @@ export class LocalImageProvider implements ImageProvider {
     const png = Buffer.from(b64, 'base64');
     const measured = imageSize(png);
     if (!measured) throw new ProviderError('local', 'invalid_output', 'The returned image is not valid.');
-    return { png, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: body.model ?? 'sdxl-base-local' };
+    return { png, widthPx: measured.width, heightPx: measured.height, usage: { inputTokens: null, outputTokens: null, images: 1 }, model: body.model ?? 'sdxl-base-local', ...(body.seed !== undefined && body.seed !== null && { seed: body.seed }), sent: { ...dims, steps: 30, guidance_scale: 7.5 } };
   }
 }
 

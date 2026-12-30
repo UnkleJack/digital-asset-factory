@@ -6,7 +6,8 @@ import type { ServerDeps } from '../app.ts';
 import { SETTINGS_KEYS, type SettingsKey } from '../../config/settings.ts';
 import { assertSecretName, SECRET_NAMES } from '../../config/secrets.ts';
 import { structuredCall } from '../../engine/generation/service.ts';
-import { createBackup, listBackups, backupContents, deleteOldBackup } from '../../ops/backup.ts';
+import { listBackups, backupContents, deleteOldBackup } from '../../ops/backup.ts';
+import { autoBackupStatus, runBackup } from '../../ops/autoBackup.ts';
 import { validation } from '../../core/errors.ts';
 import { errorMessage } from '../../core/errors.ts';
 import { audit, type Level } from '../../logging/logger.ts';
@@ -141,6 +142,7 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
 
   const backupFolder = () => app.settings.get('backups').folder;
   s.get('/api/backups', async () => listBackups(app.paths, backupFolder()));
+  s.get('/api/backups/status', async () => autoBackupStatus(app));
   s.get('/api/backups/:name/contents', async (req) => backupContents(app.paths, (req.params as { name: string }).name, backupFolder()));
   s.delete('/api/backups/:name', async (req) => {
     const r = deleteOldBackup(app.paths, (req.params as { name: string }).name);
@@ -148,7 +150,7 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
     return r;
   });
   s.post('/api/backups', async () => {
-    const info = createBackup(app.db, app.paths, { folder: backupFolder() });
+    const info = await runBackup(app);
     audit(app.db, 'user', 'backup.created', 'backup', info.name, { bytes: info.bytes });
     return info;
   });

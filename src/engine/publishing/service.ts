@@ -13,6 +13,7 @@ import { toCsv } from '../producttypes/sheets.ts';
 import { invalidateApprovals } from '../listing/service.ts';
 import { warningsCleared } from '../approval/warnings.ts';
 import { assertPublishingUnlocked, publishingLocked } from './lock.ts';
+import { recordPublication, safely } from '../records/service.ts';
 
 export interface ApprovalDecision {
   id: string;
@@ -157,6 +158,7 @@ export async function publishListing(app: AppContext, listingId: string, actor: 
       finishAttempt(app, attempt.id, 'succeeded', { externalId: res.externalId, externalUrl: res.externalUrl, state: res.state });
     });
     audit(app.db, actor, 'publication.published', 'listing', listing.id, { marketplace: adapter.id, externalId: res.externalId });
+    safely(app, 'where it was posted', () => recordPublication(app, listing, { url: res.externalUrl, when: now, confirmed: true }));
     return { status: 'published_verified', externalUrl: res.externalUrl };
   } catch (err) {
     if (err instanceof OutcomeUnknownError) {
@@ -201,6 +203,7 @@ export function recordManualPublication(app: AppContext, listingId: string, inpu
     finishAttempt(app, attempt.id, 'succeeded', { externalId, externalUrl: input.externalUrl, verification: 'manual_unverified' });
   });
   audit(app.db, actor, 'publication.recorded_manual', 'listing', listing.id, { url: input.externalUrl });
+  safely(app, 'where it was posted', () => recordPublication(app, listing, { url: input.externalUrl, when: now, confirmed: false }));
   return getListing(app.db, listingId);
 }
 
@@ -227,6 +230,7 @@ export function reconcileListing(app: AppContext, listingId: string, resolution:
     });
   }
   audit(app.db, actor, 'publication.reconciled', 'listing', listing.id, { outcome: resolution.outcome, attempts: unknown.length });
+  if (resolution.outcome === 'published') safely(app, 'where it was posted', () => recordPublication(app, listing, { url: resolution.externalUrl!, when: now, confirmed: false }));
   return getListing(app.db, listingId);
 }
 
