@@ -6,6 +6,7 @@ import type { Logger } from '../logging/logger.ts';
 import type { AssetStore } from '../storage/assetStore.ts';
 import type { Renderer } from '../engine/rendering/renderer.ts';
 import type { TextProvider, ImageProvider } from '../engine/generation/providers.ts';
+import type { ComfyClient } from '../engine/generation/comfy/client.ts';
 import type { VisionProvider } from '../engine/generation/vision.ts';
 import type { Clock } from '../core/time.ts';
 
@@ -31,6 +32,8 @@ export interface AppContext {
     imageCloudflare?: ImageProvider;
     imageOpenRouter?: ImageProvider;
     imageLocal?: ImageProvider;
+    /** ComfyUI on this computer: the 'local' picture AI, and "Build from this picture". */
+    comfy?: ComfyClient;
     /** The picture-reading AI for review boxes. Off until set in Settings. */
     vision?: VisionProvider;
   };

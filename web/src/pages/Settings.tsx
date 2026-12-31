@@ -8,6 +8,7 @@ import { LicenseButton } from '../license.tsx';
 import { Link, useSearchParams } from 'react-router';
 import { api, errorText, setDefaultPageSize, useApi } from '../api.ts';
 import { CompactList } from '../compact.tsx';
+import { CompareThinking } from '../compareThinking.tsx';
 import { ActionButton, Async, Card, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
 import { AI_PROVIDER_LABELS, bytes, fmtDate, label, providerLabel } from '../format.ts';
 
@@ -34,9 +35,9 @@ const PARTS: Record<string, string[]> = {
 };
 
 const PART_TITLES: Record<string, string> = {
-  ai: 'AI providers and keys', generation: 'Generation', rendering: 'Rendering (PDFs and previews)', packing: 'Packing (Factory floor)', scheduler: 'Scheduler',
+  ai: 'AI providers and keys', generation: 'Generation', rendering: 'Rendering (PDFs and previews)', packing: 'Packs', scheduler: 'Scheduler',
   qa: 'QA checks: finished products', scoring: 'Scoring: product ideas', compliance: 'Compliance: blocked words', marketplaces: 'Marketplaces and fees',
-  pinterest: 'Pinterest boards', licensing: 'License text', lifecycle: 'New editions', analytics: 'Analytics suggestions',
+  pinterest: 'Pinterest boards', licensing: 'License text', lifecycle: 'New editions', analytics: 'Suggestions on Sales',
 };
 
 /** Parts drawn by their own panel (no card title of their own), so they get a heading when they share a tab. */
@@ -50,7 +51,7 @@ function tabOf(part: string): string {
 }
 
 const HELP: Record<string, string> = {
-  packing: 'How the Factory floor sorts approved products into packs (only items you approved in batch review, with any warnings accepted, are packed): how many carts are open at once (default 6), pack size, how closely tags must match to join a cart (the backlog pass uses the relaxed value), how many carts and packs one product may be in, the cooldown before a product goes into another pack with mostly the same tags, and whether a full floor makes room by itself (Auto unjam).',
+  packing: 'How approved products get sorted into packs (only what you approved in Review goes in): how many packs can be in progress at once (default 6), pack size, how closely tags must match to join a pack (products that waited get the looser match), how many packs one product may be in, how long a product rests before going into another pack with mostly the same tags, and whether the app makes room by itself when every slot is taken (Auto unjam).',
   general: 'Shop name appears on every product footer and in the license. The timezone controls when production plans run.',
   generation: 'Which text and image providers to use. Text can be Anthropic, one of five OpenAI-compatible free-tier providers (OpenRouter, Groq, NVIDIA NIM, Cerebras, Together AI), or turned off ("deterministic"). "unconfiguredPolicy" decides what happens when AI is selected but no key is set: use the built-in content library, or fail.',
   rendering: 'Chrome is used to render PDFs and previews. Changing these restarts the renderer.',
@@ -59,8 +60,8 @@ const HELP: Record<string, string> = {
   marketplaces: 'Fees: the numbers behind the "what you keep" line on listings. Etsy and Gumroad were read from their own pages on 2026-11-17; fees change, so check them again before relying on them, and advertising is not included. The AI disclosure setting controls when Etsy listings get an AI DISCLOSURE paragraph (Etsy requires one for items created with AI). Listing rules per marketplace and default prices per product type (in cents). Rules marked unverified could not be confirmed from official pages; check them against the marketplace.',
   scheduler: 'How often the scheduler checks plans, the catch-up window for runs missed while the app was off, retry policy and concurrency.',
   licensing: 'The license included in a download depends on the license chosen for the product: personal, classroom or commercial. {{shopName}} and {{year}} are filled in automatically. The classroom and commercial texts start as DRAFTS nobody has reviewed. QA warns on any product that ships a draft unchanged, so read them and write what you want buyers to be allowed to do.',
-  pinterest: 'The board each product\'s pins go to in the Pin queue (Publishing page), by product category. Type each name exactly as the board is called on Pinterest. A blank category uses the fallback board. The app never contacts Pinterest: you post the pins yourself and press Mark posted.',
-  lifecycle: 'Dated products (monthly calendar, weekly planner, dated daily planner) are listed on the Production calendar for a new edition once the dates they cover end within this many days, or have already ended.',
+  pinterest: 'The board each product\'s pins go to in the Pin queue (Listings & posting, Posting tab), by product category. Type each name exactly as the board is called on Pinterest. A blank category uses the fallback board. The app never contacts Pinterest: you post the pins yourself and press Mark posted.',
+  lifecycle: 'Dated products (monthly calendar, weekly planner, dated daily planner) are listed on Schedule for a new edition once the dates they cover end within this many days, or have already ended.',
   compliance: 'Terms that block a product or listing in QA (trademarks, licensed characters, brands). One per line.',
   analytics: 'Minimum evidence before a recommendation is made.',
 };
@@ -80,7 +81,7 @@ export function Settings() {
   const parts = PARTS[tab];
   return (
     <div className="page">
-      <PageHead title="Settings & integrations" sub="Stored on this computer. API keys stay in secure storage and are never shown again." />
+      <PageHead page="/settings" />
       <Tabs tabs={TABS} value={tab} onChange={(t) => setSp({ tab: t })} />
       {(tab === 'selling' || tab === 'integrations') && <PublishingLockBanner lock={lock} onChange={st.reload} />}
       {parts.length > 1 && <p className="small muted part-index">On this tab: {parts.map((p, i) => <span key={p}>{i ? ' · ' : ''}<a href={`#part-${p}`} onClick={(e) => { e.preventDefault(); document.getElementById(`part-${p}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{PART_TITLES[p] ?? label(p)}</a></span>)}</p>}
@@ -95,7 +96,7 @@ export function Settings() {
 }
 
 function Part({ part, st }: { part: string; st: any }) {
-  if (part === 'ai') return <AiProviders onChanged={st.reload} />;
+  if (part === 'ai') return <AiProviders settings={st} onChanged={st.reload} />;
   if (part === 'integrations') return <Integrations onChanged={st.reload} />;
   if (part === 'general') return <GeneralTab onSaved={st.reload} />;
   if (part === 'backups') return <Backups />;
@@ -182,26 +183,33 @@ function ObjectFields({ value, onChange, path }: { value: any; onChange: (v: any
 
 const SELECT_OPTIONS: Record<string, string[]> = {
   textProvider: ['nvidia', 'gemini', 'openrouter', 'cerebras', 'mistral', 'github', 'together', 'groq', 'huggingface', 'anthropic', 'deterministic'],
-  imageProvider: ['cloudflare', 'pollinations', 'together', 'huggingface', 'gemini', 'openai', 'replicate', 'fal', 'grok', 'none'],
+  imageProvider: ['cloudflare', 'local', 'pollinations', 'together', 'huggingface', 'gemini', 'openai', 'replicate', 'fal', 'grok', 'none'],
   unconfiguredPolicy: ['deterministic', 'fail'],
   // Generation → Cloudflare: what happens when the free daily Neurons run out (owner, 2026-12-11).
   atDailyCap: ['wait', 'use_backups'],
   effort: ['low', 'medium', 'high', 'xhigh', 'max'],
   quality: ['low', 'medium', 'high'],
   aiDisclosure: ['art_only', 'art_and_text'],
+  // Generation → NVIDIA: how much a Nemotron model thinks first (owner, 2026-12-29).
+  thinking: ['on', 'low', 'off'],
   // Generation → Vision: the picture-reading AI for boxes on reject notes.
   provider: ['off', 'nvidia', 'gemini', 'anthropic', 'openrouter', 'github', 'mistral', 'together', 'groq', 'huggingface', 'cerebras'],
   // Generation → Quick checks: the reason check and "Help me with this" (owner, 2026-12-08).
   checkProvider: ['main', 'anthropic', 'nvidia', 'gemini', 'openrouter', 'cerebras', 'mistral', 'github', 'together', 'groq', 'huggingface'],
 };
 
+// A key can name its field ("thinking.off") when the same word means something else in another field.
 const OPTION_LABELS: Record<string, string> = {
+  'thinking.on': 'On (NVIDIA\'s normal)',
+  'thinking.low': 'Low (thinks less)',
+  'thinking.off': 'Off (answers straight away)',
   main: 'Same as the main text AI (and its backups)',
   art_only: 'Etsy AI disclosure: only when AI made the artwork',
   art_and_text: 'Etsy AI disclosure: also when AI wrote the page text',
   ...AI_PROVIDER_LABELS,
   cloudflare: 'Cloudflare Workers AI (FLUX.1 schnell, free daily allowance, pictures you may sell)',
   pollinations: 'Pollinations.ai (FLUX / SD, 100% Free, no key)',
+  local: 'ComfyUI on this computer (free, no key; ComfyUI has to be running)',
   wait: 'Wait for the 00:00 UTC reset (no backups)',
   use_backups: 'Move on to the image backups',
   together: 'Together AI (FLUX / SDXL, free / fast)',
@@ -228,7 +236,7 @@ function FieldInput({ name, value, onChange, long }: { name: string; value: any;
   if (typeof value === 'number') return <label className="f">{text}<input type="number" step="any" value={value} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} /></label>;
   if (Array.isArray(value)) return <ListField text={text} value={value} onChange={onChange} />;
   if (long) return <label className="f" style={{ gridColumn: '1 / -1' }}>{text}<textarea rows={12} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>;
-  if (SELECT_OPTIONS[name]) return <label className="f">{text}<select value={value ?? ''} onChange={(e) => onChange(e.target.value)}>{SELECT_OPTIONS[name].map((o) => <option key={o} value={o}>{OPTION_LABELS[o] ?? label(o)}</option>)}</select></label>;
+  if (SELECT_OPTIONS[name]) return <label className="f">{text}<select value={value ?? ''} onChange={(e) => onChange(e.target.value)}>{SELECT_OPTIONS[name].map((o) => <option key={o} value={o}>{OPTION_LABELS[`${name}.${o}`] ?? OPTION_LABELS[o] ?? label(o)}</option>)}</select></label>;
   return <label className="f">{text}<input value={value ?? ''} onChange={(e) => onChange(e.target.value)} /></label>;
 }
 
@@ -304,8 +312,8 @@ function TestResult({ r }: { r: any }) {
   return r.ok ? <span className="small"><Pill value="ready" text="Working" /> {r.account ?? r.model ?? r.to ?? ''}{r.ms ? ` · ${r.ms} ms` : ''}{r.warning && <span style={{ color: 'var(--warn)' }}> — {r.warning}</span>}</span> : <span className="small" style={{ color: 'var(--bad)' }}>{r.error}</span>;
 }
 
-function AiProviders({ onChanged }: { onChanged: () => void }) {
-  const settings = useApi<any>('/settings');
+/** `settings` is the page's own copy, so a Save in the Generation card shows up here at once. */
+function AiProviders({ settings, onChanged }: { settings: any; onChanged: () => void }) {
   const [tests, setTests] = useState<Record<string, any>>({});
   return (
     <>
@@ -316,7 +324,7 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
       </Card>
       <Card title="Test the connection">
         <p className="small muted" style={{ marginTop: 0 }}>Each test makes one <b>real API call</b> and checks the answer. If your chosen provider fails, the test says which backup answered instead.</p>
-        <Async state={settings}>{(d) => {
+        <Async state={settings}>{(d: any) => {
           const g = d.settings.generation;
           const activeCfg = g.textProvider === 'deterministic' ? null : g[g.textProvider];
           return <div className="kv" style={{ marginBottom: 12 }}>
@@ -338,8 +346,28 @@ function AiProviders({ onChanged }: { onChanged: () => void }) {
         <p className="small muted">Change the first choice, backup order and models under the Generation tab. The picture-reading AI is under Generation → Vision: pick a provider and type a model that can read pictures.</p>
       </Card>
     </div>
-    <FreeAiCheck vision={settings.data?.settings?.generation?.vision} onChanged={() => { settings.reload(); onChanged(); }} />
+    <ComfyCheck />
+    <FreeAiCheck vision={settings.data?.settings?.generation?.vision} onChanged={onChanged} />
+    <CompareThinking nvidia={settings.data?.settings?.generation?.nvidia} onChanged={onChanged} />
     </>
+  );
+}
+
+const COMFY_WORKFLOWS: Record<string, string> = { scratch: '01 Mandala from scratch', reference: '02 Mandala from reference', cleanup: '03 Coloring page cleanup' };
+
+/** "Check ComfyUI": is it running, and does it have what the three workflows need. Makes no picture. */
+function ComfyCheck() {
+  const [r, setR] = useState<any>(null);
+  return (
+    <Card title="ComfyUI on this computer" actions={<ActionButton className="primary small" onClick={async () => setR(await api('/comfyui/check', { body: {} }))}>Check ComfyUI</ActionButton>}>
+      <p className="small muted" style={{ marginTop: 0 }}>ComfyUI draws pictures on this computer, with no key and no daily limit. Start ComfyUI yourself first; DAF doesn't start it. To use it for coloring pages, pick it under <b>Generation → Image provider</b>. It also does <b>Build from this picture</b> on Imports. The check makes no picture, so it only takes a moment.</p>
+      {r && (r.reachable ? (
+        <div className="stack">
+          <span className="small"><Pill value="ready" text="Running" /> {[r.version && `ComfyUI ${r.version}`, r.device, r.memoryGb && `${r.memoryGb} GB memory`].filter(Boolean).join(' · ')}</span>
+          {r.workflows.map((w: any) => <div key={w.id} className="small"><Pill value={w.problems.length ? 'failed' : 'passed'} text={w.problems.length ? 'Not ready' : 'Ready'} /> <b>{COMFY_WORKFLOWS[w.id] ?? w.id}</b>{w.problems.length > 0 && <> {w.problems.join(' ')}</>}</div>)}
+        </div>
+      ) : <span className="small"><Pill value="failed" text="Not running" /> {r.why}</span>)}
+    </Card>
   );
 }
 
@@ -391,7 +419,7 @@ function Integrations({ onChanged }: { onChanged: () => void }) {
         <Card title="Gumroad">
           {gum && <div className="stack">
             <label className="check"><input type="checkbox" checked={gum.autoPublishEnabled} onChange={(e) => setGum({ ...gum, autoPublishEnabled: e.target.checked })} />Allow posting products to Gumroad from this app</label>
-            <label className="check"><input type="checkbox" checked={gum.autoPublishOnApproval} disabled={!gum.autoPublishEnabled} onChange={(e) => setGum({ ...gum, autoPublishOnApproval: e.target.checked })} />Post automatically when I approve a batch item</label>
+            <label className="check"><input type="checkbox" checked={gum.autoPublishOnApproval} disabled={!gum.autoPublishEnabled} onChange={(e) => setGum({ ...gum, autoPublishOnApproval: e.target.checked })} />Post automatically when I approve something in Review</label>
             <label className="check"><input type="checkbox" checked={gum.publishLive} onChange={(e) => setGum({ ...gum, publishLive: e.target.checked })} />Publish immediately (off = create as a hidden draft that I switch on in Gumroad)</label>
             <p className="small muted" style={{ margin: 0 }}>Direct posting is new and has not yet been confirmed against a live Gumroad account. Try it on one product first and check it in your Gumroad dashboard. Cover images can't be set through Gumroad's API; add one there if you want it.</p>
             <div className="row">
@@ -566,6 +594,7 @@ function LicenseRepackaging() {
  */
 function Backups() {
   const st = useApi<any[]>('/backups');
+  const auto = useApi<any>('/backups/status', { poll: 30000 });
   const settings = useApi<any>('/settings');
   const toast = useToast();
   const [folder, setFolder] = useState('');
@@ -578,8 +607,11 @@ function Backups() {
   const old = list.filter((b) => !b.rolling);
   return (
     <div className="stack">
-      <Card title="Your backup" actions={<ActionButton className="primary small" onClick={async () => { const b = await api('/backups', { body: {} }); toast(`Backup updated: ${b.copied} file${b.copied === 1 ? '' : 's'} copied, ${b.removed} removed`); st.reload(); }}>Back up now</ActionButton>}>
-        <p className="small muted" style={{ marginTop: 0 }}>There is <b>one</b> backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. It holds the database and every product file. API keys are not included (they stay in the Keychain), and the Chrome window's cache is skipped.</p>
+      <Card title="Your backup" actions={<ActionButton className="primary small" onClick={async () => { const b = await api('/backups', { body: {} }); toast(`Backup updated: ${b.copied} file${b.copied === 1 ? '' : 's'} copied, ${b.removed} removed`); st.reload(); auto.reload(); }}>Back up now</ActionButton>}>
+        <p className="small muted" style={{ marginTop: 0 }}>There is <b>one</b> backup, brought up to date each time instead of a new copy every time, so it stays about the size of your data. It holds the database, every product file and every authorship record. Records are never deleted from it, even if they go missing here. API keys are not included (they stay in the Keychain), and the Chrome window's cache is skipped.</p>
+        {auto.data?.error && <div className="banner bad">The last backup didn't work: {auto.data.error}</div>}
+        {auto.data?.recordProblems.length > 0 && <div className="banner warn">The backup kept its own copy of {auto.data.recordProblems.length} authorship file{auto.data.recordProblems.length === 1 ? '' : 's'}, because the one on this computer has lost or changed something: {auto.data.recordProblems.slice(0, 3).join(' ')}</div>}
+        {auto.data && <p className="small">{auto.data.automatic ? `Runs by itself once a day while the app is on.${auto.data.running ? ' One is running now.' : auto.data.lastOkAt ? ` Last one that worked: ${fmtDate(auto.data.lastOkAt)}.` : ''}` : 'Only runs when you press the button. Pick a backup folder below and it runs by itself once a day.'}</p>}
         {rolling ? (
           <div className="kv">
             <span>Last updated</span><span>{fmtDate(rolling.createdAt)}</span>
@@ -592,10 +624,10 @@ function Backups() {
         <p className="small muted">To restore: quit the app and run <code>npm run restore -- rolling</code>. Your current data is moved aside, not deleted.</p>
       </Card>
       <Card title="Backup folder">
-        <p className="small muted" style={{ marginTop: 0 }}>Leave empty to keep the backup on this computer (in <span className="mono">data/backups/rolling</span>). For a copy off this computer, paste the full path of a cloud-synced folder, for example iCloud Drive: <span className="mono">/Users/you/Library/Mobile Documents/com~apple~CloudDocs</span>. The backup goes in a folder called "Asset Foundry backup" inside it.</p>
+        <p className="small muted" style={{ marginTop: 0 }}>Leave empty to keep the backup on this computer (in <span className="mono">data/backups/rolling</span>). For a copy off this computer, paste the full path of a cloud-synced folder, for example iCloud Drive: <span className="mono">/Users/you/Library/Mobile Documents/com~apple~CloudDocs</span>. The backup goes in a folder called "Asset Foundry backup" inside it, and then runs by itself once a day.</p>
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <label className="f" style={{ flex: 1 }}>Folder<input value={folder} placeholder="Empty = on this computer" onChange={(e) => setFolder(e.target.value)} /></label>
-          <ActionButton className="primary small" disabled={folder.trim() === saved} onClick={async () => { setErr(null); try { await api('/settings/backups', { method: 'PATCH', body: { folder: folder.trim() } }); toast('Saved. The next backup goes there.'); settings.reload(); st.reload(); } catch (e) { setErr(errorText(e)); } }}>Save</ActionButton>
+          <ActionButton className="primary small" disabled={folder.trim() === saved} onClick={async () => { setErr(null); try { await api('/settings/backups', { method: 'PATCH', body: { folder: folder.trim() } }); toast('Saved. The next backup goes there.'); settings.reload(); st.reload(); auto.reload(); } catch (e) { setErr(errorText(e)); } }}>Save</ActionButton>
         </div>
         {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
       </Card>

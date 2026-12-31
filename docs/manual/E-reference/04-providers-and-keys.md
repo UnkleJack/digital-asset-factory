@@ -40,7 +40,7 @@ Default order: nvidia, gemini, openrouter, cerebras, mistral, github, together, 
 | fal | `flux-pro/v1.1` | **Paid** (treated as paid) |
 | grok | `grok-imagine` | **Paid** |
 | openrouter | `google/gemini-2.5-flash-image` | Via key |
-| local | `sdxl-base-local` at `127.0.0.1:7861` | Free; only if a local server reports a model loaded |
+| local (shown as **ComfyUI**) | your ComfyUI workflow, at `127.0.0.1:8188` | Free, **no key**; ComfyUI has to be running on this computer. Needs the "from scratch" workflow added to DAF |
 
 Default order: cloudflare, gemini, together, huggingface, pollinations, openai, replicate, fal, grok, local. **Paid providers are skipped as backups unless allowPaidFallback is on**, though they still run if you pick one as the first choice. (Replicate and fal are labelled free in one place in the app; the code treats them as paid. Treat them as paid.)
 

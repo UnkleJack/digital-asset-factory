@@ -1,10 +1,11 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, statfsSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Db } from '../db/sqlite.ts';
 import type { Paths } from '../config/paths.ts';
 import { validation } from '../core/errors.ts';
 import { safeSegment } from '../storage/assetStore.ts';
+import { copyRecords, recordFiles } from '../engine/records/copy.ts';
 
 /**
  * Backups (owner, 2026-12-05): ONE rolling backup that is brought up to date each time instead of a new full
@@ -15,6 +16,9 @@ import { safeSegment } from '../storage/assetStore.ts';
  * It lives in `data/backups/rolling`, or in a folder you choose (Settings → Backups), such as a cloud-synced
  * folder, so an off-computer copy happens by itself. The Chrome window's cache (`data/chrome-app-profile`) is
  * never backed up: it isn't product data and re-grows by itself.
+ *
+ * Authorship records (`data/images`) are the exception to the mirroring (owner, 2026-12-30): they are only ever added
+ * to the backup, never deleted from it, and a record that lost something never replaces the fuller copy.
  *
  * The database copy is checked before it replaces the old one, and the previous copy is kept beside it as
  * `daf.previous.sqlite`, so one bad run can never leave you with only a broken backup.
@@ -35,6 +39,8 @@ export interface BackupInfo {
   copied?: number;
   removed?: number;
   unchanged?: number;
+  /** Authorship records whose saved copy was kept because the one here had lost or changed something. */
+  recordProblems?: string[];
 }
 
 export interface BackupContents {
@@ -102,10 +108,40 @@ function integrity(file: string): string {
   }
 }
 
+/** Room left on the disk after a backup, so it can't fill the computer up. */
+const SPARE_BYTES = 200 * 1024 * 1024;
+
+function freeOn(dir: string): number | null {
+  try {
+    const s = statfsSync(dir);
+    return s.bavail * s.bsize;
+  } catch {
+    return null; // Some cloud folders don't say.
+  }
+}
+
+/** What a run would add to the backup: the new database copy, and every file that isn't there yet or changed size. */
+function bytesNeeded(paths: Paths, dir: string): number {
+  let n = existsSync(paths.dbFile) ? statSync(paths.dbFile).size : 0;
+  const count = (from: string, to: string, files: string[]) => {
+    for (const rel of files) {
+      const a = statSync(join(from, rel), { throwIfNoEntry: false });
+      if (a && statSync(join(to, rel), { throwIfNoEntry: false })?.size !== a.size) n += a.size;
+    }
+  };
+  count(paths.assetsDir, join(dir, 'assets'), walkFiles(paths.assetsDir));
+  count(paths.imagesDir, join(dir, 'images'), recordFiles(paths.imagesDir));
+  return n;
+}
+
 /** Brings the rolling backup up to date. Overwrites the previous backup instead of making a new one. */
-export function createBackup(db: Db, paths: Paths, opts: { folder?: string | null } = {}): BackupInfo {
+export function createBackup(db: Db, paths: Paths, opts: { folder?: string | null; freeBytes?: (dir: string) => number | null } = {}): BackupInfo {
   const dir = rollingDir(paths, opts.folder ?? backupFolderFromDb(db));
   mkdirSync(join(dir, 'assets'), { recursive: true });
+  const free = (opts.freeBytes ?? freeOn)(dir);
+  const need = bytesNeeded(paths, dir) + SPARE_BYTES;
+  const mb = (n: number) => `${Math.ceil(n / 1048576)} MB`;
+  if (free !== null && free < need) throw validation(`There is not enough room for the backup: it needs ${mb(need)} free and there is ${mb(free)}. The last backup was left as it was.`);
 
   // 1. Database: copy, check, then swap in (keeping the last good copy beside it).
   const fresh = join(dir, 'daf.sqlite.new');
@@ -127,7 +163,9 @@ export function createBackup(db: Db, paths: Paths, opts: { folder?: string | nul
   let unchanged = 0;
   let removed = 0;
   for (const rel of want) {
-    const a = statSync(join(src, rel));
+    // The app may tidy a file away while a backup is running.
+    const a = statSync(join(src, rel), { throwIfNoEntry: false });
+    if (!a) continue;
     const target = join(dst, rel);
     const b = existsSync(target) ? statSync(target) : null;
     if (b && b.size === a.size && Math.abs(b.mtimeMs - a.mtimeMs) < 1000) {
@@ -147,6 +185,9 @@ export function createBackup(db: Db, paths: Paths, opts: { folder?: string | nul
   }
   removeEmptyDirs(dst);
 
+  // 3. Authorship records: only ever added.
+  const records = copyRecords(paths.imagesDir, join(dir, 'images'));
+
   const info: BackupInfo = {
     name: ROLLING_NAME,
     createdAt: new Date().toISOString(),
@@ -155,9 +196,10 @@ export function createBackup(db: Db, paths: Paths, opts: { folder?: string | nul
     bytes: 0,
     folder: dir,
     rolling: true,
-    copied,
+    copied: copied + records.copied,
     removed,
-    unchanged,
+    unchanged: unchanged + records.unchanged,
+    ...(records.problems.length && { recordProblems: records.problems }),
   };
   info.bytes = dirSize(dir);
   writeFileSync(join(dir, 'backup.json'), JSON.stringify(info, null, 2));
@@ -232,6 +274,9 @@ export function backupContents(paths: Paths, name: string, folder?: string | nul
       if (loose.length) folders.push({ name: top.name, files: loose.length, bytes: loose.reduce((s, e) => s + statSync(join(assets, top.name, e.name)).size, 0) });
     }
   }
+  const images = join(dir, 'images');
+  const kept = recordFiles(images);
+  if (kept.length) folders.push({ name: 'images', files: kept.length, bytes: dirSize(images) });
   folders.sort((a, b) => b.bytes - a.bytes);
   return {
     name,
@@ -268,5 +313,16 @@ export function restoreBackup(paths: Paths, name: string, folder?: string | null
   cpSync(join(dir, 'daf.sqlite'), paths.dbFile);
   if (existsSync(join(dir, 'assets'))) cpSync(join(dir, 'assets'), paths.assetsDir, { recursive: true });
   else mkdirSync(paths.assetsDir, { recursive: true });
+  // Authorship records are put together, not swapped: missing ones come back and newer ones stay. The older database
+  // forgets what it knew about them, so the next start reads them all in from the folders.
+  copyRecords(join(dir, 'images'), paths.imagesDir, { keepNewerThere: true });
+  const restored = new DatabaseSync(paths.dbFile);
+  try {
+    for (const t of ['image_record_links', 'image_records', 'book_records']) {
+      if (restored.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)) restored.exec(`DELETE FROM ${t}`);
+    }
+  } finally {
+    restored.close();
+  }
   return { restored: name, previousDataMovedTo: aside };
 }

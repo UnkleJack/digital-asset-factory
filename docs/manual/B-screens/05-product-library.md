@@ -1,8 +1,8 @@
-# Product library (with New product and Build a pack)
+# Products (was Product library; with New product and Build a pack)
 
 **Route:** `/library` · **Menu:** Make · **Verification:** screens and every form field below read from the live app (VERIFIED). Products were created through the same API the form uses (VERIFIED). Clicking through every form control by hand: PARTIALLY VERIFIED.
 
-![Product library, list view](../images/library-list.png)
+![Products, list view](../images/library-list.png)
 
 ## 1. What this screen is
 Every product you have, its current version and where it is in production. It is also where you start new products (**New product**) and packs (**Build a pack**).
@@ -11,7 +11,7 @@ Every product you have, its current version and where it is in production. It is
 It is the home base for the Make stage: one list, with filters, for everything the factory has produced.
 
 ## 3. When to use it
-To find a product, check its status, start something new, or build a pack. To *decide* on a product use [Batch approval](12-batch-approval.md); to inspect one in depth open its [product page](06-product-page.md).
+To find a product, check its status, start something new, or build a pack. To *decide* on a product use [Review](12-batch-approval.md); to inspect one in depth open its [product page](06-product-page.md).
 
 ## 4. Before you begin
 For New product, nothing. For a pack you need at least **two approved** products. With fewer, Build a pack says "Not enough approved products yet".
@@ -20,7 +20,7 @@ For New product, nothing. For a pack you need at least **two approved** products
 
 **New on 2026-12-06 (stage 5):** **Draw a sprite pack** (top of the page) starts a pack of 8-bit or 16-bit sprites from blank grids, drawn by you (labelled ✋ Human-made). A sprite pack's page opens on the **Sprite studio** tab: Edit pixels, Redraw this one, Add poses (idle, walk, jump, hurt, attack), Draw a new sprite, and animation strips that play; **Save as new version** keeps the changes.
 
-**New on 2026-12-06:** **Sections:** a chip per product type with its count; types with nothing yet are behind **+ N more**. **Who made it:** each product shows **✦ AI-made**, **⚙ App-made** or **✋ Human-made** (worked out from what made its words and artwork; any AI wins; edits keep the original maker), and **Made by** filters the list. The visual editor (Edit content) and **Read it** (license) are on the product page.
+**New on 2026-12-06:** **Sections:** a chip per product type with its count; types with nothing yet are behind **+ N more**. **Who made it:** each product shows **✦ AI-made**, **⚙ App-made** or **✋ Human-made** (worked out from what made its words and artwork; any AI wins; edits keep the original maker), and **Made by** filters the list. The visual editor (Edit the words) and **Read it** (license) are on the product page.
 
 **Top right:** **Build a pack**, **New product**.
 
@@ -72,12 +72,12 @@ Press **Create and start production** (or **Create N products** with variations)
 
 Only products you approved appear, and any QA warnings on them must have been accepted. Tick **2 to 20** products (search or filter by category; **Preview** shows covers). Optional **Theme or angle**, **Pack title** (made for you if blank), **Description**. **Suggest titles & description with AI** needs a key. Choose marketplaces and press **Create pack (N)**. The pack is its own product with its own review; the products inside stay for sale on their own too. Packs cannot be nested.
 
-If a ticked product isn't ready (not approved, warnings not accepted, QA failed), Create shows one red box per product. **Click the red box** to open that product where it's fixed: its Batch approval item, or its product page when it isn't in a batch. A bar at the top of every screen says what you're fixing; the app checks every few seconds and brings you back to the pack window as soon as that product is clear, with your picks, title, theme, description and marketplaces kept. **Back to my pack now** returns early, **Forget this pack** drops it, and **Take it out of the pack** removes the product instead. The kept pack lives only in that browser tab.
+If a ticked product isn't ready (not approved, warnings not accepted, QA failed), Create shows one red box per product. **Click the red box** to open that product where it's fixed: its Review item, or its product page when it isn't in a batch. A bar at the top of every screen says what you're fixing; the app checks every few seconds and brings you back to the pack window as soon as that product is clear, with your picks, title, theme, description and marketplaces kept. **Back to my pack now** returns early, **Forget this pack** drops it, and **Take it out of the pack** removes the product instead. The kept pack lives only in that browser tab.
 
 ## 6. Step-by-step
 **Make a product:** [Your first product](../A-start-here/03-your-first-product.md).
 **Find a product:** type part of the title in Search, press Search, click the title.
-**Build a pack by hand:** approve two or more products, open Build a pack, tick them, name it, Create. Review the pack in Batch approval like any product ([Lesson 9](../D-lessons/09-build-a-bundle.md)).
+**Build a pack by hand:** approve two or more products, open Build a pack, tick them, name it, Create. Review the pack in Review like any product ([Lesson 9](../D-lessons/09-build-a-bundle.md)).
 
 ## 7. Expected results
 After Create, the product page opens with an **In production** banner. The product appears in the list with a **Ready** pill and a **QA Passed** pill when finished (QA Passed with warnings is a yellow pill).
@@ -94,12 +94,12 @@ Make a **Habit tracker** with Year 2027, **Months** 6 and **Rows** 10. The test 
 | Problem | Do this |
 | --- | --- |
 | Yellow banner: needs an image key | Illustrated coloring needs an image provider. See [Providers](../E-reference/04-providers-and-keys.md) |
-| Product stuck "In production" | Check [Production jobs](10-production-jobs.md) |
-| Product shows QA failed | Open its product page, QA tab |
+| Product stuck "In production" | Check [Jobs log](10-production-jobs.md) |
+| Product shows QA failed | Open its product page, Checks tab |
 | Pack list empty | Approve products first |
 
 ## 11. What happens next
-Finished products go to [Batch approval](12-batch-approval.md).
+Finished products go to [Review](12-batch-approval.md).
 
 ## 12. Completion checklist
 - [ ] I can find any product with Search and filters.
@@ -107,4 +107,4 @@ Finished products go to [Batch approval](12-batch-approval.md).
 - [ ] I made a product with a preset and with a manual setup.
 
 ---
-**Previous:** [Research & opportunities](04-research-and-opportunities.md) · **Next:** [Product page](06-product-page.md) · **Related:** [Templates](09-templates.md)
+**Previous:** [Ideas](04-research-and-opportunities.md) · **Next:** [Product page](06-product-page.md) · **Related:** [Templates](09-templates.md)

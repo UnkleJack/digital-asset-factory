@@ -2,8 +2,9 @@ import { basename } from 'node:path';
 import type { AppContext } from '../app/context.ts';
 import { productType } from '../engine/producttypes/registry.ts';
 import { versionContext, contentSignature } from '../engine/specification/service.ts';
-import { generateContent, generateArtwork, type CallTrace } from '../engine/generation/service.ts';
+import { generateContent, clearKeptPictures, generateArtwork, type CallTrace } from '../engine/generation/service.ts';
 import { renderProduct } from '../engine/rendering/renderProduct.ts';
+import { addMemberPages, memberPreviews, type BundleMember } from '../engine/bundling/pages.ts';
 import { runDeliverableQa, runReleaseQa } from '../engine/qa/service.ts';
 import { packageVersion } from '../engine/packaging/service.ts';
 import { prepareListings, isMarketplace, MARKETPLACES, type Marketplace } from '../engine/listing/service.ts';
@@ -13,6 +14,7 @@ import type { AssetRecord } from '../storage/assetStore.ts';
 import { getVersion, updateVersion } from '../db/repos.ts';
 import { enqueue, type JobRow, type JobType } from './queue.ts';
 import { permanent } from '../core/errors.ts';
+import { recordUnusedPictures, recordVersionArtwork, safely } from '../engine/records/service.ts';
 import type { ArtworkItem } from '../engine/producttypes/types.ts';
 
 export const STAGES: JobType[] = ['generate_content', 'generate_artwork', 'render', 'qa', 'package', 'prepare_listings'];
@@ -82,6 +84,8 @@ export async function runStage(app: AppContext, job: JobRow): Promise<unknown> {
         result = { skipped: 'no artwork stage for this product type' };
         break;
       }
+      // A redraw replaces this version's pictures. Any that no record holds yet are recorded before they go.
+      safely(app, 'pictures about to be redrawn', () => recordVersionArtwork(app, versionId, { filledInLater: true }));
       app.assets.removeVersionRole(versionId, ['source']);
       for (const a of app.assets.forVersion(versionId, 'deliverable')) if (a.kind.startsWith('artwork_')) app.db.run('DELETE FROM assets WHERE id = ?', a.id);
       const art = await generateArtwork(app, def, ctx, version.content, trace(job, app));
@@ -90,6 +94,9 @@ export async function runStage(app: AppContext, job: JobRow): Promise<unknown> {
         app.assets.write(`${dir}/${folder}/${item.name}`, item.data, { productId: product.id, versionId, kind: item.kind === 'svg' ? 'artwork_svg' : 'artwork_png', role: item.role, mime: item.kind === 'svg' ? 'image/svg+xml' : 'image/png', widthPx: item.widthPx, heightPx: item.heightPx, pageIndex: i, provenance: item.provenance });
       });
       updateVersion(app.db, versionId, { stage: 'artwork_generated' });
+      safely(app, 'new pictures', () => recordVersionArtwork(app, versionId));
+      if (def.artwork === 'ai-image') safely(app, 'AI pictures that were not used', () => recordUnusedPictures(app, versionId));
+      if (def.artwork === 'ai-image') clearKeptPictures(app, versionId);
       result = { artwork: art.length };
       break;
     }
@@ -98,13 +105,17 @@ export async function runStage(app: AppContext, job: JobRow): Promise<unknown> {
       const s = app.settings.get('rendering');
       const art = loadArtwork(app, versionId);
       const out = await renderProduct(def, ctx, version.content, art, app.renderer, { fontsDir: app.paths.fontsDir, previewPages: s.previewPages, previewDpi: s.previewDpi });
+      // A bundle's PDF goes on with every page of every product in it.
+      const merged = def.id === 'bundle' ? await addMemberPages(app, out.doc.pdf, (ctx.params as { members: BundleMember[] }).members) : null;
+      const pageCount = merged?.pageCount ?? out.doc.pdfPageCount;
       app.assets.removeVersionRole(versionId, ['preview']);
       for (const a of app.assets.forVersion(versionId, 'deliverable')) if (!a.kind.startsWith('artwork_')) app.db.run('DELETE FROM assets WHERE id = ?', a.id);
-      app.assets.write(`${dir}/${product.slug}.pdf`, out.doc.pdf, { productId: product.id, versionId, kind: 'pdf', role: 'deliverable', mime: 'application/pdf', pageCount: out.doc.pdfPageCount, widthPt: out.doc.pdfPageSizesPt[0]?.w, heightPt: out.doc.pdfPageSizesPt[0]?.h, provenance: { generator: 'chrome-pdf', chrome: out.doc.chromeVersion, designSystemId: spec.design_system_id } });
+      app.assets.write(`${dir}/${product.slug}.pdf`, merged?.pdf ?? out.doc.pdf, { productId: product.id, versionId, kind: 'pdf', role: 'deliverable', mime: 'application/pdf', pageCount, widthPt: out.doc.pdfPageSizesPt[0]?.w, heightPt: out.doc.pdfPageSizesPt[0]?.h, provenance: { generator: 'chrome-pdf', chrome: out.doc.chromeVersion, designSystemId: spec.design_system_id } });
       out.doc.previews.forEach((png, i) => app.assets.write(`${dir}/previews/page-${String(i + 1).padStart(2, '0')}.png`, png, { productId: product.id, versionId, kind: 'preview_png', role: 'preview', mime: 'image/png', pageIndex: i, provenance: { generator: 'chrome-screenshot', dpi: s.previewDpi } }));
+      if (merged) for (const p of memberPreviews(app, merged.sections, out.doc.previews.length)) app.assets.write(`${dir}/previews/page-${String(p.page + 1).padStart(2, '0')}.png`, p.png, { productId: product.id, versionId, kind: 'preview_png', role: 'preview', mime: 'image/png', pageIndex: p.page, provenance: { generator: 'chrome-screenshot', bundleMember: p.from } });
       for (const f of out.extraFiles) app.assets.write(`${dir}/${f.fileName}`, f.data, { productId: product.id, versionId, kind: f.kind, role: f.role, mime: f.mime, provenance: f.provenance ?? { generator: f.kind === 'xlsx' ? 'exceljs' : f.kind.startsWith('unity_') ? 'unity-package-writer' : 'csv-writer', productType: def.id } });
       updateVersion(app.db, versionId, { stage: 'rendered', render_diagnostics: { ...out.doc.diagnostics, chromeVersion: out.doc.chromeVersion, pdfPageSizesPt: out.doc.pdfPageSizesPt.slice(0, 3), expectedPages: out.expectedPages } });
-      result = { pages: out.doc.pdfPageCount, expected: out.expectedPages };
+      result = { pages: pageCount, expected: out.expectedPages };
       break;
     }
     case 'qa': {
@@ -157,6 +168,6 @@ export function onStageFailedFinal(app: AppContext, job: JobRow, message: string
   if (!job.version_id) return;
   const v = getVersion(app.db, job.version_id);
   if (['superseded', 'rejected', 'approved'].includes(v.status)) return;
-  updateVersion(app.db, job.version_id, { status: 'failed', error: `${job.type}: ${message}`.slice(0, 1000) });
+  updateVersion(app.db, job.version_id, { status: 'failed', error: `${job.type}: ${message}`.slice(0, 4000) });
   onPipelineEnded(app, job.version_id, (job.payload as unknown as PipelinePayload).planRunId ?? null);
 }

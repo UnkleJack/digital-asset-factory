@@ -1,8 +1,8 @@
-# Production jobs
+# Jobs log (was Production jobs)
 
-**Route:** `/jobs` · **Menu:** Make · **Verification:** screen captured live (VERIFIED). Job names, statuses and retry rules read from the code (VERIFIED, code). Retry and Cancel buttons were NOT exercised.
+**Route:** `/jobs` · **Menu:** Backstage · **Verification:** screen captured live (VERIFIED). Job names, statuses and retry rules read from the code (VERIFIED, code). Retry and Cancel buttons were NOT exercised.
 
-![Production jobs](../images/jobs.png)
+![Jobs log](../images/jobs.png)
 
 ## 1. What this screen is
 Every background step the factory runs, with its attempts and errors.
@@ -29,7 +29,7 @@ Know the six steps of one product, in order: **Generate content, Generate artwor
 ## 6. Step-by-step: investigate a stuck product
 1. Open the product page; look at **Production steps**.
 2. Note which step shows Failed.
-3. Open Production jobs. Tick **Show finished jobs** if needed, find the row, click it, read the error.
+3. Open the Jobs log. Tick **Show finished jobs** if needed, find the row, click it, read the error.
 4. If the error says a key was rejected, fix it in Settings → AI. If it was transient, press **Retry**.
 
 ## 7. Expected results
@@ -50,11 +50,11 @@ A render job fails "Rendering failed: Target closed". That is a transient Chrome
 | "Key rejected" | Re-enter the key |
 
 ## 11. What happens next
-Back to the [product page](06-product-page.md) or [QA results](11-qa-results.md).
+Back to the [product page](06-product-page.md) or [What the checks mean](11-qa-results.md).
 
 ## 12. Completion checklist
 - [ ] I can name the six steps.
 - [ ] I know which errors retry by themselves.
 
 ---
-**Previous:** [Templates](09-templates.md) · **Next:** [QA results](11-qa-results.md) · **Related:** [Errors and recovery](../E-reference/07-errors-and-recovery.md)
+**Previous:** [Templates](09-templates.md) · **Next:** [What the checks mean](11-qa-results.md) · **Related:** [Errors and recovery](../E-reference/07-errors-and-recovery.md)

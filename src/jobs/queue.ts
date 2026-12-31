@@ -4,11 +4,11 @@ import { newId } from '../core/ids.ts';
 import { classifyError, errorMessage, notFound, conflict, retryAtOf, ProviderError, type ErrorClass } from '../core/errors.ts';
 import { redact, audit, type AuditActor } from '../logging/logger.ts';
 
-export type JobType = 'generate_content' | 'generate_artwork' | 'render' | 'qa' | 'package' | 'prepare_listings' | 'run_production_plan' | 'refresh_recommendations' | 'research_digest' | 'structure_idea' | 'recheck_listings';
+export type JobType = 'generate_content' | 'generate_artwork' | 'render' | 'qa' | 'package' | 'prepare_listings' | 'run_production_plan' | 'refresh_recommendations' | 'research_digest' | 'structure_idea' | 'recheck_listings' | 'build_from_picture';
 
 export const JOB_CATEGORY: Record<JobType, 'ai' | 'render' | 'default'> = {
   generate_content: 'ai', generate_artwork: 'ai', prepare_listings: 'ai', render: 'render', package: 'render', qa: 'render',
-  run_production_plan: 'default', refresh_recommendations: 'default', research_digest: 'ai', structure_idea: 'default', recheck_listings: 'render',
+  run_production_plan: 'default', refresh_recommendations: 'default', research_digest: 'ai', structure_idea: 'default', recheck_listings: 'render', build_from_picture: 'default',
 };
 
 export interface JobRow {
@@ -121,7 +121,8 @@ const RATE_LIMIT_WAIT = 'rate_limit_wait';
 
 export function fail(app: AppContext, job: JobRow, err: unknown): { final: boolean; errorClass: ErrorClass; runAfter?: string } {
   const cls = classifyError(err);
-  const message = redact(errorMessage(err)).slice(0, 2000);
+  // Long enough for "none of the providers could answer" with its advice for each one; the Fix page shows that advice.
+  const message = redact(errorMessage(err)).slice(0, 4000);
   const base = app.settings.get('scheduler').retryBaseSeconds;
   const now = app.clock.now().getTime();
   // An AI that's only resting after a rate limit: wait for it without using up an attempt, a limited number of times.
@@ -170,8 +171,8 @@ export function getJob(app: AppContext, id: string): JobRow {
 
 export function retryJob(app: AppContext, id: string, actor: AuditActor = 'user'): JobRow {
   const job = getJob(app, id);
-  if (job.status !== 'failed' && job.status !== 'cancelled') throw conflict('Only failed or cancelled jobs can be retried.');
-  if (app.db.get("SELECT 1 FROM jobs WHERE dedupe_key = ? AND status IN ('queued','running') AND id <> ?", job.dedupe_key, id)) throw conflict('An equivalent job is already queued or running.');
+  if (job.status !== 'failed' && job.status !== 'cancelled') throw conflict("This job didn't fail, so there's nothing to try again.");
+  if (app.db.get("SELECT 1 FROM jobs WHERE dedupe_key = ? AND status IN ('queued','running') AND id <> ?", job.dedupe_key, id)) throw conflict('The same job is already waiting or running.');
   const now = app.clock.now().toISOString();
   app.db.update('jobs', id, { status: 'queued', max_attempts: job.attempts + app.settings.get('scheduler').jobMaxAttempts, run_after: now, finished_at: null, updated_at: now });
   audit(app.db, actor, 'job.retried', 'job', id, { type: job.type });
@@ -181,7 +182,7 @@ export function retryJob(app: AppContext, id: string, actor: AuditActor = 'user'
 
 export function cancelJob(app: AppContext, id: string, actor: AuditActor = 'user'): JobRow {
   const job = getJob(app, id);
-  if (job.status !== 'queued') throw conflict('Only queued jobs can be cancelled; running jobs finish their current step.');
+  if (job.status !== 'queued') throw conflict("It's too late to cancel this one: it has already started, and it finishes the step it's on.");
   const now = new Date().toISOString();
   app.db.update('jobs', id, { status: 'cancelled', updated_at: now, finished_at: now });
   audit(app.db, actor, 'job.cancelled', 'job', id, { type: job.type });

@@ -12,13 +12,13 @@ The Etsy listing for the sample mandala pack.
 A packaged product (any Ready product has listing drafts).
 
 ## Steps
-1. Open **Marketplace listings**. Filter **Etsy**. Click the mandala row.
+1. Open **Listings & posting**. Filter **Etsy**. Click the mandala row.
 2. **Title:** read it against the counter. (Live: a 126-character title inside Etsy's 140.)
 3. **Tags:** Etsy allows at most 13 tags of 20 characters. **A longer tag is dropped** and noted ("Dropped tag longer than 20 characters"). Shorten the tags you care about.
 4. **Description:** at least 150 characters. Read it as a buyer; check for claims you cannot support.
 5. **Price:** read **What you keep after the marketplace's fees**.
 6. **Save changes** (only enabled after you edit).
-7. If the listing was already approved, **saving withdraws the approval**. Approve again in Batch approval.
+7. If the listing was already approved, **saving withdraws the approval**. Approve again in Review.
 
 ## Expected results
 Status **Ready**, counters within limits, no red messages.
@@ -40,4 +40,4 @@ Editing after approval and forgetting; ticking Gumroad and Generic without using
 Listings are drafts the app checks against marketplace rules; editing them after approval resets the approval.
 
 ---
-**Previous:** [Lesson 9](09-build-a-bundle.md) · **Next:** [Lesson 11: Review and approve a batch](11-review-and-approve-a-batch.md) · **Screen:** [Marketplace listings](../B-screens/15-marketplace-listings.md)
+**Previous:** [Lesson 9](09-build-a-bundle.md) · **Next:** [Lesson 11: Review and approve a batch](11-review-and-approve-a-batch.md) · **Screen:** [Listings & posting](../B-screens/15-marketplace-listings.md)

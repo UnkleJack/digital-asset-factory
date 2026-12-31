@@ -16,7 +16,7 @@ The running app. No AI key.
 2. **Title:** type `Sample Space Rescue Mazes` yourself (the theme does not change mazes). Pages 4, Difficulty **easy**, Solutions on.
 3. Check the **SAMPLE** panel: it shows the first mazes.
 4. Create. Wait for Ready.
-5. Open the product's **QA** tab.
+5. Open the product's **Checks** tab.
 
 ## Expected results (live)
 - PDF of **5 pages**: four mazes plus one answer page (ceil(4 / 4) = 1).

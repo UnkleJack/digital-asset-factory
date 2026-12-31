@@ -9,15 +9,18 @@ import { DETAILS, SYMMETRIES, type Detail } from '../generation/mandala/compose.
 import { MOTIF_SETS, type MotifSet } from '../generation/mandala/motifs.ts';
 import { paperDimsMm, type Paper } from '../templates/library.ts';
 import { coverPage, stdFooter, baseHints, PRINT_USAGE } from './common.ts';
-import { ProviderError } from '../../core/errors.ts';
+import { ONE_PICTURE_KINDS, permanent, ProviderError } from '../../core/errors.ts';
 
 const NAME_A = ['Lotus', 'Sun', 'Star', 'Moon', 'Garden', 'Ocean', 'Petal', 'Crystal', 'Wind', 'Ember', 'Fern', 'River'];
 const NAME_B = ['Bloom', 'Wheel', 'Circle', 'Dream', 'Harmony', 'Ripple', 'Crown', 'Spiral', 'Window', 'Lantern', 'Compass', 'Echo'];
 
 // ---------------------------------------------------------------- mandala coloring
 
+/** 30 until 2026-12-29: the owner asked for a set of 35. The names below stay different up to 144 pages. */
+const MANDALA_MAX_PAGES = 50;
+
 const MandalaParams = z.object({
-  pages: z.number().int().min(1).max(30).default(10),
+  pages: z.number().int().min(1).max(MANDALA_MAX_PAGES).default(10),
   /** simple 3 rings, medium 5, detailed 7, intricate 10 (plus sub-rings, richer centres and borders). */
   detail: z.enum(DETAILS as [Detail, ...Detail[]]).optional(),
   /** How many times the design repeats around its centre; "auto" lets each page pick one that suits the detail level. */
@@ -28,7 +31,7 @@ const MandalaParams = z.object({
   complexity: z.enum(['simple', 'medium', 'detailed']).optional(),
 }).transform(({ pages, detail, complexity, symmetry, motifSet, cover }) => ({ pages, detail: detail ?? complexity ?? 'medium', symmetry, motifSet, cover }));
 type MandalaP = z.infer<typeof MandalaParams>;
-const MandalaContent = z.object({ coverSubtitle: z.string().min(3).max(90), pageTitles: z.array(z.string().min(2).max(40)).min(1).max(30) });
+const MandalaContent = z.object({ coverSubtitle: z.string().min(3).max(90), pageTitles: z.array(z.string().min(2).max(40)).min(1).max(MANDALA_MAX_PAGES) });
 type MandalaC = z.infer<typeof MandalaContent>;
 
 /**
@@ -289,6 +292,24 @@ type IllP = z.infer<typeof IllParams>;
 const IllContent = z.object({ coverSubtitle: z.string().min(3).max(90), subjects: z.array(z.string().min(5).max(90)).min(1).max(20) });
 type IllC = z.infer<typeof IllContent>;
 
+/**
+ * What a picture AI is asked for one page, and the other words used if it turns the first ones down. The words come from
+ * 35 live Cloudflare pictures of the same scenes (2026-12-28): the kids' wording gave thicker lines and open baskets where
+ * the old one gave thin lines and near-solid black. A softer wording for grown-ups was better on some and worse on others,
+ * so theirs is unchanged.
+ */
+export function coloringPrompts(subject: string, kid: boolean): { prompt: string; reworded: string } {
+  return kid
+    ? {
+        prompt: `Black and white coloring book page for young children: ${subject}. Clean line art with thick black outlines, big simple shapes, very few details and wide open areas to color. No texture, no hatching, no solid black areas. Pure white background, no shading, no gray, no color, no text, no border. The whole subject is centered and fits inside the page with white space on all sides.`,
+        reworded: `Family friendly coloring book page for young children: ${subject}. Clean thick black outlines and big simple shapes on a plain white background, line drawing only, no shading, no color, no text, centered with margin on all sides.`,
+      }
+    : {
+        prompt: `Black and white coloring book page, clean line art of ${subject}. Fine clean outlines with moderate detail. Pure white background, black lines only, no shading, no gray tones, no color, no text, no letters, no border, centered composition with margin around the subject.`,
+        reworded: `Family friendly coloring book page for all ages: ${subject}. Fine clean black outlines with moderate detail on a plain white background, line drawing only, no shading, no color, no text, centered with margin on all sides.`,
+      };
+}
+
 export const illustratedColoring: ProductTypeDefinition<IllP, IllC> = {
   id: 'illustrated-coloring',
   name: 'Illustrated coloring pages',
@@ -305,17 +326,33 @@ export const illustratedColoring: ProductTypeDefinition<IllP, IllC> = {
   contentPrompt: (ctx) => ({
     system: AI_SYSTEM_BASE,
     user: `Plan a coloring page set titled "${ctx.title}". Audience: ${audienceLine(ctx)}. Theme: ${themeLine(ctx)}.
-Return coverSubtitle and subjects: exactly ${ctx.params.pages} distinct scene descriptions (under 80 characters each) that work as simple black-and-white line art, with no text, no logos, and no copyrighted characters.${revisionClause(ctx)}`,
+Return coverSubtitle and subjects: exactly ${ctx.params.pages} distinct scene descriptions (under 80 characters each) that work as simple black-and-white line art, each with one clear main subject, with no crowds, no text, no logos, and no copyrighted characters.${revisionClause(ctx)}`,
   }),
+  // Every page needs its own scene. Asked for again before any picture is made, because too few scenes used to spend a
+  // whole set of pictures and then fail the page count check.
+  contentProblem: (ctx, content) => {
+    const different = new Set(content.subjects.map((s) => s.trim().toLowerCase())).size;
+    return different < ctx.params.pages ? `subjects needs ${ctx.params.pages} different scenes, but there are ${different}` : null;
+  },
   deterministicContent: (ctx, rand) => ({ coverSubtitle: `${ctx.params.pages} pages to color`, subjects: shuffle(rand, COLORING_SUBJECTS[coloringKey(ctx.theme?.name)]).slice(0, ctx.params.pages) }),
   async generateArtwork(ctx, content, _rand, imageGen) {
     if (!imageGen) throw new ProviderError('image', 'unconfigured', 'Illustrated coloring pages need an image provider. Configure one in Settings → AI.');
     const kid = ctx.audience?.profile.readingLevel === 'early-reader';
     const out: ArtworkItem[] = [];
+    if (content.subjects.length < ctx.params.pages) {
+      throw permanent('too_few_scenes', `This set needs ${ctx.params.pages} scenes and has ${content.subjects.length}, so no pictures were made. ${content.subjects.length <= 6 ? 'Without the AI, the built-in list only has 6 scenes for each theme. ' : ''}Add scenes in Edit content, or make a set of ${content.subjects.length} pages.`);
+    }
     for (const [i, subject] of content.subjects.slice(0, ctx.params.pages).entries()) {
-      const prompt = `Black and white coloring book page, clean line art of ${subject}. ${kid ? 'Thick bold outlines, large simple shapes, for young children.' : 'Fine clean outlines with moderate detail.'} Pure white background, black lines only, no shading, no gray tones, no color, no text, no letters, no border, centered composition with margin around the subject.`;
-      const img = await imageGen(prompt, { size: 'portrait' });
-      out.push({ name: `coloring-${String(i + 1).padStart(2, '0')}.png`, kind: 'png', data: img.png, widthPx: img.widthPx, heightPx: img.heightPx, role: 'deliverable', provenance: { ...img.provenance, subject, prompt } });
+      const { prompt, reworded } = coloringPrompts(subject, kid);
+      let img;
+      try {
+        img = await imageGen(prompt, { size: 'portrait', reworded });
+      } catch (err) {
+        // Say which scene it was: the words can be changed in Edit content.
+        if (err instanceof ProviderError && ONE_PICTURE_KINDS.has(err.kind)) err.message = `Picture ${i + 1} of ${ctx.params.pages} ("${subject}") couldn't be made. ${err.message}`;
+        throw err;
+      }
+      out.push({ name: `coloring-${String(i + 1).padStart(2, '0')}.png`, kind: 'png', data: img.png, widthPx: img.widthPx, heightPx: img.heightPx, role: 'deliverable', provenance: { subject, prompt, ...img.provenance } });
     }
     return out;
   },

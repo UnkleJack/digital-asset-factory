@@ -33,6 +33,8 @@ Check each tool's terms before selling what it made. Foundry never trains a mode
 
 **Image library:** a groups row (**All**, **To sort**, one per tag with its count), **Tick all N shown**, and per-picture **Preview**, **Edit**, **Delete** (greyed out while a product uses it). Tick pictures *in the order you want the pages*; each gets a number. A **Tags for the N ticked** box adds or removes tags on all at once. Once something is ticked a **Product title** box and **Make coloring product from N selected** appear.
 
+**Build from this picture** (on each picture): sends it to ComfyUI on this computer and puts the new picture on the same shelf. Your picture is not changed. A way stays greyed out until its ComfyUI workflow has been added to DAF. Tested against a stand-in for ComfyUI only; NOT exercised with a real one.
+
 **Text examples card:** every example, with **Edit**, a **Use as example** box and **Delete**.
 
 ## 6. Step-by-step: pictures to a product
@@ -40,7 +42,7 @@ Check each tool's terms before selling what it made. Foundry never trains a mode
 2. Drop the pictures. A message lists each as imported, duplicate (with which file it matches) or not imported (with why).
 3. Tick the pictures in page order.
 4. Type a **Product title**, press **Make coloring product from N selected**.
-5. The product page opens. When ready it is in Batch approval.
+5. The product page opens. When ready it is in Review.
 
 ## 7. Expected results (live)
 Three 2000 x 2000 pictures imported as `sample-art_...png` files under `references/images/`. A duplicate drop returned **duplicate**, pointed at the existing file, and **added the new tag to it**. Three pictures gave a **4-page PDF** (cover plus three), a ZIP containing the PNGs, and QA **Passed with warnings** (one listing-spelling warning).
@@ -57,11 +59,12 @@ Tag `mandala`, made with "Sample tool". After importing, the groups row read **A
 | Symptom | Fix |
 | --- | --- |
 | "not imported" | The message says why: not a picture, or too large |
+| **Build from this picture** says ComfyUI isn't answering | Start ComfyUI, then press **Check ComfyUI** in Settings → AI |
 | Delete greyed out | A product uses that picture |
-| Warning on the product | See the warning gate in [Batch approval](12-batch-approval.md) |
+| Warning on the product | See the warning gate in [Review](12-batch-approval.md) |
 
 ## 11. What happens next
-[Batch approval](12-batch-approval.md). Lesson: [Import outside artwork](../D-lessons/03-import-outside-artwork.md).
+[Review](12-batch-approval.md). Lesson: [Import outside artwork](../D-lessons/03-import-outside-artwork.md).
 
 ## 12. Completion checklist
 - [ ] Pictures imported and tagged.
@@ -69,4 +72,4 @@ Tag `mandala`, made with "Sample tool". After importing, the groups row read **A
 - [ ] Product made and opened.
 
 ---
-**Previous:** [Product page](06-product-page.md) · **Next:** [Factory floor](08-factory-floor.md)
+**Previous:** [Product page](06-product-page.md) · **Next:** [Packs](08-factory-floor.md)

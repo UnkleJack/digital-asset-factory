@@ -8,35 +8,37 @@ import { createVersion } from '../specification/service.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
 import { addToBatch, batchesContaining, createBatch } from './batches.ts';
 import { createVariation, setProductStatus } from '../bundling/service.ts';
-import { markFixed } from './rework.ts';
+import { markFixed, reworkList } from './rework.ts';
 import { productType } from '../producttypes/registry.ts';
+import { remakeChanges } from './remakeSettings.ts';
 
 /**
- * Makes a new version of the product from the Rework page and starts producing it. With notes, the notes (plus the
- * boxes drawn on the pages, already in them) guide the next version, like "Return for revision". Without notes it is a
- * fresh try with a new seed, like "Regenerate". The new version goes into the review batch the old one was in, or a new
- * "Rework" batch, so it shows up in Batch approval. The rework item stays on the list until that version is approved.
+ * Makes a new version of the product from the Fix page and starts producing it. With notes, the notes (plus the
+ * boxes drawn on the pages, already in them) guide the next version, like Send back in Review. Without notes it is a
+ * fresh try with a new seed, like Send back with no note. The new version goes into the review batch the old one was in, or a new
+ * "Remake" batch, so it shows up in Review. The Fix item stays on the list until that version is approved.
  */
-export function reworkRegenerate(app: AppContext, versionId: string, notes = '', actor: AuditActor = 'user'): { newVersionId: string } {
+export function reworkRegenerate(app: AppContext, versionId: string, notes = '', actor: AuditActor = 'user', params?: Record<string, unknown>): { newVersionId: string } {
   const old = getVersion(app.db, versionId);
   const product = getProduct(app.db, old.product_id);
-  if (product.status !== 'active') throw conflict('This product was discarded (archived). Restore it in the Product library first.');
+  if (product.status !== 'active') throw conflict('This product is in the archive. Open it from Products and press Restore, then try again.');
   if (!product.current_version_id) throw notFound('Current version of', product.title);
   const current = getVersion(app.db, product.current_version_id);
-  if (current.status === 'in_progress') throw conflict('A newer version of this product is being made right now. Wait for it, then check it in Batch approval.');
+  if (current.status === 'in_progress') throw conflict("A newer version of this product is being made right now. It comes to Review when it's ready.");
   const text = notes.trim().slice(0, 4000);
+  const withSettings = (newSeed: boolean) => remakeChanges(newSeed, params);
   const next = text.length >= 3
     // On kinds whose pages come from a random seed and not from AI-written words (mandalas, mazes, patterns...), the note
     // only reaches the listing, so keeping the seed would draw the same pages again. Roll new ones (owner, 2026-12-09).
-    ? createVersion(app, { origin: 'revision', fromVersionId: current.id, revisionNotes: text, changeNote: 'Reworked with notes', ...(!productType(product.product_type).aiContent && { specChanges: { newSeed: true } }) }, actor)
-    : createVersion(app, { origin: 'regenerate', fromVersionId: current.id, changeNote: 'Reworked: fresh try', specChanges: { newSeed: true } }, actor);
+    ? createVersion(app, { origin: 'revision', fromVersionId: current.id, revisionNotes: text, changeNote: 'Remade with your note', ...withSettings(!productType(product.product_type).aiContent) }, actor)
+    : createVersion(app, { origin: 'regenerate', fromVersionId: current.id, changeNote: 'Remade: fresh try', ...withSettings(true) }, actor);
   const markets = listingsForVersion(app.db, current.id).map((l) => l.marketplace);
   startPipeline(app, next.id, { marketplaces: markets.length ? markets : undefined });
   const batches = batchesContaining(app, current.id);
   // A product that was never on the Rework list (the product page's "Redo with a note" on a finished product) and is
   // in no batch gets a "Redo" batch, so Batch approval doesn't call it rework.
   const onRework = old.status === 'failed' || old.status === 'qa_failed' || !!app.db.value("SELECT 1 FROM approval_decisions WHERE version_id = ? AND decision IN ('rejected','revision_requested','regenerate_requested')", old.id);
-  const targets = batches.length ? batches : [createBatch(app, `${onRework ? 'Rework' : 'Redo'} — ${product.title}`.slice(0, 120), 'manual')];
+  const targets = batches.length ? batches : [createBatch(app, `Remake: ${product.title}`.slice(0, 120), 'manual')];
   for (const b of targets) addToBatch(app, b, next.id);
   audit(app.db, actor, 'rework.regenerated', 'version', next.id, { from: versionId, withNotes: text.length >= 3 });
   return { newVersionId: next.id };
@@ -45,7 +47,10 @@ export function reworkRegenerate(app: AppContext, versionId: string, notes = '',
 /** Discard: archive the product (nothing is deleted; it can be restored in the library) and take it off the Rework list. */
 export function reworkDiscard(app: AppContext, versionId: string, actor: AuditActor = 'user'): { productId: string } {
   const v = getVersion(app.db, versionId);
+  // One card per product on the Fix page, so letting it go covers its older versions too.
+  const { machine, yours } = reworkList(app, { productId: v.product_id });
   setProductStatus(app, v.product_id, 'archived', actor);
+  for (const i of [...machine, ...yours]) markFixed(app, i.versionId, true, actor);
   markFixed(app, versionId, true, actor);
   return { productId: v.product_id };
 }

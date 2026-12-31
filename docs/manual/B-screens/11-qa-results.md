@@ -1,11 +1,11 @@
-# QA results
+# What the checks mean (was QA results)
 
-**Route:** `/qa` · **Menu:** Review · **Verification:** screen captured live with a real failing check (VERIFIED). Check meanings read from the code (VERIFIED, code). The full list of checks is in [QA checks](../E-reference/03-qa-checks.md).
+**Route:** `/qa` · **Menu:** Backstage · **Verification:** screen captured live with a real failing check (VERIFIED). Check meanings read from the code (VERIFIED, code). The full list of checks is in [QA checks](../E-reference/03-qa-checks.md).
 
-![QA results](../images/qa-results.png)
+![What the checks mean](../images/qa-results.png)
 
 ## 1. What this screen is
-The automatic checks run on every version, with a summary of which fail most often.
+A reference for the automatic checks run on every version: what each one looks for, how to fix it, and which stop your products most often. When a check stops a product, [Fix](13-rework.md) tells you in plain words, so you rarely need to start here.
 
 ## 2. Why it exists
 So a broken file never reaches a buyer. QA (quality assurance) means "automatic checks on the files".
@@ -17,7 +17,7 @@ To see why something failed, or which problem keeps recurring. To judge whether 
 Know the two kinds of result:
 
 - **Hard** check: a failure **blocks approval and publishing**. Shown red.
-- **Warning**: shown to you at review; you must fix it or tick **I accept these warnings** before approving. Shown yellow.
+- **Warning**: shown to you at review; you must fix it or tick **These are fine** before approving. Shown yellow.
 
 A run is **Deliverable** (checks the files) or **Release** (checks the package and listings).
 
@@ -47,16 +47,16 @@ A passing mandala run shows lines like "6 designs for 6 pages", "PDF opens; 7 pa
 ## 10. Troubleshooting
 | Symptom | Fix |
 | --- | --- |
-| A hard failure you cannot explain | Read the message; look at the product page QA tab |
+| A hard failure you cannot explain | Read the message; look at the product page Checks tab |
 | Spelling warning on a real word | Add the word to Settings → Quality & rules → QA → spelling allowlist |
 | "Spelling not checked: no system dictionary" | The Mac has no dictionary file; spelling is skipped |
 
 ## 11. What happens next
-Fix, then [Batch approval](12-batch-approval.md); failures also appear in [Rework](13-rework.md).
+Fix, then [Review](12-batch-approval.md); failures also appear in [Fix](13-rework.md).
 
 ## 12. Completion checklist
 - [ ] I can tell hard from warning.
 - [ ] I know QA does not judge quality.
 
 ---
-**Previous:** [Production jobs](10-production-jobs.md) · **Next:** [Batch approval](12-batch-approval.md)
+**Previous:** [Jobs log](10-production-jobs.md) · **Next:** [Review](12-batch-approval.md)

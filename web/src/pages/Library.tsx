@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { MADE_BY, MadeByBadge } from '../madeBy.tsx';
 import { LicenseButton } from '../license.tsx';
-import { IdeaButton, IdeaInbox } from '../ideas.tsx';
+import { IdeaButton } from '../ideas.tsx';
 import { MARKETPLACES } from '../../../src/core/marketplaces.ts';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, useApi, usePagedApi, errorText } from '../api.ts';
 import { CompactList, CompactRow, PreviewButton, PreviewPane, usePreview } from '../compact.tsx';
 import { AssetImg, Async, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
+import { OldPicturesNote } from '../records.tsx';
 import { DrawPackButton } from '../spriteStudio.tsx';
 import { ago, label } from '../format.ts';
 import { PackBuilder } from './PackBuilder.tsx';
@@ -29,14 +30,17 @@ export function Library() {
   const preview = usePreview();
   const types = useApi<any[]>('/product-types');
   const [creating, setCreating] = useState(!!sp.get('new'));
+  // The menu's New product button is a link to ?new=1, so it has to work when you're already on this page too.
+  const asked = sp.get('new');
+  useEffect(() => { if (asked) setCreating(true); }, [asked]);
   const [packing, setPacking] = useState(sp.get('pack') === '1' || !!resumeDraftFor('/library'));
   usePackResume(() => setPacking(true));
   const nav = useNavigate();
   const update = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('new'); n.delete('preset'); n.delete('newCategory'); setSp(n); };
   return (
     <div className="page">
-      <PageHead title="Product library" sub="Every product and where it is in production." actions={<><IdeaButton /><DrawPackButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
-      <IdeaInbox />
+      <PageHead page="/library" actions={<><IdeaButton /><DrawPackButton /><button onClick={() => setPacking(true)}>Build a pack</button><button className="primary" onClick={() => setCreating(true)}>New product</button></>} />
+      <OldPicturesNote />
       <Sections types={types.data ?? []} status={status} value={type} onPick={(t) => update('type', t)} />
       <div className="row" style={{ marginBottom: 14 }}>
         <span className="view-switch" role="group" aria-label="View">
@@ -52,7 +56,7 @@ export function Library() {
         <select value={status} onChange={(e) => update('status', e.target.value)} aria-label="Product status"><option value="active">Active</option><option value="archived">Archived</option><option value="retired">Retired</option><option value="">All</option></select>
       </div>
       <Async state={state}>{(d) => d.items.length === 0 ? (
-        <Empty title="No products here yet" action={<button className="primary" onClick={() => setCreating(true)}>Create a product</button>}>Create one directly, produce one from an opportunity in Research, or let a production plan make them.</Empty>
+        <Empty title="No products here yet" action={<button className="primary" onClick={() => setCreating(true)}>Create a product</button>}>Create one directly, make one from something on Ideas, or let a production plan make them.</Empty>
       ) : (
         <>
           <CompactList total={d.total} shown={d.items.length} onMore={state.more} noun="products">
@@ -111,7 +115,7 @@ function Spread({ types, onList }: { types: any[]; onList: () => void }) {
   const st = useApi<any[]>('/products/spread?types=5&per=4', { poll: 30000 });
   return (
     <Async state={st}>{(lanes) => lanes.length === 0 ? (
-      <Empty title="Nothing approved yet" action={<button onClick={onList}>Show the full list</button>}>The gallery shows your newest approved work: the last 5 types you made, 4 of each. Approve products in Batch approval and they appear here.</Empty>
+      <Empty title="Nothing approved yet" action={<button onClick={onList}>Show the full list</button>}>The gallery shows your newest approved work: the last 5 types you made, 4 of each. Approve products in Review and they show up here.</Empty>
     ) : (
       <>
         <p className="muted small" style={{ marginTop: 0 }}>Your newest approved work: the last {lanes.length} type{lanes.length === 1 ? '' : 's'} you made, up to 4 of each. <button className="small" onClick={onList}>See everything as a list</button></p>
@@ -427,7 +431,7 @@ function NewProductModal({ onClose, startPreset = '', startType = '', startCateg
               <SamplePanel type={type} form={f} seed={seed} setSeed={setSeed} params={params} setParams={setParams} />
               {axes.length > 0 && <>
                 <h3>5. Also make variations (optional)</h3>
-                <p className="small muted" style={{ margin: 0 }}>Each variation is its own product, made from the same settings with one thing changed. They all go to batch review like any other product.</p>
+                <p className="small muted" style={{ margin: 0 }}>Each variation is its own product, made from the same settings with one thing changed. They all go to Review like any other product.</p>
                 <div className="form">
                   <label className="f">Vary by<select value={axis} onChange={(e) => setAxis(e.target.value)}><option value="">No variations</option>{axes.map((a) => <option key={a} value={a}>{AXIS_NAMES[a] ?? label(a.replace(/([A-Z])/g, ' $1').toLowerCase())}</option>)}</select></label>
                 </div>

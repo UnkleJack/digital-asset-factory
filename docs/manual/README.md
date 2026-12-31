@@ -4,6 +4,8 @@ This is the owner's working manual for Asset Foundry: how to use it, what each s
 
 **Status:** complete first edition, written 2026-11-17 against `main` (merge of PR #55). Every chapter ends with a **Verification** line saying what was checked in a running app, what was read only from the code, and what was never run. Read those lines before trusting a detail.
 
+**Updated 2026-12-27 for the new back office.** Screens were renamed and some were joined. The chapters keep their old file names so links still work, and each title says what the screen used to be called.
+
 ## The three names you will see
 
 - **Asset Foundry** (short: Foundry) is the whole suite.
@@ -35,24 +37,25 @@ Each chapter uses the same twelve parts: what it is, why it exists, when to use 
 
 | Group | Chapters |
 | --- | --- |
-| Overview | [Dashboard](B-screens/01-dashboard.md) · [Production calendar](B-screens/02-production-calendar.md) |
-| Make | [Research digest](B-screens/03-research-digest.md) · [Research & opportunities](B-screens/04-research-and-opportunities.md) (opportunity details, research data, scoring) · [Product library](B-screens/05-product-library.md) (New product, Build a pack) · [Product page](B-screens/06-product-page.md) · [Imports](B-screens/07-imports.md) · [Factory floor](B-screens/08-factory-floor.md) · [Templates](B-screens/09-templates.md) · [Production jobs](B-screens/10-production-jobs.md) · [QA results](B-screens/11-qa-results.md) |
-| Sell | [Batch approval](B-screens/12-batch-approval.md) (batch review, hold, warning gate) · [Rework](B-screens/13-rework.md) · [Notes for the AI](B-screens/14-notes-for-the-ai.md) · [Marketplace listings](B-screens/15-marketplace-listings.md) · [Publishing status](B-screens/16-publishing-status.md) · [Analytics](B-screens/17-analytics.md) |
-| System | [Settings & integrations](B-screens/18-settings-and-integrations.md) · [Missions](B-screens/19-missions.md) |
+| (top) | [To do](B-screens/01-dashboard.md) |
+| Make | [Products](B-screens/05-product-library.md) (New product, Build a pack) · [Product page](B-screens/06-product-page.md) · [Ideas](B-screens/04-research-and-opportunities.md) (opportunity details, research data, scoring) and its [Emailed digest tab](B-screens/03-research-digest.md) · [Schedule](B-screens/02-production-calendar.md) · [Imports](B-screens/07-imports.md) · [Looks & templates](B-screens/09-templates.md) |
+| Check | [Review](B-screens/12-batch-approval.md) (hold, set aside, yellow flags) · [Fix](B-screens/13-rework.md) · [Packs](B-screens/08-factory-floor.md) |
+| Sell | [Listings & posting: Listing text](B-screens/15-marketplace-listings.md) and [Posting](B-screens/16-publishing-status.md) · [Sales](B-screens/17-analytics.md) |
+| Backstage | [Jobs log](B-screens/10-production-jobs.md) · [What the checks mean](B-screens/11-qa-results.md) · [Notes for the AI](B-screens/14-notes-for-the-ai.md) · [Catalog & checks](B-screens/20-catalog-and-checks.md) · [Missions](B-screens/19-missions.md) · [Settings](B-screens/18-settings-and-integrations.md) |
 | HAPPY DAFFY | [Hub, characters and worlds](B-screens/arcade/01-hub-characters-and-worlds.md) · [World detail and Task Workspace](B-screens/arcade/02-world-detail-and-task-workspace.md) · [QA Review and Bin](B-screens/arcade/03-qa-review-and-bin.md) · [World Builder](B-screens/arcade/04-world-builder.md) · [Packs, Leaderboards and Codex](B-screens/arcade/05-packs-leaderboards-and-codex.md) · [B.M.O.](B-screens/arcade/06-bmo.md) |
 
-**Your original screen list, mapped to what exists.** Opportunity Details is a pop-up and Research Data and Scoring are tabs inside Research & opportunities. New Product and Build a Pack are pop-ups inside the Product library. Character Selection and Worlds are zones of the arcade Hub. World Details, Task Workspace, QA Review and World Builder are arcade screens with no URL. "Tasks and Progress" is not a screen: progress shows on Hub cards, World detail, the Codex and the World Builder. Screens missing from your list that exist: Missions, QA Review, Bin, Packs, Leaderboards, Codex and B.M.O.
+**Your original screen list, mapped to what exists.** Opportunity Details is a pop-up and Research Data and Scoring are tabs inside Ideas. New Product and Build a Pack are pop-ups inside Products. Character Selection and Worlds are zones of the arcade Hub. World Details, Task Workspace, QA Review and World Builder are arcade screens with no URL. "Tasks and Progress" is not a screen: progress shows on Hub cards, World detail, the Codex and the World Builder. Screens missing from your list that exist: Missions, QA Review, Bin, Packs, Leaderboards, Codex and B.M.O.
 
 ## Part C: product reference (50 printable types)
 
 The two game-asset pack types (pixel sprites and 3D model packs) are described separately from the printable product reference.
 
-[Overview](C-product-reference/00-overview.md) (AI versus algorithm, defaults, presets) · [Activities and coloring](C-product-reference/01-activities-and-coloring.md) · [Dated planners](C-product-reference/02-dated-planners.md) · [Lists and trackers](C-product-reference/03-lists-and-trackers.md) · [School and study](C-product-reference/04-school-and-study.md) · [Money and documents](C-product-reference/05-money-and-documents.md) · [Bundle](C-product-reference/06-bundle.md) · [Log sheets and forms](C-product-reference/07-sheets-and-forms.md)
+[Overview](C-product-reference/00-overview.md) (AI versus algorithm, defaults, presets) · [Activities and coloring](C-product-reference/01-activities-and-coloring.md) · [Dated planners](C-product-reference/02-dated-planners.md) · [Lists and trackers](C-product-reference/03-lists-and-trackers.md) · [School and study](C-product-reference/04-school-and-study.md) · [Money and documents](C-product-reference/05-money-and-documents.md) · [Bundle](C-product-reference/06-bundle.md) · [Log sheets and forms](C-product-reference/07-sheets-and-forms.md) · [Game assets](C-product-reference/08-game-assets.md) (pixel sprites, 3D model packs). Every type with every setting, always current: the generated [product catalog](../PRODUCT_CATALOG.md)
 
 ## Part D: lessons
 
 [The twelve practice briefs](D-lessons/00-the-twelve-practice-briefs.md) (what Foundry can and cannot do for each) then:
-[1 Basic mandala](D-lessons/01-basic-mandala.md) · [2 A planner](D-lessons/02-create-a-planner.md) · [3 Import outside artwork](D-lessons/03-import-outside-artwork.md) · [4 Illustrated coloring](D-lessons/04-illustrated-coloring-pages.md) · [5 Maze](D-lessons/05-maze-activity.md) · [6 Word search](D-lessons/06-word-search.md) · [7 Run QA and fix a problem](D-lessons/07-run-qa-and-fix-a-problem.md) · [8 Rework](D-lessons/08-rework-an-existing-product.md) · [9 Bundle](D-lessons/09-build-a-bundle.md) · [10 Marketplace listing](D-lessons/10-prepare-a-marketplace-listing.md) · [11 Review a batch](D-lessons/11-review-and-approve-a-batch.md) · [12 Export or publish](D-lessons/12-export-or-publish.md) · [13 Analytics](D-lessons/13-review-analytics.md)
+[1 Basic mandala](D-lessons/01-basic-mandala.md) · [2 A planner](D-lessons/02-create-a-planner.md) · [3 Import outside artwork](D-lessons/03-import-outside-artwork.md) · [4 Illustrated coloring](D-lessons/04-illustrated-coloring-pages.md) · [5 Maze](D-lessons/05-maze-activity.md) · [6 Word search](D-lessons/06-word-search.md) · [7 Run QA and fix a problem](D-lessons/07-run-qa-and-fix-a-problem.md) · [8 Fix](D-lessons/08-rework-an-existing-product.md) · [9 Bundle](D-lessons/09-build-a-bundle.md) · [10 Marketplace listing](D-lessons/10-prepare-a-marketplace-listing.md) · [11 Review a batch](D-lessons/11-review-and-approve-a-batch.md) · [12 Export or publish](D-lessons/12-export-or-publish.md) · [13 Sales](D-lessons/13-review-analytics.md)
 
 ## Part E: reference and troubleshooting
 
@@ -62,7 +65,7 @@ To search: use your editor's search across `docs/manual/` for a term, a message 
 
 ## Older guides this manual builds on (kept as they are)
 
-- [Walkthrough](../guide/WALKTHROUGH.md): every back-office screen and the arcade, button by button. The app's in-app **? Instructions** pop-up and Missions read this file, so it is not rewritten. **Two parts are out of date** and are listed in [Discrepancies](_status/DISCREPANCIES.md): the Dashboard tile names and the Students presets count.
+- [Walkthrough](../guide/WALKTHROUGH.md): every back-office screen and the arcade, button by button. The app's in-app **? Instructions** pop-up and Missions read this file, so it is not rewritten. **One part is out of date** and is listed in [Discrepancies](_status/DISCREPANCIES.md): the Students presets count.
 - [What to check before you approve](../guide/CHECKING_PRODUCTS.md) and the [Prompt library](../guide/PROMPT_LIBRARY.md).
 - [Getting started](../GETTING_STARTED.md), [Windows](../WINDOWS.md), [Public access](../PUBLIC_ACCESS.md), [Security and publishing](../SECURITY_AND_PUBLISHING.md).
 

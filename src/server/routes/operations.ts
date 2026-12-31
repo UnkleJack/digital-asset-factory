@@ -5,7 +5,8 @@ import type { ServerDeps } from '../app.ts';
 import { getJob, retryJob, cancelJob, mapJob, JOB_CATEGORY, type JobType } from '../../jobs/queue.ts';
 import { listBatches, batchDetail, decide, itemDetail, holdForResearch, releaseHold, listHolds, setAside, putBack, listSetAside, startOver, startFresh, failureHistory } from '../../engine/approval/service.ts';
 import { createBatch, addToBatch } from '../../engine/approval/batches.ts';
-import { reworkList, reworkCount, markFixed } from '../../engine/approval/rework.ts';
+import { reworkList, reworkCounts, markFixed } from '../../engine/approval/rework.ts';
+import { awaitingReview, reviewList, todo } from '../../engine/approval/reviewList.ts';
 import { warningHelp } from '../../engine/approval/warningHelp.ts';
 import { unacceptedApprovals } from '../../engine/approval/warnings.ts';
 import { allNotes, addReviewNote, listLessons, addLesson, updateLesson, deleteLesson, notesStatus, digestNotes, maybeDigest, NOTE_KINDS } from '../../engine/generation/notes.ts';
@@ -19,7 +20,8 @@ import { adapterForApp } from '../../engine/publishing/gumroad.ts';
 import { errorMessage, validation, conflict } from '../../core/errors.ts';
 import { searchBudgetSpent, searchBudgetMessage } from '../../engine/digest/search.ts';
 import { int, parse, LIST_MAX, totalHeader, type Q, type P } from './util.ts';
-import { submitWithReason, listReasonQueue, acknowledgeFailedNote, resendQueuedNote, dropQueuedNote, retryQueuedNote } from '../../engine/approval/reasonQueue.ts';
+import { submitWithReason, listReasonQueue, useRefusedNote, clearOldNote } from '../../engine/approval/reasonQueue.ts';
+import { checkRemakeParams, remakeSettings, RemakeParams } from '../../engine/approval/remakeSettings.ts';
 import { createBoxes, describeNow, discardBoxes, boxPicture, MAX_BOXES } from '../../engine/approval/reviewBoxes.ts';
 
 const BoxSchema = z.object({ previewId: z.string().min(1).max(80), x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0).max(1), h: z.number().min(0).max(1) });
@@ -46,11 +48,12 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     const tz = app.settings.get('general').timezone;
     const plans = listPlans(app).filter((p) => p.enabled);
     const next = plans.map((p) => ({ plan: p.name, at: nextSlot(p, app.clock.now(), tz)?.toISOString() ?? null })).filter((x) => x.at).sort((a, b) => a.at!.localeCompare(b.at!))[0] ?? null;
+    const rework = reworkCounts(app);
     return {
       counts: {
         products: app.db.value<number>("SELECT count(*) FROM products WHERE status = 'active'"),
         inProduction: app.db.value<number>("SELECT count(*) FROM product_versions WHERE status = 'in_progress'"),
-        awaitingReview: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status = 'ready' AND NOT EXISTS (SELECT 1 FROM set_aside s WHERE s.version_id = v.id)"),
+        awaitingReview: awaitingReview(app),
         approved: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status = 'approved'"),
         qaFailed: app.db.value<number>("SELECT count(*) FROM products p JOIN product_versions v ON v.id = p.current_version_id WHERE v.status IN ('qa_failed','failed') AND p.status = 'active'"),
         publishedManual: app.db.value<number>("SELECT count(*) FROM external_listings WHERE verification = 'manual_unverified'"),
@@ -58,7 +61,8 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
         openOpportunities: app.db.value<number>("SELECT count(*) FROM opportunities WHERE status IN ('new','evaluating','approved')"),
         needsReconciliation: app.db.value<number>("SELECT count(*) FROM listings WHERE status = 'needs_reconciliation'"),
         packingBacklog: app.db.value<number>('SELECT count(*) FROM packing_backlog'),
-        rework: reworkCount(app),
+        rework: rework.needsYou,
+        beingRemade: rework.remaking,
       },
       jobs: {
         queued: app.db.value<number>("SELECT count(*) FROM jobs WHERE status = 'queued'"),
@@ -80,6 +84,10 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
       worker: deps.worker?.stats() ?? null,
     };
   });
+
+  // The To do page, and the Review page's one flat list (owner, 2026-12-26).
+  s.get('/api/todo', async () => todo(app));
+  s.get('/api/review', async () => reviewList(app));
 
   s.get('/api/jobs', async (req, reply) => {
     const q = req.query as Q;
@@ -125,10 +133,9 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
   s.get('/api/qa/summary', async () => app.db.all(`SELECT r.check_code, r.severity, sum(CASE WHEN r.passed = 0 THEN 1 ELSE 0 END) AS failed, count(*) AS total FROM qa_results r GROUP BY r.check_code, r.severity ORDER BY failed DESC`));
 
   s.post('/api/rework/:versionId/note', async (req) => {
-    const b = parse(z.object({ notes: z.string().max(4000) }), req.body, 'note');
-    // Every note is checked by the AI first; when it can't be reached the note waits in line (reasonQueue.ts).
-    const r = await submitWithReason(app, { action: 'note', versionId: (req.params as P).versionId, notes: b.notes });
-    return r.queued ? r : r.result;
+    const b = parse(z.object({ notes: z.string().max(4000), anyway: z.boolean().optional() }), req.body, 'note');
+    // The AI looks at every note first and may answer with a tip; `anyway` sends it as written (reasonQueue.ts).
+    return (await submitWithReason(app, { action: 'note', versionId: (req.params as P).versionId, notes: b.notes }, b)).result;
   });
 
   // Notes for the AI: every note in one list, and the repeat-problems list the AI writes from them.
@@ -142,41 +149,39 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
   s.post('/api/ai-notes/digest', async () => digestNotes(app, 'manual'));
   s.get('/api/ai-lessons', async () => listLessons(app));
   s.post('/api/ai-lessons', async (req) => {
-    const text = parse(z.object({ text: z.string().max(300) }), req.body, 'lesson').text;
-    const r = await submitWithReason(app, { action: 'lesson_add', text });
-    return r.queued ? r : r.result;
+    const b = parse(z.object({ text: z.string().max(300), anyway: z.boolean().optional() }), req.body, 'lesson');
+    return (await submitWithReason(app, { action: 'lesson_add', text: b.text }, b)).result;
   });
   s.patch('/api/ai-lessons/:id', async (req) => {
-    const b = parse(z.object({ text: z.string().max(300).optional(), pinned: z.boolean().optional() }), req.body, 'lesson');
+    const b = parse(z.object({ text: z.string().max(300).optional(), pinned: z.boolean().optional(), anyway: z.boolean().optional() }), req.body, 'lesson');
     const id = (req.params as P).id;
-    if (b.text === undefined) return updateLesson(app, id, b);
-    const r = await submitWithReason(app, { action: 'lesson_edit', lessonId: id, text: b.text });
+    if (b.text === undefined) return updateLesson(app, id, { pinned: b.pinned });
+    const r = await submitWithReason(app, { action: 'lesson_edit', lessonId: id, text: b.text }, b);
     if (b.pinned !== undefined) updateLesson(app, id, { pinned: b.pinned });
-    return r.queued ? r : r.result;
+    return r.result;
   });
   s.delete('/api/ai-lessons/:id', async (req) => { deleteLesson(app, (req.params as P).id); return { ok: true }; });
 
-  // Notes waiting for the AI to check them, and ones it refused or that couldn't be used any more.
+  // Notes refused before the check became advice only (2026-12-26): use one as it is or reworded, or clear it.
   s.get('/api/reason-queue', async () => listReasonQueue(app));
-  // A refused note has to be rewritten and sent again, or dropped with a reason; only a note that couldn't be used is just cleared.
-  s.post('/api/reason-queue/:id/resend', async (req) => resendQueuedNote(app, (req.params as P).id, parse(z.object({ text: z.string().max(4000) }), req.body, 'note').text));
-  s.post('/api/reason-queue/:id/retry', async (req) => retryQueuedNote(app, (req.params as P).id));
-  s.post('/api/reason-queue/:id/drop', async (req) => { await dropQueuedNote(app, (req.params as P).id, parse(z.object({ reason: z.string().max(2000) }), req.body, 'reason').reason); return { ok: true }; });
-  s.delete('/api/reason-queue/:id', async (req) => { acknowledgeFailedNote(app, (req.params as P).id); return { ok: true }; });
+  s.post('/api/reason-queue/:id/resend', async (req) => useRefusedNote(app, (req.params as P).id, parse(z.object({ text: z.string().max(4000) }), req.body, 'note').text));
+  s.delete('/api/reason-queue/:id', async (req) => { clearOldNote(app, (req.params as P).id); return { ok: true }; });
 
   s.get('/api/rework', async (req) => reworkList(app, { showFixed: (req.query as Q).showFixed === '1' }));
   s.post('/api/rework/:versionId/fixed', async (req) => markFixed(app, (req.params as P).versionId, true));
   // The workbench's one-click fixes (owner, 2026-12-05).
-  // Regenerate with notes: the AI checks the notes first, like Batch approval (owner, 2026-12-08). A refused note
-  // throws and nothing is made; when the AI can't be reached the regenerate waits in line. A fresh try (no notes,
-  // or under 3 characters, which the workbench treats as none) has nothing to check and starts at once.
+  // Regenerate with notes: the AI looks at the notes first, like Batch approval (owner, 2026-12-08), and may answer
+  // with a tip. A fresh try (no notes, or under 3 characters, which the workbench treats as none) starts at once.
   s.post('/api/rework/:versionId/regenerate', async (req) => {
     const versionId = (req.params as P).versionId;
-    const notes = parse(z.object({ notes: z.string().max(4000).optional() }), req.body ?? {}, 'regenerate').notes ?? '';
-    if (notes.trim().length < 3) return reworkRegenerate(app, versionId, '');
-    const r = await submitWithReason(app, { action: 'rework_regenerate', versionId, notes });
-    return r.queued ? r : r.result;
+    const b = parse(z.object({ notes: z.string().max(4000).optional(), params: RemakeParams, anyway: z.boolean().optional() }), req.body ?? {}, 'regenerate');
+    const notes = b.notes ?? '';
+    checkRemakeParams(app, versionId, b.params);
+    if (notes.trim().length < 3) return reworkRegenerate(app, versionId, '', 'user', b.params);
+    return (await submitWithReason(app, { action: 'rework_regenerate', versionId, notes, ...(b.params && { params: b.params }) }, b)).result;
   });
+  // The settings shown next to a note: the ones the pages are made from, so a note like "at least 25" can be followed.
+  s.get('/api/versions/:versionId/remake-settings', async (req) => remakeSettings(app, (req.params as P).versionId));
   s.post('/api/rework/:versionId/discard', async (req) => reworkDiscard(app, (req.params as P).versionId));
   s.delete('/api/rework/:versionId/fixed', async (req) => markFixed(app, (req.params as P).versionId, false));
 
@@ -239,24 +244,27 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     return startFresh(app, (req.params as P).id, b);
   });
   s.post('/api/batch-items/:id/decision', async (req) => {
-    const b = parse(z.object({ decision: z.enum(['approved', 'rejected', 'revision_requested', 'regenerate_requested']), marketplaces: z.array(z.string()).optional(), notes: z.string().max(4000).optional(), acceptWarnings: z.boolean().optional(), warningNote: z.string().max(2000).optional(), boxes: z.array(BoxSchema).max(MAX_BOXES).optional() }), req.body, 'decision');
+    const b = parse(z.object({ decision: z.enum(['approved', 'rejected', 'revision_requested', 'regenerate_requested']), marketplaces: z.array(z.string()).optional(), notes: z.string().max(4000).optional(), acceptWarnings: z.boolean().optional(), warningNote: z.string().max(2000).optional(), boxes: z.array(BoxSchema).max(MAX_BOXES).optional(), params: RemakeParams, anyway: z.boolean().optional() }), req.body, 'decision');
     const itemId = (req.params as P).id;
-    if (b.decision === 'approved' && b.boxes?.length) throw validation('Boxes go with a reject or revise note, not an approval.');
+    if (b.params) {
+      if (b.decision !== 'revision_requested' && b.decision !== 'regenerate_requested') throw validation('Settings only go with Send back.');
+      checkRemakeParams(app, app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', itemId), b.params);
+    }
+    if (b.decision === 'approved' && b.boxes?.length) throw validation('Boxes go with a Reject or Send back note, not an approval.');
     // Boxes drawn on the page previews: saved (and cut out) first, then looked at by the picture-reading AI when one is ready.
     let boxIds: string[] = [];
     if (b.boxes?.length) {
       const versionId = app.db.value<string>('SELECT version_id FROM approval_items WHERE id = ?', itemId);
-      if (!versionId) throw validation('That batch item does not exist.');
+      if (!versionId) throw validation("That item isn't in Review any more.");
       boxIds = createBoxes(app, versionId, b.boxes);
       await describeNow(app, boxIds, b.notes ?? '');
     }
-    // Reject / Return for revision / Regenerate with a note: the AI checks the note before anything happens.
-    // A refused note throws and leaves the item as it was; when the AI can't be reached it waits in line.
+    // Reject / Return for revision / Regenerate with a note: the AI looks at the note before anything happens.
+    // A vague one throws a tip and leaves the item as it was; `anyway` sends it as written.
     // (Regenerate's note is optional, so an empty one skips the check.)
     if (b.decision !== 'approved' && (b.decision !== 'regenerate_requested' || b.notes?.trim())) {
       try {
-        const r = await submitWithReason(app, { action: 'decision', itemId, decision: b.decision, notes: b.notes ?? '', ...(boxIds.length && { boxIds }) });
-        return r.queued ? r : r.result;
+        return (await submitWithReason(app, { action: 'decision', itemId, decision: b.decision, notes: b.notes ?? '', ...(boxIds.length && { boxIds }), ...(b.params && { params: b.params }) }, b)).result;
       } catch (err) {
         discardBoxes(app, boxIds);
         throw err;
@@ -267,7 +275,7 @@ export function registerOperationsRoutes(s: FastifyInstance, deps: ServerDeps): 
     if (b.notes?.trim() || b.warningNote?.trim()) void maybeDigest(app);
     if (b.decision !== 'approved' || publishingLocked(app)) return result;
     // Post approved listings in the background where the marketplace's adapter asks for it (today only Gumroad, when
-    // both of its switches are on); the outcome shows on the listing (Publishing page) and in the log.
+    // both of its switches are on); the outcome shows on the listing (Listings & posting) and in the log.
     const approved = app.db.all<{ id: string; marketplace: string }>("SELECT l.id, l.marketplace FROM approval_decisions d JOIN listings l ON l.id = d.listing_id WHERE d.id IN (SELECT value FROM json_each(?)) AND l.status NOT IN ('published_verified','published_manual','needs_reconciliation')", JSON.stringify(result.decisionIds));
     const listings = approved.filter((l) => adapterForApp(app, l.marketplace).publishOnApproval?.());
     if (!listings.length) return result;

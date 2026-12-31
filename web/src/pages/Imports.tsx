@@ -3,11 +3,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, useApi } from '../api.ts';
 import { IMAGES_IMPORTED, NO_PICTURE, fromFiles, importPictures, linksIn, picturesIn, type ImportResult, type Pending } from '../imageImport.ts';
+import { BuildFromWindow, BuildsInProgress } from '../buildFrom.tsx';
 import { MadeByBadge } from '../madeBy.tsx';
 import { ActionButton, Async, Card, ClearViewControls, Empty, PageHead, Pill, useClearView, useToast } from '../ui.tsx';
 import { fmtDate } from '../format.ts';
 
-const TOOLS = ['Grok Imagine', 'ChatGPT images', 'Gemini (Nano Banana)', 'arena.ai', 'Flux', 'Venice AI', 'Midjourney', 'Canva'];
+const TOOLS = ['ComfyUI', 'Grok Imagine', 'ChatGPT images', 'Gemini (Nano Banana)', 'arena.ai', 'Flux', 'Venice AI', 'Midjourney', 'Canva'];
 const FIELDS: { id: string; label: string; hint: string }[] = [
   { id: 'title', label: 'Titles', hint: 'Product or listing titles you like' },
   { id: 'description', label: 'Descriptions', hint: 'Listing descriptions you like' },
@@ -119,7 +120,7 @@ export function Imports() {
   const known = useMemo(() => tagCounts([...(images.data ?? []), ...(texts.data ?? [])]).map((c) => c.tag), [images.data, texts.data]);
   return (
     <div className="page">
-      <PageHead title="Imports" sub="Pictures, text and 3D models you made elsewhere. Tag pictures and text to keep like things together." />
+      <PageHead page="/imports" />
       <datalist id="daf-known-tags">{known.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="grid g2">
         <ImageUpload known={known} />
@@ -270,6 +271,8 @@ function ImageLibrary({ state, known }: { state: any; known: string[] }) {
   const [group, setGroup] = useState('');
   // Only one preview is open at a time, so only one full image is ever loaded.
   const [preview, setPreview] = useState<string | null>(null);
+  const [building, setBuilding] = useState<any>(null);
+  const [buildsKey, setBuildsKey] = useState(0);
   const toast = useToast();
   const nav = useNavigate();
   const toggle = (id: string) => setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
@@ -287,7 +290,7 @@ function ImageLibrary({ state, known }: { state: any; known: string[] }) {
         <input placeholder="Product title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} style={{ width: 220 }} />
         <ActionButton className="primary" onClick={async () => {
           const r = await api<any>('/references/products', { body: { referenceIds: sel, title: title || undefined } });
-          toast('Product started. It will appear in Batch approval when it is ready.');
+          toast("Product started. It comes to Review when it's ready.");
           setSel([]);
           setTitle('');
           state.reload();
@@ -296,6 +299,8 @@ function ImageLibrary({ state, known }: { state: any; known: string[] }) {
         </>}
       </>
     )}>
+      {building && <BuildFromWindow item={building} onClose={() => setBuilding(null)} onStarted={() => { setBuilding(null); setBuildsKey(buildsKey + 1); }} />}
+      <BuildsInProgress key={buildsKey} onDone={() => state.reload()} />
       <Async state={state}>{(all: any[]) => all.length === 0 ? <Empty title="No images yet">Add some above.</Empty>
         : view.visible.length === 0 ? <Empty title="View cleared">Nothing was deleted. New pictures show up here as you import them, and "Show {view.hiddenCount} cleared pictures" above brings the rest back.</Empty> : (
         <>
@@ -329,6 +334,7 @@ function ImageLibrary({ state, known }: { state: any; known: string[] }) {
                     </div>
                     <div className="row ref-actions">
                       <button className="small" aria-expanded={open} onClick={() => setPreview(open ? null : r.id)}>{open ? 'Hide preview' : 'Preview'}</button>
+                      <button className="small" onClick={() => setBuilding(r)}>Build from this picture</button>
                       <EditItem item={r} known={known} onSaved={() => state.reload()} />
                       <ActionButton className="small danger" disabled={r.usedBy.length > 0} title={r.usedBy.length ? 'Used by a product' : 'Delete this image from the library'} confirm={`Delete ${name}? This removes the file.`} onClick={async () => { await api(`/references/${r.id}`, { method: 'DELETE' }); setSel(sel.filter((x) => x !== r.id)); if (open) setPreview(null); state.reload(); }}>Delete</ActionButton>
                     </div>

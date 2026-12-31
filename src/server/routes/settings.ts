@@ -6,7 +6,8 @@ import type { ServerDeps } from '../app.ts';
 import { SETTINGS_KEYS, type SettingsKey } from '../../config/settings.ts';
 import { assertSecretName, SECRET_NAMES } from '../../config/secrets.ts';
 import { structuredCall } from '../../engine/generation/service.ts';
-import { createBackup, listBackups, backupContents, deleteOldBackup } from '../../ops/backup.ts';
+import { listBackups, backupContents, deleteOldBackup } from '../../ops/backup.ts';
+import { autoBackupStatus, runBackup } from '../../ops/autoBackup.ts';
 import { validation } from '../../core/errors.ts';
 import { errorMessage } from '../../core/errors.ts';
 import { audit, type Level } from '../../logging/logger.ts';
@@ -16,6 +17,7 @@ import { machineName } from '../../config/machine.ts';
 import { encodePng } from '../../storage/thumbnail.ts';
 import { resolveChromePath } from '../../config/chrome.ts';
 import { checkFreeAis, latestChecks } from '../../engine/generation/aiCheck.ts';
+import { comparePlan, comparisonView, pickSide, startComparison, stopComparison } from '../../engine/generation/thinkingCompare.ts';
 
 export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps): void {
   s.get('/api/settings', async () => ({ settings: app.settings.all(), sections: SETTINGS_KEYS, machine: machineName(app) }));
@@ -96,6 +98,19 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
     }
   });
 
+  // "Check ComfyUI": is it running, on what, and does it have every model and node the workflows ask for. Makes no picture.
+  s.post('/api/comfyui/check', async () => {
+    const comfy = app.providers.comfy;
+    if (!comfy) return { reachable: false, why: 'ComfyUI is not set up in this copy of the app.', workflows: [] };
+    const status = await comfy.status();
+    if (!status.reachable) return { ...status, workflows: [] };
+    const workflows = [];
+    for (const id of ['scratch', 'reference', 'cleanup'] as const) {
+      workflows.push({ id, problems: await comfy.missing(id).catch((err) => [errorMessage(err)]) });
+    }
+    return { ...status, workflows };
+  });
+
   // "Check the free AIs": one real call each, results kept so Settings shows when each last worked.
   s.get('/api/ai/checks', async () => latestChecks(app));
   s.post('/api/ai/checks', async (req) => {
@@ -107,6 +122,21 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
       throw validation(errorMessage(err));
     }
     return latestChecks(app);
+  });
+
+  // "Compare thinking": the same products written with NVIDIA's thinking on and off (or low), judged blind.
+  s.get('/api/ai/compare-thinking', async () => ({ comparison: comparisonView(app), plan: await comparePlan(app) }));
+  s.post('/api/ai/compare-thinking/stop', async () => { stopComparison(app); return { comparison: comparisonView(app) }; });
+  s.post('/api/ai/compare-thinking', async (req) => {
+    const { against } = parse(z.object({ against: z.enum(['low', 'off']) }), req.body, 'thinking comparison');
+    const { id } = await startComparison(app, against);
+    audit(app.db, 'user', 'ai.compared', 'provider', 'nvidia', { against, id });
+    return { comparison: comparisonView(app) };
+  });
+  s.post('/api/ai/compare-thinking/pick', async (req) => {
+    const b = parse(z.object({ id: z.string(), pairId: z.string(), pick: z.enum(['a', 'b', 'same']) }), req.body, 'pick');
+    pickSide(app, b.id, b.pairId, b.pick);
+    return { comparison: comparisonView(app) };
   });
 
   s.get('/api/logs', async (req) => {
@@ -125,6 +155,7 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
 
   const backupFolder = () => app.settings.get('backups').folder;
   s.get('/api/backups', async () => listBackups(app.paths, backupFolder()));
+  s.get('/api/backups/status', async () => autoBackupStatus(app));
   s.get('/api/backups/:name/contents', async (req) => backupContents(app.paths, (req.params as { name: string }).name, backupFolder()));
   s.delete('/api/backups/:name', async (req) => {
     const r = deleteOldBackup(app.paths, (req.params as { name: string }).name);
@@ -132,7 +163,7 @@ export function registerSettingsRoutes(s: FastifyInstance, { app }: ServerDeps):
     return r;
   });
   s.post('/api/backups', async () => {
-    const info = createBackup(app.db, app.paths, { folder: backupFolder() });
+    const info = await runBackup(app);
     audit(app.db, 'user', 'backup.created', 'backup', info.name, { bytes: info.bytes });
     return info;
   });

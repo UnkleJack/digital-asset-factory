@@ -1,5 +1,5 @@
 // Common reasons, as quick picks. A pick starts the note; you still finish it by saying which part.
-// Used in Batch approval's Reject / Return for revision box and when rewriting a refused note. Edit freely.
+// Used in Batch approval's Reject / Return for revision box. Edit freely.
 export const COMMON_REASONS = [
   'Blurry or low quality:',
   'Text too small or hard to read:',

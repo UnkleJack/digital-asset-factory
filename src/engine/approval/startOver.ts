@@ -9,6 +9,7 @@ import { startPipeline } from '../../jobs/pipeline.ts';
 import { refreshBatch, addToBatch, batchesContaining } from './batches.ts';
 import { clearHold } from './holds.ts';
 import { endSetAside, dropOpenNotes } from './setAside.ts';
+import { recordDecision, safely } from '../records/service.ts';
 
 /*
  * "Start over" (owner, 2026-12-14), on Batch approval's Reject popup, for a product that keeps failing and where no
@@ -31,9 +32,9 @@ export function startOver(app: AppContext, itemId: string, noteRaw = '', actor: 
   if (!item) throw notFound('Batch item', itemId);
   const version = getVersion(app.db, item.version_id);
   const product = getProduct(app.db, version.product_id);
-  if (product.current_version_id !== version.id) throw conflict('A newer version of this product exists. Review the newest version instead.');
-  if (version.status === 'in_progress') throw conflict('This version is still being produced.');
-  if (version.status === 'rejected') throw conflict('This version is already rejected.');
+  if (product.current_version_id !== version.id) throw conflict("There's a newer version of this product, so this one can't be decided any more. Look at the newest one instead.");
+  if (version.status === 'in_progress') throw conflict("It's still being made. Try again when it's finished.");
+  if (version.status === 'rejected') throw conflict('You already rejected this version.');
   const note = noteRaw.trim().slice(0, 2000);
   const now = new Date().toISOString();
   const decisionId = newId('apd');
@@ -48,12 +49,13 @@ export function startOver(app: AppContext, itemId: string, noteRaw = '', actor: 
   clearHold(app, version.id, actor, 'decided');
   endSetAside(app, version.id);
   refreshBatch(app, item.batch_id);
+  safely(app, 'your decision', () => recordDecision(app, version.id, { kept: false, why: note, by: actor === 'user' ? 'you' : 'app', when: now }));
   return { decisionId, versionId: version.id, droppedNotes };
 }
 
 export function startFresh(app: AppContext, versionId: string, input: { designSystemId?: string; paper?: Record<string, unknown> } = {}, actor: AuditActor = 'user'): { newVersionId: string } {
   const version = getVersion(app.db, versionId);
-  if (!app.db.value("SELECT 1 FROM approval_decisions WHERE version_id = ? AND decision = 'rejected' AND started_over = 1", versionId)) throw validation('Start fresh only follows Start over on Batch approval.');
+  if (!app.db.value("SELECT 1 FROM approval_decisions WHERE version_id = ? AND decision = 'rejected' AND started_over = 1", versionId)) throw validation('Start fresh only works right after you press Start over in Review.');
   const markets = listingsForVersion(app.db, versionId).map((l) => l.marketplace);
   let nextId = '';
   app.db.tx(() => {
@@ -80,7 +82,7 @@ export type FailureRow = {
   error: string | null;
   /** What you decided on it (not approvals), with your note. */
   decisions: { decision: string; notes: string; startedOver: boolean; at: string }[];
-  /** Notes the reason check refused, with what the AI said. */
+  /** Notes the AI had a tip about, with the tip. */
   refused: { text: string; message: string; at: string }[];
   /** True when nothing above was recorded for this version. */
   nothingRecorded: boolean;
@@ -101,7 +103,7 @@ export function failureHistory(app: AppContext, versionId: string): { productTit
     const decisions = app.db.all<{ decision: string; notes: string; started_over: number; decided_at: string }>(
       "SELECT decision, notes, started_over, min(decided_at) AS decided_at FROM approval_decisions WHERE version_id = ? AND decision <> 'approved' GROUP BY decision, notes, started_over ORDER BY decided_at", v.id,
     ).map((d) => ({ decision: d.decision, notes: d.notes, startedOver: d.started_over === 1, at: d.decided_at }));
-    // Refused straight away in a popup (kept in the audit log since 2026-12-14), and refused later from the waiting line.
+    // Tips given in a popup (kept in the audit log since 2026-12-14), and old notes refused from the waiting line.
     const now = app.db.all<{ details: string; at: string }>("SELECT details, at FROM audit_events WHERE action = 'reason.refused' AND entity_type = 'version' AND entity_id = ? ORDER BY at", v.id)
       .map((r) => { const d = json<{ text?: string; message?: string }>(r.details, {}); return { text: d.text ?? '', message: d.message ?? '', at: r.at }; });
     const queued = app.db.all<{ text: string; message: string; created_at: string }>(

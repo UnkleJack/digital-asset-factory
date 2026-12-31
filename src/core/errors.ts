@@ -47,12 +47,18 @@ export type ProviderErrorKind =
 
 const RETRYABLE: ReadonlySet<ProviderErrorKind> = new Set(['rate_limit', 'timeout', 'server', 'connection', 'invalid_output']);
 
+/**
+ * What can go wrong with one picture while the provider itself is fine: it turned the words down, or sent back something
+ * that isn't a picture. The picture is worth asking for once more, since the same words draw a different one each time.
+ */
+export const ONE_PICTURE_KINDS: ReadonlySet<ProviderErrorKind> = new Set(['invalid_output', 'bad_request', 'refusal']);
+
 export class ProviderError extends AppError {
   readonly kind: ProviderErrorKind;
   readonly provider: string;
   /**
    * When trying again makes sense (ISO time), if known: e.g. when a rate-limited provider's rest ends.
-   * Jobs and waiting review notes don't try again before it (jobs/queue.ts, approval/reasonQueue.ts).
+   * Jobs don't try again before it (jobs/queue.ts).
    */
   retryAt?: string;
   /**

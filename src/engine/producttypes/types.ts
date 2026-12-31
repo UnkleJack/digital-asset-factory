@@ -75,7 +75,8 @@ export interface ListingHints {
   usage: string;
 }
 
-export type ImageGenerator = (prompt: string, opts: { size: 'portrait' | 'square' | 'landscape' }) => Promise<{ png: Buffer; widthPx: number; heightPx: number; provenance: Record<string, unknown> }>;
+/** `reworded` asks for the same picture in other words, for when a provider's filter turns the first ones down. */
+export type ImageGenerator = (prompt: string, opts: { size: 'portrait' | 'square' | 'landscape'; reworded?: string }) => Promise<{ png: Buffer; widthPx: number; heightPx: number; provenance: Record<string, unknown> }>;
 
 export interface ProductTypeDefinition<P = any, C = any> {
   id: string;
@@ -92,6 +93,8 @@ export interface ProductTypeDefinition<P = any, C = any> {
   /** The artwork is meant to be in colour (game sprites), so the black-and-white line-art check does not apply. */
   colourArtwork?: boolean;
   contentPrompt?(ctx: TypeContext<P>): ContentPrompt;
+  /** What is wrong with words that fit contentSchema but not this product's settings, or null. The AI is asked again. */
+  contentProblem?(ctx: TypeContext<P>, content: C): string | null;
   deterministicContent(ctx: TypeContext<P>, rand: () => number): C;
   generateArtwork?(ctx: TypeContext<P>, content: C, rand: () => number, imageGen: ImageGenerator | null): Promise<ArtworkItem[]>;
   render(ctx: TypeContext<P>, content: C, artwork: ArtworkItem[]): RenderPlan | Promise<RenderPlan>;
@@ -181,7 +184,7 @@ export function briefClause(brief: string | undefined): string {
 
 /**
  * The reviewer's notes from the previous version, fenced like the owner's brief: the AI applies them to the wording
- * but they can't change the rules or the required output format (a note is free text typed in Batch approval).
+ * but they can't change the rules or the required output format (a note is free text typed in Review).
  */
 export const REVISION_NOTES_MAX = 2000;
 const REVISION_LINE_MAX = 300;

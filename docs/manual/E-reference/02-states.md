@@ -25,7 +25,7 @@ The exact values the app stores. **Verification:** read from the code and migrat
 ## QA run and result
 Run kind: **Deliverable**, **Release**. Run status: `running`, `passed`, `passed_with_warnings`, `failed`, `error`. Result severity: **`hard`**, **`warning`**. See [QA checks](03-qa-checks.md).
 
-## Production jobs
+## Jobs log
 Status: `queued`, `running`, `succeeded`, `failed`, `cancelled`. Types: `generate_content`, `generate_artwork`, `render`, `qa`, `package`, `prepare_listings`, `run_production_plan`, `refresh_recommendations`, `research_digest`. Attempt outcome: `succeeded`, `failed_transient`, `failed_permanent`, `interrupted`, `cancelled`. Retry only for transient errors: 3 attempts, waits of 15 s, 60 s, 240 s. A restart re-queues interrupted jobs. Cancel works only on queued jobs; Retry only on failed or cancelled ones.
 
 ## Approval
@@ -33,7 +33,7 @@ Decisions: `approved`, `rejected`, `revision_requested`, `regenerate_requested`.
 
 Approval is blocked when QA status is failed or pending; the version is not `ready` or `approved`; it is not packaged; there are warnings you have not accepted; no listing is ticked; a listing is invalid. A decision on a non-current version returns "A newer version of this product exists". Approvals become invalid when the version is rejected or superseded, or when the files or listing text change (fingerprint).
 
-**Batch:** `collecting`, `ready_for_review`, `closed`. **Reason queue (notes waiting for the AI check):** `waiting`, `applied`, `refused`, `failed`, `dismissed`; retries every 60 seconds.
+**Batch:** `collecting`, `ready_for_review`, `closed`. **Reason queue (only notes from before 2026-12-26):** `waiting` (used as written at the next start), `applied`, `refused`, `failed`, `dismissed`.
 
 ## Listing
 

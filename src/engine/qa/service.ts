@@ -51,6 +51,13 @@ export function countInternalLinks(doc: PDFDocument): { total: number; resolved:
   return { total, resolved };
 }
 
+/** " on page 3" or " on pages 2, 5, 9 and more": where to look, for the people reading the message. */
+export function onPages(items: { page: number }[]): string {
+  const pages = [...new Set(items.map((i) => i.page + 1))].sort((a, b) => a - b);
+  if (!pages.length) return '';
+  return ` on page${pages.length === 1 ? '' : 's'} ${pages.slice(0, 6).join(', ')}${pages.length > 6 ? ' and more' : ''}`;
+}
+
 export function findPlaceholders(texts: string[]): string[] {
   return texts.filter((t) => PLACEHOLDER.test(t)).map((t) => t.slice(0, 80));
 }
@@ -127,8 +134,10 @@ export async function runDeliverableQa(app: AppContext, versionId: string): Prom
       const doc = await PDFDocument.load(app.assets.read(pdfAsset));
       const { w, h } = paperDimsMm(spec.paper);
       const [ew, eh] = [mmToPt(w), mmToPt(h)];
-      const wrong = doc.getPages().map((p, i) => ({ i, ...p.getSize() })).filter((p) => Math.abs(p.width - ew) > 1.5 || Math.abs(p.height - eh) > 1.5);
-      add('pdf_valid', 'hard', doc.getPageCount() === expected && wrong.length === 0, `PDF opens; ${doc.getPageCount()} pages (expected ${expected}); ${wrong.length ? `${wrong.length} pages with wrong size` : `all pages ${spec.paper.size} ${spec.paper.orientation}`}`, { pages: doc.getPageCount(), expected, wrongSizes: wrong.slice(0, 5) });
+      // A bundle's own pages use its paper; the products' pages keep the paper they were made and checked on.
+      const own = def.id === 'bundle' ? expected - (ctx.params as { members: { pageCount: number }[] }).members.reduce((a, m) => a + m.pageCount, 0) : doc.getPageCount();
+      const wrong = doc.getPages().slice(0, own).map((p, i) => ({ i, ...p.getSize() })).filter((p) => Math.abs(p.width - ew) > 1.5 || Math.abs(p.height - eh) > 1.5);
+      add('pdf_valid', 'hard', doc.getPageCount() === expected && wrong.length === 0, `PDF opens; ${doc.getPageCount()} pages (expected ${expected}); ${wrong.length ? `${wrong.length} pages with wrong size` : `all ${def.id === 'bundle' ? 'of the bundle\'s own ' : ''}pages ${spec.paper.size} ${spec.paper.orientation}`}`, { pages: doc.getPageCount(), expected, wrongSizes: wrong.slice(0, 5) });
       // Clickable planners: every link the layout meant to add must be in the file and must land on a page.
       const wantLinks = version.content ? def.expectedLinks?.(ctx, version.content) : undefined;
       if (wantLinks !== undefined) {
@@ -143,10 +152,10 @@ export async function runDeliverableQa(app: AppContext, versionId: string): Prom
   const diag = version.render_diagnostics as unknown as (RenderDiagnostics & { chromeVersion?: string }) | null;
   if (!diag) add('render_diagnostics', 'hard', false, 'No render diagnostics recorded');
   else {
-    add('layout_overflow', 'hard', diag.overflow.length === 0, diag.overflow.length ? `${diag.overflow.length} element(s) have clipped or overflowing content` : 'No clipped or overflowing text', diag.overflow.slice(0, 10));
+    add('layout_overflow', 'hard', diag.overflow.length === 0, diag.overflow.length ? `${diag.overflow.length} element(s) have clipped or overflowing content${onPages(diag.overflow)}` : 'No clipped or overflowing text', diag.overflow.slice(0, 10));
     const tolPx = (s.qa.marginToleranceMm / 25.4) * 96;
     const margin = diag.outsideMargin.filter((m) => m.byPx > tolPx);
-    add('layout_margins', 'hard', margin.length === 0, margin.length ? `${margin.length} element(s) extend past the safe print margin` : 'All content inside the safe print margins', margin.slice(0, 10));
+    add('layout_margins', 'hard', margin.length === 0, margin.length ? `${margin.length} element(s) extend past the safe print margin${onPages(margin)}` : 'All content inside the safe print margins', margin.slice(0, 10));
     const fontProblems = [...diag.fontsMissing, ...diag.fontsFailed];
     add('fonts', 'hard', fontProblems.length === 0, fontProblems.length ? `Font problems: ${fontProblems.join(', ')}` : 'All fonts embedded and loaded');
     add('render_errors', 'hard', diag.blockedRequests.length === 0 && diag.consoleErrors.length === 0, diag.blockedRequests.length || diag.consoleErrors.length ? 'The page tried to load external resources or reported errors' : 'No rendering errors or external requests', { blocked: diag.blockedRequests, console: diag.consoleErrors });

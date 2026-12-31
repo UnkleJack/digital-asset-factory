@@ -1,155 +1,76 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 import { useApi } from './api.ts';
-import { ARCADE_GAME_NAME, SUITE_NAME } from '../../src/core/brand.ts';
+import { SUITE_NAME } from '../../src/core/brand.ts';
 import { LogOffButton } from './logOff.tsx';
+import { GROUP_TITLES, SCREENS, screenFor, type Screen, type ScreenGroup } from './screens.ts';
 
 /**
- * One list of every back-office screen, in five groups (owner, 2026-12-05: "a panel of buttons instead of the
- * options on the left, like old video-game opening screens"). The Dashboard shows it as a start screen of big
- * buttons; every other page gets a slim icon menu built from the same list, so the two can never disagree.
+ * The left menu (owner, 2026-12-26: "so it's easier to navigate"). Names always show, grouped the way the work moves:
+ * Make, Check, Sell. The screens you rarely need are folded under Backstage. A number means something is waiting for you
+ * there, and nothing else gets one. The list itself is screens.ts.
  */
 
-export interface NavItem {
-  to: string;
-  label: string;
-  icon: string;
-  hint: string;
-  /** Which /api/dashboard number to show as a badge. */
-  count?: (d: any) => number | undefined;
-}
+/** Numbers from /api/dashboard, by screen address. Only things you have to act on. */
+const COUNT: Record<string, (c: any) => number> = {
+  '/': (c) => c.needsReconciliation + c.awaitingReview + c.rework,
+  '/batches': (c) => c.awaitingReview,
+  '/rework': (c) => c.rework,
+  '/listings': (c) => c.needsReconciliation,
+};
 
-export interface NavGroup {
-  id: string;
-  title: string;
-  blurb: string;
-  items: NavItem[];
-}
+const inGroup = (g: ScreenGroup) => SCREENS.filter((s) => s.group === g);
+const FOLD_KEY = 'nav:backstage';
 
-export const NAV_GROUPS: NavGroup[] = [
-  {
-    id: 'make',
-    title: 'Make',
-    blurb: 'Ideas in, products out',
-    items: [
-      { to: '/library', label: 'Product library', icon: '▦', hint: 'Every product; make a new one here' },
-      { to: '/research', label: 'Research & opportunities', icon: '⌕', hint: 'Product ideas and the evidence for them', count: (d) => d?.counts?.openOpportunities },
-      { to: '/calendar', label: 'Production calendar', icon: '⏲', hint: 'Make products by themselves each day' },
-      { to: '/imports', label: 'Imports', icon: '⇩', hint: 'Pictures and text from other tools' },
-      { to: '/templates', label: 'Templates', icon: '✎', hint: 'Design systems, audiences and themes' },
-      { to: '/jobs', label: 'Production jobs', icon: '⚙', hint: 'The steps running right now', count: (d) => d?.jobs?.running?.length },
-    ],
-  },
-  {
-    id: 'review',
-    title: 'Review',
-    blurb: 'Check it before it ships',
-    items: [
-      { to: '/batches', label: 'Batch approval', icon: '⚔', hint: 'Approve or reject what was made (daily)', count: (d) => d?.counts?.awaitingReview },
-      { to: '/rework', label: 'Rework', icon: '↺', hint: 'Everything rejected or failed, to fix', count: (d) => d?.counts?.rework },
-      { to: '/qa', label: 'QA results', icon: '⚖', hint: 'The automatic checks on every product', count: (d) => d?.counts?.qaFailed },
-      { to: '/packing', label: 'Factory floor', icon: '⛭', hint: 'Approved products sorted into packs', count: (d) => d?.counts?.packingBacklog },
-    ],
-  },
-  {
-    id: 'sell',
-    title: 'Sell',
-    blurb: 'Listings, posting and sales',
-    items: [
-      { to: '/listings', label: 'Marketplace listings', icon: '☰', hint: 'Titles, prices and tags per marketplace' },
-      { to: '/publishing', label: 'Publishing status', icon: '⇪', hint: 'Export packages or post to Gumroad', count: (d) => d?.counts?.needsReconciliation },
-      { to: '/analytics', label: 'Analytics', icon: '◔', hint: 'Sales, charts and suggestions' },
-    ],
-  },
-  {
-    id: 'learn',
-    title: 'Learn',
-    blurb: 'Get better at it',
-    items: [
-      { to: '/missions', label: 'Missions', icon: '★', hint: 'Learn every screen, one mission at a time' },
-      { to: '/digest', label: 'Research digest', icon: '✉', hint: 'Market research emailed every few days' },
-      { to: '/ai-notes', label: 'Notes for the AI', icon: '✍', hint: 'Your review notes and what the AI learned' },
-      { to: '/arcade', label: `${ARCADE_GAME_NAME} arcade`, icon: '◉', hint: 'The same factory, as a game' },
-    ],
-  },
-  {
-    id: 'settings',
-    title: 'Settings',
-    blurb: 'Keys, look and switches',
-    items: [
-      { to: '/settings', label: 'Settings & integrations', icon: '⚒', hint: 'AI keys, marketplaces, backups and the look' },
-    ],
-  },
-];
-
-const HOME: NavItem = { to: '/', label: 'Dashboard', icon: '⌂', hint: 'The start screen of big buttons, and the factory status' };
-
-/** The slim menu: icons only, with a hover label; "Show names" widens it. Used on every back-office page. */
 export function Nav() {
+  const { pathname } = useLocation();
   const { data } = useApi<any>('/dashboard', { poll: 10000 });
-  const [wide, setWide] = useState(() => typeof window !== 'undefined' && localStorage.getItem('nav:wide') === 'true');
-  useEffect(() => localStorage.setItem('nav:wide', String(wide)), [wide]);
-  const link = (it: NavItem) => {
-    const n = it.count?.(data);
+  // A product's own page belongs to Products, so the menu keeps showing where you are.
+  const here = pathname.startsWith('/products/') ? '/library' : screenFor(pathname)?.to;
+  const hereBackstage = inGroup('backstage').some((s) => s.to === here);
+  const [backstage, setBackstage] = useState(() => localStorage.getItem(FOLD_KEY) === 'open');
+  // Narrow windows show a Menu button instead of the column; picking a page closes it again.
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
+  const showBackstage = backstage || hereBackstage;
+  const fold = () => { const v = !showBackstage; setBackstage(v); localStorage.setItem(FOLD_KEY, v ? 'open' : 'closed'); };
+
+  const link = (s: Screen) => {
+    const n = data ? COUNT[s.to]?.(data.counts) : 0;
     return (
-      <NavLink key={it.to} to={it.to} end={it.to === '/'} className={({ isActive }) => (isActive ? 'active' : '')} title={`${it.label}: ${it.hint}`}>
-        <span className="ico" aria-hidden="true">{it.icon}</span>
-        {wide ? <span className="lbl">{it.label}</span> : <span className="sr-only">{it.label}</span>}
-        {n ? <span className="count">{n}</span> : null}
+      <NavLink key={s.to} to={s.to} end={s.to === '/'} className={() => (s.to === here ? 'active' : '')} aria-current={s.to === here ? 'page' : undefined} title={s.doing}>
+        <span className="ico" aria-hidden="true">{s.icon}</span>
+        <span className="lbl">{s.label}</span>
+        {n ? <span className="count" title={`${n} waiting for you`}>{n}</span> : null}
       </NavLink>
     );
   };
+  const others = inGroup('backstage');
   return (
-    <nav className={`sidebar nav ${wide ? '' : 'collapsed'}`} aria-label="Main">
-      <div className="brand">
-        {wide ? <span className="brand-name">{SUITE_NAME}</span> : null}
-        <button type="button" className="collapse-toggle" onClick={() => setWide(!wide)} aria-label={wide ? 'Hide menu names' : 'Show menu names'} title={wide ? 'Hide menu names' : 'Show menu names'}>
-          {wide ? '◀' : '▶'}
-        </button>
+    <>
+      <div className="menu-bar">
+        <button type="button" aria-expanded={open} aria-controls="main-menu" onClick={() => setOpen(!open)}>{open ? '✕ Close menu' : '☰ Menu'}</button>
+        <b>{screenFor(pathname)?.label ?? (here === '/library' ? 'Products' : SUITE_NAME)}</b>
       </div>
-      {link(HOME)}
-      {NAV_GROUPS.map((g) => (
-        <div key={g.id} className="nav-group">
-          <div className="nav-section">{wide ? g.title : ''}</div>
-          {g.items.map(link)}
-        </div>
-      ))}
-      {/* Bottom of the left menu (owner, 2026-12-13). */}
-      <div className="nav-bottom"><LogOffButton wide={wide} /></div>
-    </nav>
-  );
-}
-
-/** The start screen: every screen as a big button, grouped, with its live count. Shown at the top of Home. */
-export function StartPanel({ data }: { data: any }) {
-  const ai = data?.providers?.text;
-  return (
-    <section className="start-panel" aria-label="Start">
-      <div className="start-title">
-        <h2>{SUITE_NAME}</h2>
-        <span className="start-ai" title={ai?.mode === 'ai' ? `${ai.provider} · ${ai.model}` : undefined}>
-          {ai ? (ai.mode === 'ai' ? `AI: ${ai.model ?? ai.provider}` : 'AI not configured') : ' '}
-        </span>
-      </div>
-      <div className="start-groups">
-        {NAV_GROUPS.map((g) => (
-          <div key={g.id} className={`start-group sg-${g.id}`}>
-            <div className="start-group-head"><b>{g.title}</b><span>{g.blurb}</span></div>
-            <div className="start-buttons">
-              {g.items.map((it) => {
-                const n = it.count?.(data);
-                return (
-                  <Link key={it.to} to={it.to} className="start-btn" title={it.hint}>
-                    <span className="sb-ico" aria-hidden="true">{it.icon}</span>
-                    <span className="sb-text"><span className="sb-label">{it.label}</span><span className="sb-hint">{it.hint}</span></span>
-                    {n ? <span className="count">{n}</span> : null}
-                  </Link>
-                );
-              })}
-            </div>
+      <nav id="main-menu" className={`sidebar nav${open ? ' open' : ''}`} aria-label="Main">
+        <div className="brand"><span className="brand-name">{SUITE_NAME}</span></div>
+        <Link className="btn primary nav-new" to="/library?new=1">+ New product</Link>
+        {inGroup('top').map(link)}
+        {(['make', 'check', 'sell'] as const).map((g) => (
+          <div key={g} className="nav-group">
+            <div className="nav-section">{GROUP_TITLES[g]}</div>
+            {inGroup(g).map(link)}
           </div>
         ))}
-      </div>
-    </section>
+        <div className="nav-group">
+          <button type="button" className="nav-section nav-fold" aria-expanded={showBackstage} disabled={hereBackstage} onClick={fold} title={hereBackstage ? 'You are on one of these screens, so the list stays open' : 'The screens you rarely need'}>
+            {GROUP_TITLES.backstage} {showBackstage ? '▾' : `▸ (${others.length} more)`}
+          </button>
+          {showBackstage && others.map(link)}
+        </div>
+        {/* Bottom of the left menu (owner, 2026-12-13). */}
+        <div className="nav-bottom"><LogOffButton /></div>
+      </nav>
+    </>
   );
 }

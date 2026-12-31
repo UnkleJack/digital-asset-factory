@@ -29,7 +29,7 @@ import { validation, notFound, conflict } from '../../core/errors.ts';
 import { SettingsSchema } from '../../config/settings.ts';
 import { sha256 } from '../../core/hash.ts';
 import { licenseTextFor } from '../../engine/packaging/service.ts';
-import { previewEdit } from '../../engine/specification/editPreview.ts';
+import { previewEdit, previewLook } from '../../engine/specification/editPreview.ts';
 import { aiRewriteWords, suggestLook } from '../../engine/specification/aiAssist.ts';
 
 /** Saved with words the AI rewrote in Edit content, so the version says AI helped (provenance). */
@@ -167,8 +167,8 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
   // License currency (owner, 2026-12-05): products whose packaged license no longer matches Settings → Selling → License text.
   const repackage = (versionId: string): string => {
     const v = getVersion(app.db, versionId);
-    if (v.status === 'in_progress') throw conflict('This version is still being made. Wait for it to finish, then repackage.');
-    if (['superseded', 'rejected'].includes(v.status)) throw conflict(`Version ${v.version_no} is ${v.status}; only the current version can be repackaged.`);
+    if (v.status === 'in_progress') throw conflict("It's still being made. Wait for it to finish, then repackage.");
+    if (['superseded', 'rejected'].includes(v.status)) throw conflict(v.status === 'rejected' ? `You rejected version ${v.version_no}, so there is nothing to repackage.` : `Version ${v.version_no} has been replaced by a newer one. Repackage that one.`);
     const marketplaces = [...new Set(listingsForVersion(app.db, versionId).map((l) => l.marketplace))];
     startPipeline(app, versionId, { from: 'package', marketplaces });
     audit(app.db, 'user', 'version.repackaged', 'version', versionId, { reason: NEEDS_REPACKAGING });
@@ -225,15 +225,13 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
   s.get('/api/products/:id/related', async (req) => relatedProducts(app, (req.params as P).id));
 
   s.post('/api/products/:id/variations', async (req) => {
-    const b = parse(z.object({ content: z.unknown().optional(), title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional(), note: z.string().max(2000).optional() }), req.body, 'variation');
+    const b = parse(z.object({ content: z.unknown().optional(), title: z.string().max(120).optional(), designSystemId: z.string().optional(), audienceId: z.string().nullable().optional(), themeId: z.string().nullable().optional(), paper: PaperSchema.partial().optional(), params: z.record(z.string(), z.unknown()).optional(), marketplaces: z.array(z.string()).optional(), fonts: FontChoiceSchema.optional(), newSeed: z.boolean().optional(), licenseTier: z.enum(['personal', 'classroom', 'commercial']).optional(), note: z.string().max(2000).optional(), anyway: z.boolean().optional() }), req.body, 'variation');
     const productId = (req.params as P).id;
-    const { note, ...rest } = b;
+    const { note, anyway, ...rest } = b;
     const input: VariationRequest = { content: rest.content, title: rest.title, marketplaces: rest.marketplaces, fonts: rest.fonts, axes: { designSystemId: rest.designSystemId, audienceId: rest.audienceId, themeId: rest.themeId, paper: rest.paper, params: rest.params, newSeed: rest.newSeed, licenseTier: rest.licenseTier } };
-    // A note to the AI is checked first, like every other note box (owner, 2026-12-08). With the AI down the
-    // variation waits in line and is made once the note passes; a refused note throws and nothing is made.
+    // The AI looks at a note first and may answer with a tip, like every other note box (owner, 2026-12-08).
     if (note && note.trim().length >= 3) {
-      const r = await submitWithReason(app, { action: 'variation', productId, notes: note.trim(), input });
-      return r.queued ? r : r.result;
+      return (await submitWithReason(app, { action: 'variation', productId, notes: note.trim(), input }, { anyway })).result;
     }
     return variationForReview(app, productId, input);
   });
@@ -286,6 +284,22 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
     const b = parse(z.object({ content: z.unknown(), pages: z.number().int().min(1).max(6).optional() }), req.body, 'edit preview');
     return previewEdit(app, (req.params as P).id, b.content, b.pages);
   });
+  // Change design or paper's live preview: this version's first page with the picked design and paper, nothing saved.
+  s.get('/api/versions/:id/look-preview.png', async (req, reply) => {
+    const id = (req.params as P).id;
+    const q = parse(z.object({ ds: z.string().max(80).optional(), size: z.string().max(20).optional(), orientation: z.string().max(20).optional(), grayscale: z.enum(['0', '1']).optional() }), req.query, 'look preview');
+    const paper = { ...(q.size && { size: q.size }), ...(q.orientation && { orientation: q.orientation }), ...(q.grayscale && { grayscale: q.grayscale === '1' }) };
+    const dsStamp = q.ds ? app.db.value<string>('SELECT updated_at FROM design_systems WHERE id = ?', q.ds) ?? '' : '';
+    const key = `look:${id}:${q.ds ?? ''}:${dsStamp}:${JSON.stringify(paper)}`;
+    let png = previewCache.get(key);
+    if (!png) {
+      png = await previewLook(app, id, { designSystemId: q.ds, paper: paper as never });
+      if (previewCache.size > 200) previewCache.clear();
+      previewCache.set(key, png);
+    }
+    reply.header('Content-Type', 'image/png');
+    return reply.send(png);
+  });
   s.post('/api/versions/:id/edit', async (req) => {
     const b = parse(z.object({ content: z.unknown().optional(), params: z.record(z.string(), z.unknown()).optional(), paper: PaperSchema.partial().optional(), designSystemId: z.string().optional(), note: z.string().max(500).optional(), aiAssist: AiAssistSchema.optional() }), req.body, 'edit');
     return editVersion(app, (req.params as P).id, b);
@@ -305,9 +319,9 @@ export function registerProductRoutes(s: FastifyInstance, { app }: ServerDeps): 
 
   s.post('/api/versions/:id/retry', async (req) => {
     const v = getVersion(app.db, (req.params as P).id);
-    if (!['failed', 'qa_failed'].includes(v.status)) throw conflict('Only failed versions can be retried. Use Regenerate in batch review to make a new version.');
+    if (!['failed', 'qa_failed'].includes(v.status)) throw conflict("This version didn't stop, so there's nothing to try again. To get a new version, press Send back in Review.");
     const failed = app.db.get<{ id: string }>("SELECT id FROM jobs WHERE version_id = ? AND status = 'failed' ORDER BY updated_at DESC LIMIT 1", v.id);
-    if (!failed) throw conflict('No failed job to retry for this version. QA failures need a new version (edit or regenerate).');
+    if (!failed) throw conflict("No step broke on this version, so trying again would give the same result. Edit it or remake it from Fix.");
     app.db.update('product_versions', v.id, { status: 'in_progress', error: null, updated_at: new Date().toISOString() });
     return retryJob(app, failed.id);
   });

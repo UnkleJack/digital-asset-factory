@@ -1,4 +1,5 @@
 import type { AppContext } from '../../app/context.ts';
+import { buyerTitle } from '../../core/titles.ts';
 import type { AuditActor } from '../../logging/logger.ts';
 import { audit } from '../../logging/logger.ts';
 import { conflict, notFound, validation } from '../../core/errors.ts';
@@ -11,7 +12,7 @@ import { parsePinterestCopy, withTracking } from '../packaging/marketing.ts';
  * owner posts each one on Pinterest by hand, then ticks "Mark posted". Nothing in here contacts Pinterest.
  *
  * A pin needs somewhere to send people, so only products with a published listing that has a live address are in the
- * queue: the address recorded under Publishing → Record publication, or the one Gumroad returned. The pin images and
+ * queue: the address recorded under Listings & posting → Posting → "I posted it myself", or the one Gumroad returned. The pin images and
  * their text are the marketing kit's (src/engine/packaging/marketing.ts), unchanged.
  */
 
@@ -92,7 +93,7 @@ export function pinQueue(app: AppContext, filter: PinFilter = 'waiting'): Queued
     const posts = new Map(app.db.all<{ pin_no: number; listing_id: string; board: string; link: string; pin_url: string | null; posted_at: string }>('SELECT * FROM pin_posts WHERE version_id = ?', versionId).map((p) => [p.pin_no, p]));
     const category = hasProductType(first.product_type) ? productType(first.product_type).category : '';
     const pins: QueuedPin[] = assets.map(({ id, pinNo }) => {
-      const c = copy.pins[pinNo - 1] ?? { title: first.title.slice(0, 100), description: '', tracking: `?utm_source=pinterest&utm_medium=pin&utm_campaign=pin-${pinNo}` };
+      const c = copy.pins[pinNo - 1] ?? { title: buyerTitle(first.title).slice(0, 100), description: '', tracking: `?utm_source=pinterest&utm_medium=pin&utm_campaign=pin-${pinNo}` };
       const p = posts.get(pinNo);
       return {
         pinNo, assetId: id, title: c.title, description: c.description,
@@ -111,9 +112,9 @@ export function pinQueue(app: AppContext, filter: PinFilter = 'waiting'): Queued
 /** "Mark posted": records that the owner posted this pin on Pinterest. Posts nothing anywhere. */
 export function markPinPosted(app: AppContext, versionId: string, pinNo: number, input: { listingId: string; board?: string; pinUrl?: string }, actor: AuditActor = 'user'): QueuedPin {
   const live = liveListings(app, versionId);
-  if (!live.length) throw validation('This product has no published listing with a live address yet. Record the publication on the Publishing page first.');
+  if (!live.length) throw validation('This product has no live listing yet, so there is no address for the pin to point at. Record it on Listings & posting first.');
   const listing = live.find((r) => r.listing_id === input.listingId);
-  if (!listing) throw validation('That listing is not a published listing of this product version.');
+  if (!listing) throw validation("That listing isn't live for this version of the product.");
   const { assets, copy } = pinsOf(app, versionId);
   if (!assets.some((a) => a.pinNo === pinNo)) throw notFound('Pin', `${versionId} #${pinNo}`);
   if (app.db.get('SELECT 1 FROM pin_posts WHERE version_id = ? AND pin_no = ?', versionId, pinNo)) throw conflict('This pin is already marked as posted. Undo that first if you want to change it.');

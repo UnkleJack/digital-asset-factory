@@ -102,7 +102,7 @@ test('Gumroad: publishing is off until opted in, then uploads files, creates and
 
   const ext = app.db.get<{ external_id: string; verification: string; state: string }>('SELECT external_id, verification, state FROM external_listings WHERE listing_id = ?', listing.id)!;
   assert.deepEqual({ ...ext }, { external_id: 'P1', verification: 'api_verified', state: 'active' });
-  await assert.rejects(publishListing(app, listing.id), /already published/);
+  await assert.rejects(publishListing(app, listing.id), /already up, so it won't be posted a second time/);
 
   const s1 = await syncGumroadSales(app);
   assert.deepEqual(s1, { seen: 2, imported: 1, unmatched: 1 });

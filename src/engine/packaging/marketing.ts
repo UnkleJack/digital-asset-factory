@@ -64,7 +64,7 @@ export interface PinCopy {
 }
 
 /**
- * Reads pinterest-copy.txt back into its parts, for the Pin queue on the Publishing page. It reads the file this
+ * Reads pinterest-copy.txt back into its parts, for the Pin queue on Listings & posting. It reads the file this
  * module writes (pinterestCopy above), so products packaged before the queue existed get a queue too.
  */
 export function parsePinterestCopy(text: string): { pins: PinCopy[]; keywords: string[] } {

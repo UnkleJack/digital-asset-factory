@@ -21,6 +21,21 @@ export function addToBatch(app: AppContext, batchId: string, versionId: string):
   refreshBatch(app, batchId);
 }
 
+/**
+ * The review item a version is decided through. Everything normally gets one when it is made; a pack finished by the
+ * Packs page before December 2026 never did, so it counted as waiting for review and could not be opened there.
+ * This gives such a version its own batch the first time it is needed.
+ */
+export function reviewItemFor(app: AppContext, versionId: string, from = 'Pack'): string {
+  const find = () => app.db.value<string>('SELECT id FROM approval_items WHERE version_id = ? ORDER BY added_at DESC, id DESC LIMIT 1', versionId);
+  const item = find();
+  if (item) return item;
+  const title = app.db.value<string>('SELECT p.title FROM product_versions v JOIN products p ON p.id = v.product_id WHERE v.id = ?', versionId);
+  if (title === undefined || title === null) throw notFound('Version', versionId);
+  addToBatch(app, createBatch(app, `${from} — ${title}`, 'manual'), versionId);
+  return find()!;
+}
+
 export function refreshBatch(app: AppContext, batchId: string): string {
   const batch = app.db.get<{ status: string }>('SELECT status FROM approval_batches WHERE id = ?', batchId);
   if (!batch) throw notFound('Batch', batchId);

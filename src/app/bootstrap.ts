@@ -19,7 +19,6 @@ import {
   PollinationsImageProvider,
   CloudflareImageProvider,
   OpenRouterImageProvider,
-  LocalImageProvider,
   RoutedImageProvider,
   ImagePacer,
   OpenAICompatibleTextProvider,
@@ -30,12 +29,17 @@ import {
   type AiTextProviderId,
   type AiImageProviderId,
 } from '../engine/generation/providers.ts';
+import { ComfyClient, ComfyImageProvider } from '../engine/generation/comfy/client.ts';
+import type { WorkflowSource } from '../engine/generation/comfy/workflows.ts';
 import { seedBuiltins } from '../engine/templates/seed.ts';
 import { Pacer } from '../engine/generation/pacing.ts';
 import { resolveChromePath } from '../config/chrome.ts';
 import { systemClock, type Clock } from '../core/time.ts';
 import { recoverDrafts } from '../engine/arcade/drafts.ts';
 import type { AppContext } from './context.ts';
+import { recordStore } from '../engine/records/store.ts';
+import { reindexBooks } from '../engine/records/books.ts';
+import { safely } from '../engine/records/service.ts';
 import { SettingsVisionProvider, type VisionProvider } from '../engine/generation/vision.ts';
 
 export interface BootstrapOptions {
@@ -49,6 +53,8 @@ export interface BootstrapOptions {
   textProvider?: TextProvider;
   imageProvider?: ImageProvider;
   visionProvider?: VisionProvider;
+  /** Stand-in ComfyUI workflows (tests). */
+  comfyWorkflows?: WorkflowSource;
 }
 
 export interface App extends AppContext {
@@ -100,7 +106,8 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
       const pollinationsImage = new PollinationsImageProvider(() => settings.get('generation').pollinations);
       const cloudflareImage = new CloudflareImageProvider(() => secrets.get('cloudflare_api_token'), () => settings.get('generation').cloudflare);
       const openRouterImage = new OpenRouterImageProvider(() => secrets.get('openrouter_api_key'), () => settings.get('generation').openrouter);
-      const localImage = new LocalImageProvider();
+      const comfy = new ComfyClient(() => settings.get('generation').comfyui, opts.comfyWorkflows);
+      const localImage = new ComfyImageProvider(comfy);
 
       const imageProviders: Partial<Record<AiImageProviderId, ImageProvider>> = {
         openai: openAiImage,
@@ -134,6 +141,8 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
       const compatText = (id: Exclude<AiTextProviderId, 'anthropic'>) => {
         const p = new OpenAICompatibleTextProvider(id, () => secrets.get(TEXT_PROVIDER_META[id].secretName), () => settings.get('generation')[id]);
         p.onModelFallback = (model, err) => log.warn('Text model failed; trying the next model at the same provider', { provider: id, model, err: err.message });
+        p.restMinutes = () => (opts.pacing === false ? 0 : settings.get('generation').pacing.cooldownMinutes);
+        p.onRest = (model, until, why) => log.warn(why === 'gone' ? 'The provider says this text model is not there; skipping it for a while' : 'Text model hung for its full time limit; skipping it for a while', { provider: id, model, until: new Date(until).toISOString() });
         p.defaultModel = () => (shippedGeneration ??= SettingsSchema.parse({}).generation)[id].model;
         p.onRetiredModel = (model, replacement, err) => log.warn('A saved AI model no longer exists; trying the current default instead. Pick a current model in Settings → Generation.', { provider: id, model, replacement, err: err.message });
         return p;
@@ -176,6 +185,7 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
         imageCloudflare: cloudflareImage,
         imageOpenRouter: openRouterImage,
         imageLocal: localImage,
+        comfy,
       };
     })(),
     async rebuildRenderer() {
@@ -190,5 +200,8 @@ export function bootstrap(opts: BootstrapOptions = {}): App {
   };
   // Product types built in the app join the built-in ones (Templates → Your product types).
   loadCustomTypes(app);
+  // Authorship records on disk that the database doesn't know, for example after an older backup was put back.
+  const found = safely(app, 'reading in record folders', () => recordStore(app).reindex() + reindexBooks(app));
+  if (found) log.info('Read in authorship records the database did not know', { records: found });
   return app;
 }

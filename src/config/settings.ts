@@ -218,6 +218,9 @@ export const SettingsSchema = z.object({
       // text too, but no text call to it has been seen live yet. Settings → Check the free AIs tries it.
       model: z.string().min(1).default('nvidia/nemotron-3.5-super-vl-120b-a12b'),
       backupModels: backupModels.unwrap().default(() => ['nvidia/nemotron-3-ultra-550b-a55b', 'minimaxai/minimax-m3.1-flash']),
+      // How much a Nemotron model thinks before it answers. 'on' is NVIDIA's default and stays the app's default until
+      // the owner has compared the results blind (Settings → AI → Compare thinking), as agreed 2026-12-29.
+      thinking: z.enum(['on', 'low', 'off']).default('on'),
       baseUrl: z.url().default('https://integrate.api.nvidia.com/v1'),
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),
@@ -333,6 +336,12 @@ export const SettingsSchema = z.object({
       timeoutMs: z.number().int().min(5000).max(600000).default(180000),
       maxRetries: z.number().int().min(0).max(6).default(2),
     }).prefault({}),
+    // ComfyUI on this computer (owner, 2026-12-30), the 'local' picture AI. No key and no cost per picture.
+    comfyui: z.object({
+      baseUrl: z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:8188'),
+      // How long to wait for one picture, ComfyUI's own waiting line included.
+      timeoutMinutes: z.number().int().min(1).max(120).default(20),
+    }).prefault({}),
     // Picture-reading AI: looks at the boxes drawn on page previews in reject and revise notes (review boxes).
     // It uses that provider's key, base address and time limit from its own settings above.
     // Owner's pick (2026-11-10): NVIDIA. Its first model, meta/llama-3.2-90b-vision-instruct, was retired by
@@ -426,7 +435,7 @@ export const SettingsSchema = z.object({
   }).prefault({}),
   marketplaces: z.object({
     // Master Publishing lock (owner's decision, 2026-12-05). false = LOCKED: nothing is posted, exported or pulled.
-    // Locked is the default for now; the owner unlocks it deliberately (Publishing page or Settings → Selling → Marketplaces).
+    // Locked is the default for now; the owner unlocks it deliberately (Listings & posting or Settings → Selling → Marketplaces).
     publishingEnabled: z.boolean().default(false),
     etsy: z.object({
       enabled: z.boolean().default(true),
@@ -591,6 +600,10 @@ export const SettingsSchema = z.object({
     // Where the rolling backup goes (owner, 2026-12-05). Empty = data/backups/rolling on this computer. A full path to a
     // cloud-synced folder (iCloud Drive, Google Drive, Dropbox) gives an off-computer copy with no extra steps.
     folder: z.string().trim().max(1000).default(''),
+  }).prefault({}),
+  records: z.object({
+    // Who the steps in authorship records are by, filled in for you on the Authorship tab of a product (owner, 2026-12-28).
+    yourName: z.string().trim().max(200).default(''),
   }).prefault({}),
   arcade: z.object({
     // The arcade's credit meter runs on this test number until live provider headroom is wired in

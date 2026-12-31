@@ -10,12 +10,12 @@ Alphabetical. Each term is also explained where it first appears. **Verification
 - **Archive.** Hide a product under "Archived". Reversible with Restore.
 - **Audience.** Who a product is for (Students, Kids 4-8...). Steers tone, reading level and offline word lists.
 - **Audit trail.** The list of every recorded action (Settings → System → Audit trail).
-- **Backlog.** On the Factory floor, approved products waiting for a cart.
+- **Backlog.** The old name for products *waiting to be packed* on Packs.
 - **Batch.** A group of products awaiting review. One per production-plan run; one per manually made product.
 - **Brief.** Optional wording instructions to the AI (600 characters). Affects text only, and only when an AI key works.
 - **Built-in content library.** The offline words and lists the app uses when no AI key works. Labelled that way in provenance.
 - **Bundle / pack.** A product made of 2 to 20 approved products.
-- **Cart.** A Factory floor collection of products with shared tags; becomes a pack when full.
+- **Cart.** The old name for a *pack in progress*: products with shared tags that become one bundle when full. The code and the arcade still say cart.
 - **Category.** The shelf a product belongs to (Calendars & Planners...). Read-only.
 - **Chrome (headless).** Google Chrome running invisibly to turn pages into PDFs and previews.
 - **CSV.** A plain-text table (comma-separated values). Opens in Excel or Numbers.
@@ -32,7 +32,7 @@ Alphabetical. Each term is also explained where it first appears. **Verification
 - **Dry run.** A command that shows what it *would* do without doing it. Several data commands are dry runs unless given `--apply`.
 - **Evidence kind.** How trustworthy a data point is: measured, external estimate, AI hypothesis, unknown.
 - **Export package.** A ZIP built from an approved listing: files, pictures, listing text and step-by-step instructions.
-- **Factory floor.** The packing screen (carts and backlog).
+- **Packs.** The screen that groups approved products into bundles (was Factory floor).
 - **Fallback.** The next provider or model tried when the first fails.
 - **Fingerprint.** A hash of the files and listing text recorded at approval; if it changes, the approval is invalid.
 - **Foundry / the factory / DAF / HAPPY DAFFY.** See [chapter 1](../A-start-here/01-what-is-asset-foundry.md).
@@ -66,9 +66,9 @@ Alphabetical. Each term is also explained where it first appears. **Verification
 - **Provider.** A company that runs AI models (NVIDIA, Gemini...). Text and image providers are separate.
 - **QA.** Quality assurance: automatic checks.
 - **Rate limit.** A provider saying "too many requests". The provider is rested (default 15 minutes).
-- **Record publication.** Tell Foundry you posted a listing yourself, with its address.
+- **I posted it myself.** Tell Foundry you posted a listing yourself, with its address.
 - **Render.** Turn pages into a PDF.
-- **Rework.** The list of failed or sent-back items.
+- **Fix.** The screen for what the machine stopped or you turned down (was Rework).
 
 **S–Z**
 

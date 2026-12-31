@@ -1,6 +1,6 @@
-# Templates
+# Looks & templates (was Templates)
 
-**Route:** `/templates` (five tabs) · **Menu:** Make · **Verification:** screen and tabs captured live (VERIFIED). Creating a design system and editing defaults were NOT exercised (code and Walkthrough only). The page's own title reads "Template library".
+**Route:** `/templates` (five tabs) · **Menu:** Make · **Verification:** screen and tabs captured live (VERIFIED). Creating a design system and editing defaults were NOT exercised (code and Walkthrough only).
 
 ![Templates, product types](../images/templates.png)
 
@@ -14,7 +14,7 @@ So you can change how all future products of a kind look or read without editing
 To set a type's default design or settings, make your own design system, or add an audience or theme. Changing a template does **not** alter products already made.
 
 ## 4. Before you begin
-Nothing. Built-in items are seeded: 52 built-in product types, 7 design systems, 8 audiences, 12 themes, 13 categories.
+Nothing. Built-in items are seeded: a standard template for every product type except the two made only from Imports, 7 design systems, 8 audiences, 12 themes and 13 categories.
 
 ## 5. Understand the interface
 
@@ -62,11 +62,11 @@ Duplicate **Minimal Mono**, name it "Studio Mono", set heading font and ornament
 | Can't delete | A product uses it |
 
 ## 11. What happens next
-Back to [Product library](05-product-library.md).
+Back to [Products](05-product-library.md).
 
 ## 12. Completion checklist
 - [ ] I know what a design system controls.
 - [ ] I know a theme does not redraw mandalas or mazes.
 
 ---
-**Previous:** [Factory floor](08-factory-floor.md) · **Next:** [Production jobs](10-production-jobs.md)
+**Previous:** [Packs](08-factory-floor.md) · **Next:** [Jobs log](10-production-jobs.md)

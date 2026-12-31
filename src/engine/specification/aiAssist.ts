@@ -37,7 +37,7 @@ export async function aiRewriteWords(app: AppContext, versionId: string, note: s
   if (!def.aiContent || !def.contentPrompt) throw validation('The AI does not write the words on this kind of product, so it cannot rewrite them. Edit them by hand.');
   // The editor's words if it sent valid ones (the owner may have edited by hand first), else the saved ones.
   const base = current !== undefined && def.contentSchema.safeParse(current).success ? current : version.content;
-  if (base === null || base === undefined) throw validation('This version has no words yet. Wait for it to finish, or use Regenerate.');
+  if (base === null || base === undefined) throw validation('This version has no words yet. Wait for it to finish, or remake it from Fix.');
   await needAi(app);
   const p = def.contentPrompt({ ...ctx, revisionNotes: '' });
   const prompt = `${p.user}${briefClause(ctx.brief)}

@@ -42,6 +42,11 @@ export function productTypes(): ProductTypeDefinition[] {
   return [...ALL, ...[...CUSTOM.values()].filter((t) => !HIDDEN.has(t.id))];
 }
 
+/** The types built into the code, without any made in the app. The generated product catalog reads these. */
+export function builtInTypes(): ProductTypeDefinition[] {
+  return [...ALL];
+}
+
 /** Types the app may pick on its own (ideas, schedules, suggestions): built-in ones except bundles and import-only types. Your own types are only made when you ask. */
 export function plannableTypes(): ProductTypeDefinition[] {
   return ALL.filter((t) => t.id !== 'bundle' && !t.importOnly);

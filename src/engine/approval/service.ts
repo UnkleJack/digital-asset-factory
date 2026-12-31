@@ -2,7 +2,9 @@ import type { AppContext } from '../../app/context.ts';
 import { fixEarlierVersions } from './workbench.ts';
 import { getProduct, getVersion, listingsForVersion, updateVersion, nameOf } from '../../db/repos.ts';
 import { productType } from '../producttypes/registry.ts';
+import { remakeChanges } from './remakeSettings.ts';
 import { json } from '../../db/sqlite.ts';
+import { MARKETPLACE_LABELS, type Marketplace } from '../../core/marketplaces.ts';
 import { createVersion } from '../specification/service.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
 import { addToBatch, refreshBatch, batchesContaining } from './batches.ts';
@@ -18,6 +20,9 @@ import { attachBoxes, boxesText, boxesForDecision } from './reviewBoxes.ts';
 import { withProfit } from '../listing/service.ts';
 import { holdFor, clearHold } from './holds.ts';
 import { setAsideFor, endSetAside } from './setAside.ts';
+import { whyAgain } from './reviewList.ts';
+import { recordDecision, safely } from '../records/service.ts';
+import { recordBook } from '../records/books.ts';
 
 export { holdForResearch, releaseHold, listHolds } from './holds.ts';
 export { setAside, putBack, listSetAside } from './setAside.ts';
@@ -59,6 +64,7 @@ export function itemDetail(app: AppContext, itemId: string) {
     product: { ...product, category: nameOf(app.db, 'categories', product.category_id), audience: nameOf(app.db, 'audiences', product.audience_id), theme: nameOf(app.db, 'themes', product.theme_id) },
     version: { ...version, content: undefined },
     current: product.current_version_id === version.id,
+    again: whyAgain(app, product.id, version.version_no),
     previews: assets.filter((a) => a.role === 'preview').map((a) => ({ id: a.id, page: (a.page_index ?? 0) + 1 })),
     listingImages: assets.filter((a) => a.role === 'listing_image').map((a) => a.id),
     files: assets.filter((a) => a.role === 'deliverable').map((a) => ({ id: a.id, name: a.rel_path.split('/').pop(), kind: a.kind, bytes: a.size_bytes, pages: a.page_count })),
@@ -85,7 +91,17 @@ export function batchDetail(app: AppContext, batchId: string) {
   return { batch, items: items.map((i) => itemDetail(app, i.id)) };
 }
 
-type DecideInput = { decision: Decision; marketplaces?: string[]; notes?: string; acceptWarnings?: boolean; warningNote?: string; boxIds?: string[] };
+/** Why a version that isn't waiting for a decision can't be approved. */
+const notApprovable = (status: string) => ({
+  rejected: "You rejected this version, so it can't be approved. Remake it from Fix to get a new one.",
+  failed: "This one broke before it was finished, so it can't be approved. It's on the Fix list with the reason.",
+  qa_failed: "An automatic check stopped this one, so it can't be approved. It's on the Fix list with the reason.",
+  superseded: "There's a newer version of this product. Look at that one instead.",
+})[status] ?? "This one isn't ready to approve yet.";
+/** Listing fields as the owner says them. */
+const FIELD_WORDS: Record<string, string> = { title: 'the title', description: 'the description', tags: 'the tags', price: 'the price', images: 'the pictures', files: 'the files' };
+
+type DecideInput = { decision: Decision; marketplaces?: string[]; notes?: string; acceptWarnings?: boolean; warningNote?: string; boxIds?: string[]; /** Settings changed next to a Send back note (page count, detail...). */ params?: Record<string, unknown> };
 
 /** Any decision ends a "Hold for research" or a "Set aside" on the item. If the decision is refused, both stay. */
 export function decide(app: AppContext, itemId: string, input: DecideInput, actor: AuditActor = 'user'): { decisionIds: string[]; newVersionId?: string } {
@@ -94,6 +110,11 @@ export function decide(app: AppContext, itemId: string, input: DecideInput, acto
   if (versionId) clearHold(app, versionId, actor, 'decided');
   // Deciding a set-aside item (opened from the Set aside list) brings it back under the normal rules.
   if (versionId) endSetAside(app, versionId);
+  if (versionId) {
+    const when = app.db.value<string>('SELECT decided_at FROM approval_decisions WHERE id = ?', result.decisionIds[0]);
+    safely(app, 'your decision', () => recordDecision(app, versionId, { kept: input.decision === 'approved', why: (input.notes ?? '').trim(), by: actor === 'user' ? 'you' : 'app', when }));
+    if (input.decision === 'approved') safely(app, 'what went into the set', () => recordBook(app, versionId, { when }));
+  }
   // A newer version passed QA and is approved: its older versions leave the Rework page by themselves.
   if (versionId && input.decision === 'approved') fixEarlierVersions(app, versionId);
   return result;
@@ -104,25 +125,25 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
   if (!item) throw notFound('Batch item', itemId);
   const product = getProduct(app.db, item.product_id);
   const version = getVersion(app.db, item.version_id);
-  if (product.current_version_id !== version.id) throw conflict('A newer version of this product exists. Review the newest version instead.');
-  if (version.status === 'in_progress') throw conflict('This version is still being produced.');
+  if (product.current_version_id !== version.id) throw conflict("There's a newer version of this product, so this one can't be decided any more. Look at the newest one instead.");
+  if (version.status === 'in_progress') throw conflict("It's still being made. Try again when it's finished.");
   const notes = (input.notes ?? '').trim().slice(0, 4000);
   const now = new Date().toISOString();
   const ids: string[] = [];
 
   if (input.decision === 'approved') {
-    if (version.qa_status === 'failed' || version.qa_status === 'pending') throw validation(`This version cannot be approved: QA status is "${version.qa_status}". Fix or regenerate it first.`);
-    if (!['ready', 'approved'].includes(version.status)) throw validation(`This version cannot be approved while its status is "${version.status}".`);
-    if (!version.deliverable_hash) throw validation('This version has not been packaged.');
-    // Yellow flags block approval until you look at them and tick "I accept these warnings".
+    if (version.qa_status === 'failed' || version.qa_status === 'pending') throw validation(version.qa_status === 'failed' ? "An automatic check stopped this one, so it can't be approved. It's on the Fix list with the reason." : "The automatic checks haven't finished on this one, so it can't be approved yet.");
+    if (!['ready', 'approved'].includes(version.status)) throw validation(notApprovable(version.status));
+    if (!version.deliverable_hash) throw validation("Its download files aren't built yet, so it can't be approved. Press Repackage on the product's page, or wait for production to finish.");
+    // Yellow flags block approval until you look at them and tick the box that accepts them.
     const warnings = openWarnings(app, version.id);
     const hasWarnings = warnings.length > 0 || version.qa_status === 'passed_with_warnings';
-    if (hasWarnings && input.acceptWarnings !== true) throw validation(`This version has ${warnings.length || 'some'} QA warning${warnings.length === 1 ? '' : 's'}. Fix ${warnings.length === 1 ? 'it' : 'them'}, or review ${warnings.length === 1 ? 'it' : 'them'} and tick "I accept these warnings" to approve.`);
+    if (hasWarnings && input.acceptWarnings !== true) throw validation(`${warnings.length ? `${warnings.length} thing${warnings.length === 1 ? ' needs' : 's need'}` : 'Something here needs'} a look first. Fix ${warnings.length === 1 ? 'it' : 'them'}, or tick the box that says you're fine with ${warnings.length === 1 ? 'it' : 'them'}, then approve.`);
     const accepted = hasWarnings ? warnings.map((w) => ({ check: w.check_code, message: w.message })) : undefined;
     const listings = listingsForVersion(app.db, version.id).filter((l) => !input.marketplaces?.length || input.marketplaces.includes(l.marketplace));
-    if (!listings.length) throw validation('Choose at least one marketplace listing to approve.');
+    if (!listings.length) throw validation('Tick at least one shop to sell it on.');
     const bad = listings.filter((l) => l.status === 'invalid' || l.validation.issues.length);
-    if (bad.length) throw validation(`Fix the listing issues first: ${bad.map((l) => `${l.marketplace}: ${l.validation.issues.map((i) => i.field).join(', ')}`).join('; ')}`);
+    if (bad.length) throw validation(`${bad.map((l) => `The ${MARKETPLACE_LABELS[l.marketplace as Marketplace] ?? l.marketplace} listing breaks that shop's rules: ${[...new Set(l.validation.issues.map((i) => FIELD_WORDS[i.field] ?? i.field))].join(' and ')}.`).join(' ')} Edit the listing, or untick that shop.`);
     app.db.tx(() => {
       for (const l of listings) {
         const fp = fingerprintFor(version.deliverable_hash, l);
@@ -145,7 +166,7 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
 
   if (input.decision === 'rejected') {
     // Everything turned away gets a reason, so the Factory can learn from it (owner, 2026-11-09).
-    if (notes.length < 3) throw validation('Say why you are rejecting it: which part is wrong and what is wrong with it.');
+    if (notes.length < 3) throw validation("Say why you're rejecting it: which part is wrong, and what's wrong with it.");
     const id = newId('apd');
     app.db.tx(() => {
       app.db.insert('approval_decisions', { id, item_id: item.id, version_id: version.id, decision: 'rejected', notes, decided_by: actor, decided_at: now });
@@ -158,7 +179,7 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
     return { decisionIds: [id] };
   }
 
-  if (input.decision === 'revision_requested' && notes.length < 3) throw validation('Describe what should change so the next version can address it.');
+  if (input.decision === 'revision_requested' && notes.length < 3) throw validation('Write a few words on what should change, so the next version can fix it.');
   const id = newId('apd');
   app.db.insert('approval_decisions', { id, item_id: item.id, version_id: version.id, decision: input.decision, notes, decided_by: actor, decided_at: now });
   attachBoxes(app, input.boxIds ?? [], id, version.id);
@@ -169,8 +190,8 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
   const next = input.decision === 'revision_requested'
     // Seed-drawn kinds (mandala, maze, patterns...): the notes only reach the listing, so keeping the seed would draw the
     // same pages again. Roll new ones, like Redo with a note (owner, 2026-12-09).
-    ? createVersion(app, { origin: 'revision', fromVersionId: version.id, revisionNotes: withBoxes, changeNote: 'Returned for revision', ...(!productType(getProduct(app.db, version.product_id).product_type).aiContent && { specChanges: { newSeed: true } }) }, actor)
-    : createVersion(app, { origin: 'regenerate', fromVersionId: version.id, changeNote: withBoxes || 'Regenerated', specChanges: { newSeed: true } }, actor);
+    ? createVersion(app, { origin: 'revision', fromVersionId: version.id, revisionNotes: withBoxes, changeNote: 'Returned for revision', ...remakeChanges(!productType(getProduct(app.db, version.product_id).product_type).aiContent, input.params) }, actor)
+    : createVersion(app, { origin: 'regenerate', fromVersionId: version.id, changeNote: withBoxes || 'Regenerated', ...remakeChanges(true, input.params) }, actor);
   startPipeline(app, next.id, { marketplaces: markets });
   for (const b of new Set([item.batch_id, ...batchesContaining(app, version.id)])) addToBatch(app, b, next.id);
   return { decisionIds: [id], newVersionId: next.id };
@@ -178,8 +199,8 @@ function decideNow(app: AppContext, itemId: string, input: DecideInput, actor: A
 
 export function editVersion(app: AppContext, versionId: string, input: { content?: unknown; params?: Record<string, unknown>; paper?: Record<string, unknown>; designSystemId?: string; note?: string; aiAssist?: { model: string; generationRunIds: string[]; note: string } }, actor: AuditActor = 'user'): { newVersionId: string } {
   const version = getVersion(app.db, versionId);
-  if (version.status === 'in_progress') throw conflict('Wait for the current production to finish before editing.');
-  if (input.content === undefined && !input.params && !input.paper && !input.designSystemId) throw validation('Nothing to change.');
+  if (version.status === 'in_progress') throw conflict("It's being made right now. Edit it once it's done.");
+  if (input.content === undefined && !input.params && !input.paper && !input.designSystemId) throw validation("You didn't change anything, so there's nothing to save.");
   const specChanges = input.params || input.paper || input.designSystemId ? { params: input.params, paper: input.paper as never, designSystemId: input.designSystemId } : undefined;
   const next = createVersion(app, { origin: 'edit', fromVersionId: versionId, changeNote: input.note ?? 'Edited', content: input.content, aiAssist: input.content !== undefined ? input.aiAssist : undefined, copyContent: input.content === undefined && !input.params, specChanges }, actor);
   const markets = listingsForVersion(app.db, versionId).map((l) => l.marketplace);

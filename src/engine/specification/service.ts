@@ -1,4 +1,6 @@
+import { withMemberPageCounts } from '../bundling/pages.ts';
 import { loadModelFile } from '../models/service.ts';
+import { buyerTitle } from '../../core/titles.ts';
 import type { AppContext } from '../../app/context.ts';
 import { productType } from '../producttypes/registry.ts';
 import type { TypeContext } from '../producttypes/types.ts';
@@ -61,6 +63,16 @@ export function resolveParams(productTypeId: string, base: Record<string, unknow
   return parsed.data as Record<string, unknown>;
 }
 
+/**
+ * A saved product's settings, brought up to what its type expects today: settings added since get their defaults, and
+ * renamed ones their new names. Without this, a product saved before a setting existed crashes when it is remade.
+ * Settings the type can't read at all are handed over as they were saved.
+ */
+function currentParams(spec: SpecRow): Record<string, unknown> {
+  const parsed = productType(spec.product_type).paramsSchema.safeParse(spec.params);
+  return parsed.success ? (parsed.data as Record<string, unknown>) : spec.params;
+}
+
 function uniqueSlug(app: AppContext, title: string): string {
   const base = slugify(title);
   let slug = base;
@@ -77,7 +89,7 @@ export function buildContextFromSpec(app: AppContext, spec: SpecRow, title: stri
   const audience = aud ? { name: aud.name, profile: AudienceProfileSchema.parse(JSON.parse(aud.profile)) } : null;
   return {
     title,
-    params: spec.params,
+    params: spec.product_type === 'bundle' ? withMemberPageCounts(app, spec.params) : currentParams(spec),
     paper: spec.paper,
     tokens: applyAudienceAndPaper(tokens, audience?.profile ?? null, spec.paper),
     audience,
@@ -96,7 +108,7 @@ export function versionContext(app: AppContext, versionId: string): { version: V
   const version = getVersion(app.db, versionId);
   const product = getProduct(app.db, version.product_id);
   const spec = getSpec(app.db, version.spec_id);
-  return { version, product, spec, ctx: buildContextFromSpec(app, spec, product.title, version.revision_notes) };
+  return { version, product, spec, ctx: buildContextFromSpec(app, spec, buyerTitle(product.title), version.revision_notes) };
 }
 
 export function createProduct(app: AppContext, input: CreateProductInput, actor: AuditActor = 'user'): { product: ProductRow; version: VersionRow; spec: SpecRow } {
@@ -149,7 +161,7 @@ export interface NewVersionInput {
 export function createVersion(app: AppContext, input: NewVersionInput, actor: AuditActor = 'user'): VersionRow {
   const from = getVersion(app.db, input.fromVersionId);
   const product = getProduct(app.db, from.product_id);
-  if (product.current_version_id !== from.id) throw conflict('Only the current version can be revised; open the latest version instead.');
+  if (product.current_version_id !== from.id) throw conflict("There's a newer version of this product. Make your change on that one.");
   const def = productType(product.product_type);
   let spec = getSpec(app.db, from.spec_id);
   const ch = input.specChanges;

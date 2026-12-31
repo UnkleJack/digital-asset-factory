@@ -1,5 +1,7 @@
 # Verification log
 
+> **Historical log (2026-11-17).** The one current report is [docs/VERIFICATION_REPORT.md](../../VERIFICATION_REPORT.md), written from the code by `npm run reports`; the app's **Catalog & checks** screen shows it live, with what your own computer has done.
+
 One entry per check, newest first. "Code" means read from the source files. "Live" means seen working in a running throwaway copy of the app.
 
 ## 2026-11-17 (second pass): manual written and checked live

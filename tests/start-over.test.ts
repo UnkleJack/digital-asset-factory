@@ -109,7 +109,7 @@ test('why it kept failing: every version, newest first, only what was recorded, 
   const [r2, r1] = h.rows;
   assert.equal(r2.error, 'Renderer timed out on page 2');
   assert.deepEqual(r2.qa, [{ check: 'margins:page-2', severity: 'hard', message: 'Text runs into the print margin on page 2' }]);
-  assert.deepEqual(r2.refused.map((n) => [n.text, n.message]), [['it continually fails, so start over', "That's not specific enough yet. What part of the planner continually fails?"]]);
+  assert.deepEqual(r2.refused.map((n) => [n.text, n.message]), [['it continually fails, so start over', 'This could be more specific. What part of the planner continually fails?']]);
   assert.deepEqual(r2.decisions.map((d) => [d.decision, d.notes, d.startedOver]), [['rejected', 'back to the drawing board', true]]);
   assert.equal(r2.nothingRecorded, false);
   assert.deepEqual(r1.decisions.map((d) => [d.decision, d.notes]), [['regenerate_requested', 'the puzzle grid is too small to read']]);
@@ -122,7 +122,7 @@ test('why it kept failing: every version, newest first, only what was recorded, 
 
 test('Start fresh makes a new version with the chosen settings, a new seed and no copied words; the old one stays rejected', async () => {
   const { versionId, batch } = await finished('fresh');
-  assert.throws(() => startFresh(app, versionId), /only follows Start over/);
+  assert.throws(() => startFresh(app, versionId), /only works right after you press Start over/);
   startOver(app, itemFor(versionId));
   const old = getVersion(app.db, versionId);
   const oldSpec = getSpec(app.db, old.spec_id);
@@ -139,7 +139,7 @@ test('Start fresh makes a new version with the chosen settings, a new seed and n
   assert.ok(app.db.value('SELECT 1 FROM approval_items WHERE batch_id = ? AND version_id = ?', batch, newVersionId), 'the new version joins the batch');
   await idle(app);
   // Can't start fresh twice from the same old version.
-  assert.throws(() => startFresh(app, versionId), /current version/);
+  assert.throws(() => startFresh(app, versionId), /newer version of this product/);
 });
 
 test('HTTP: start-over needs no body, failure-history and start-fresh work; a second start-over is refused', async () => {

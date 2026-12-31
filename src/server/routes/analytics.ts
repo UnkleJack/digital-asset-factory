@@ -16,13 +16,13 @@ export function registerAnalyticsRoutes(s: FastifyInstance, { app }: ServerDeps)
   s.get('/api/recommendations', async (req) => listRecommendations(app, ['open', 'accepted', 'dismissed'].includes(String((req.query as Q).status)) ? String((req.query as Q).status) : undefined));
   s.post('/api/recommendations/refresh', async () => generateRecommendations(app));
   s.post('/api/recommendations/:id/decision', async (req) => {
-    const { status, reason } = parse(z.object({ status: z.enum(['accepted', 'dismissed']), reason: z.string().max(1000).optional() }), req.body, 'decision');
+    const { status, reason, anyway } = parse(z.object({ status: z.enum(['accepted', 'dismissed']), reason: z.string().max(1000).optional(), anyway: z.boolean().optional() }), req.body, 'decision');
     const id = (req.params as P).id;
-    // A dismissal's reason is optional (owner, 2026-12-09). When one is given it is checked by the AI first,
-    // like every other reason box, and waits in line while the AI can't be reached.
+    // A dismissal's reason is optional (owner, 2026-12-09). When one is given the AI looks at it first
+    // and may answer with a tip, like every other reason box.
     if (status === 'dismissed' && reason?.trim()) {
-      const r = await submitWithReason(app, { action: 'rec_dismiss', recId: id, notes: reason });
-      return r.queued ? { ok: true, queued: true, message: r.message, action: { kind: 'none' } } : { ok: true, ...(r.result as object) };
+      const r = await submitWithReason(app, { action: 'rec_dismiss', recId: id, notes: reason }, { anyway });
+      return { ok: true, ...(r.result as object) };
     }
     return { ok: true, ...decideRecommendation(app, id, status) };
   });

@@ -9,6 +9,8 @@ export interface Paths {
   dataDir: string;
   dbFile: string;
   assetsDir: string;
+  /** Authorship records, one folder per product picture (src/engine/records/). Never deleted by the app. */
+  imagesDir: string;
   logsDir: string;
   backupsDir: string;
   tmpDir: string;
@@ -23,12 +25,13 @@ export function resolvePaths(dataDir?: string): Paths {
     dataDir: data,
     dbFile: join(data, 'daf.sqlite'),
     assetsDir: join(data, 'assets'),
+    imagesDir: join(data, 'images'),
     logsDir: join(data, 'logs'),
     backupsDir: join(data, 'backups'),
     tmpDir: join(data, 'tmp'),
     webDist: join(PROJECT_ROOT, 'web', 'dist'),
     fontsDir: join(PROJECT_ROOT, 'node_modules', '@fontsource'),
   };
-  for (const dir of [p.dataDir, p.assetsDir, p.logsDir, p.backupsDir, p.tmpDir]) mkdirSync(dir, { recursive: true });
+  for (const dir of [p.dataDir, p.assetsDir, p.imagesDir, p.logsDir, p.backupsDir, p.tmpDir]) mkdirSync(dir, { recursive: true });
   return p;
 }

@@ -1,4 +1,5 @@
 import type { AppContext } from '../../app/context.ts';
+import { variationTitle, type VariationAxis } from '../../core/titles.ts';
 import { createProduct, contentSignature } from '../specification/service.ts';
 import { startPipeline } from '../../jobs/pipeline.ts';
 import { getProduct, getVersion, getSpec, updateVersion } from '../../db/repos.ts';
@@ -13,6 +14,7 @@ import { z } from 'zod';
 import { structuredCall, textMode } from '../generation/service.ts';
 import { AI_SYSTEM_BASE, type LicenseTier } from '../producttypes/types.ts';
 import { ProviderError } from '../../core/errors.ts';
+import { pagesWithoutLicense } from './pages.ts';
 import { warningsCleared } from '../approval/warnings.ts';
 
 /** One thing standing between a product and a bundle, with where to go to fix it. */
@@ -40,19 +42,19 @@ export function checkBundleMembers(app: AppContext, productIds: string[]) {
     if (p.product_type === 'bundle') { bad('other', 'Bundles cannot contain other bundles'); continue; }
     if (!p.current_version_id) { bad('other', `"${p.title}" has no version`); continue; }
     const v = getVersion(app.db, p.current_version_id);
-    if (!['passed', 'passed_with_warnings'].includes(v.qa_status)) { bad('qa', `"${p.title}" must pass QA before it can be bundled`, v.id); continue; }
-    if (v.status !== 'approved') { bad('not_approved', `"${p.title}" must be approved in batch review before it can be bundled (any QA warnings have to be accepted first)`, v.id); continue; }
-    if (!warningsCleared(app, v.id)) { bad('warnings', `"${p.title}" has QA warnings you haven't accepted yet. Tick "I accept these warnings" in batch review before bundling it.`, v.id); continue; }
+    if (!['passed', 'passed_with_warnings'].includes(v.qa_status)) { bad('qa', `"${p.title}" hasn't passed the automatic checks, so it can't go in a pack yet. See Fix.`, v.id); continue; }
+    if (v.status !== 'approved') { bad('not_approved', `"${p.title}" isn't approved yet. Approve it in Review, then it can go in a pack.`, v.id); continue; }
+    if (!warningsCleared(app, v.id)) { bad('warnings', `"${p.title}" has things you haven't looked at yet. Open it in Review and tick "These are fine".`, v.id); continue; }
     const files = app.assets.forVersion(v.id, 'deliverable').filter((a) => !['package_zip', 'license', 'instructions'].includes(a.kind));
     const pdf = files.find((a) => a.kind === 'pdf');
-    members.push({ productId: p.id, versionId: v.id, title: p.title, productType: p.product_type, pageCount: pdf?.page_count ?? 0, files: files.map((f) => f.rel_path.split('/').pop()!) });
+    members.push({ productId: p.id, versionId: v.id, title: p.title, productType: p.product_type, pageCount: pdf ? pagesWithoutLicense(pdf) : 0, files: files.map((f) => f.rel_path.split('/').pop()!) });
   }
   return { members, problems };
 }
 
 export function createBundle(app: AppContext, input: { productIds: string[]; title?: string; pitch?: string; designSystemId?: string; marketplaces?: string[] }, actor: AuditActor = 'user') {
   const ids = [...new Set(input.productIds)];
-  if (ids.length < 2) throw validation('A bundle needs at least two products');
+  if (ids.length < 2) throw validation('A pack needs at least two products.');
   const { members, problems } = checkBundleMembers(app, ids);
   // The message is the first problem's; the details carry all of them so the screen can link each one to where it is fixed.
   if (problems.length) throw validation(problems[0]!.message, { problems });
@@ -82,13 +84,13 @@ export interface VariationAxes {
 
 export function createVariation(app: AppContext, productId: string, input: { axes: VariationAxes; title?: string; marketplaces?: string[]; fonts?: FontChoice; /** Marks this as the next edition of a dated product (yearly refresh). */ edition?: boolean; /** Edited words (the visual editor's Save as a variation). */ content?: unknown; /** A note to the AI for the new product's words and listing (owner, 2026-12-08). Already checked by the caller. */ note?: string }, actor: AuditActor = 'user') {
   const src = getProduct(app.db, productId);
-  if (src.product_type === 'bundle') throw validation('Create a new bundle instead of a bundle variation');
+  if (src.product_type === 'bundle') throw validation("A pack can't have a variation. Make a new pack instead.");
   const v = getVersion(app.db, src.current_version_id!);
   const spec = getSpec(app.db, v.spec_id);
   const ax = input.fonts ? { ...input.axes, designSystemId: designSystemWithFonts(app, input.axes.designSystemId ?? spec.design_system_id, input.fonts, actor) } : input.axes;
   const paper = { ...spec.paper, ...(ax.paper ?? {}) };
   const params = { ...spec.params, ...(ax.params ?? {}) };
-  const changed: string[] = [];
+  const changed: VariationAxis[] = [];
   if (ax.designSystemId && ax.designSystemId !== spec.design_system_id) changed.push('design');
   if (ax.audienceId !== undefined && ax.audienceId !== spec.audience_id) changed.push('audience');
   if (ax.themeId !== undefined && ax.themeId !== spec.theme_id) changed.push('theme');
@@ -113,7 +115,7 @@ export function createVariation(app: AppContext, productId: string, input: { axe
   if (!changed.length) {
     throw validation(note.length >= 3 && !def.aiContent
       ? 'On this kind of product the AI only writes the listing, not the pages, so a note alone is not a variation. Change the design, audience, theme, paper, settings or license as well.'
-      : 'A variation must change at least one of: design, audience, theme, paper, parameters, license, seed or the words. A title change alone is not a variation.');
+      : 'Change something first: the design, audience, theme, paper, settings, license or words. A new title on its own is the same product.');
   }
   const { product, version } = createProduct(app, {
     productType: src.product_type, title: input.title, params, paper, designSystemId: ax.designSystemId ?? spec.design_system_id,
@@ -122,7 +124,7 @@ export function createVariation(app: AppContext, productId: string, input: { axe
     brief: spec.brief, briefFields: spec.brief_fields, licenseTier: ax.licenseTier ?? spec.license_tier,
   }, actor);
   if (product.title === src.title) {
-    app.db.update('products', product.id, { title: `${src.title} (${changed.join(', ')} variation)`.slice(0, 120) });
+    app.db.update('products', product.id, { title: variationTitle(src.title, changed) });
   }
   if (words !== undefined) {
     const vSpec = getSpec(app.db, version.spec_id);
@@ -159,7 +161,7 @@ export function relatedProducts(app: AppContext, productId: string) {
 
 export function setProductStatus(app: AppContext, productId: string, status: 'active' | 'archived' | 'retired', actor: AuditActor = 'user'): void {
   const p = getProduct(app.db, productId);
-  if (status !== 'active' && app.db.get("SELECT 1 FROM jobs WHERE product_id = ? AND status IN ('queued','running')", productId)) throw conflict('Wait for production to finish first.');
+  if (status !== 'active' && app.db.get("SELECT 1 FROM jobs WHERE product_id = ? AND status IN ('queued','running')", productId)) throw conflict("It's being made right now. Wait for it to finish first.");
   app.db.update('products', productId, { status, updated_at: new Date().toISOString() });
   if (status === 'retired') app.db.run("UPDATE listings SET status = 'retired', updated_at = ? WHERE product_id = ? AND status NOT IN ('published_manual','published_verified')", new Date().toISOString(), productId);
   audit(app.db, actor, `product.${status}`, 'product', p.id, {});
@@ -176,7 +178,7 @@ const BundleCopy = z.object({
  */
 export async function suggestBundleCopy(app: AppContext, input: { productIds: string[]; theme?: string }): Promise<{ titles: string[]; pitch: string; model: string | undefined }> {
   const ids = [...new Set(input.productIds)];
-  if (ids.length < 2) throw validation('Pick at least two products first');
+  if (ids.length < 2) throw validation('Pick at least two products first.');
   const mode = await textMode(app).catch(() => ({ mode: 'deterministic' as const }));
   if (mode.mode !== 'ai') throw new ProviderError(app.settings.get('generation').textProvider, 'unconfigured', 'Title and description suggestions need an AI provider key (Settings → AI).');
   const items = ids.map((id) => {

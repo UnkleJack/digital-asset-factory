@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { LicenseButton } from '../license.tsx';
 import { ContentEditor } from '../contentEditor.tsx';
 import { SpriteStudio } from '../spriteStudio.tsx';
+import { AuthorshipTab } from '../records.tsx';
 import { assetPreview, DownloadButton, FileLink, usePreviews } from '../previews.tsx';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, assetUrl, errorText, useApi } from '../api.ts';
-import { ActionButton, AssetImg, Async, Card, CheckList, Empty, Modal, PageHead, Pill, Tabs, useToast } from '../ui.tsx';
+import { ActionButton, AssetImg, Async, Card, CheckList, Empty, Modal, PageHead, Pill, Tabs, useAdvice, useToast } from '../ui.tsx';
 import { ago, bytes, fmtDate, generatorLabel, label, money, usd } from '../format.ts';
 import { ParamsEditor } from './Library.tsx';
 import { PackBuilder } from './PackBuilder.tsx';
@@ -14,7 +15,10 @@ import { ProductTags } from './Packing.tsx';
 import { CompactList, PreviewButton } from '../compact.tsx';
 import { ProfitLine } from '../profit.tsx';
 import { SavedBoxes } from '../reviewBoxes.tsx';
-import { REWORK_REASON, regenerateLabel, regenerateReworkItem } from '../regenerate.ts';
+import { regenerateLabel, regenerateReworkItem } from '../regenerate.ts';
+import { useRemakeSettings } from '../remakeSettings.tsx';
+import { KickbackBox } from '../fixCard.tsx';
+import { explain, fieldProblem } from '../kickback.ts';
 
 export function ProductDetail() {
   const { id } = useParams();
@@ -25,34 +29,34 @@ export function ProductDetail() {
   const [tab, setTab] = useState('overview');
   const [sp, setSp] = useSearchParams();
   const asked = sp.get('open');
-  // A link from the Rework workbench (?open=…) opens that window; otherwise an unfinished pack resumes its window.
+  // A link from the Fix page (?open=…) opens that window; otherwise an unfinished pack resumes its window.
   const [modal, setModal] = useState<null | 'content' | 'design' | 'variation' | 'bundle' | 'regen'>(() => (asked === 'content' || asked === 'design' || asked === 'variation' ? asked : resumeDraftFor(window.location.pathname) ? 'bundle' : null));
   usePackResume(() => setModal('bundle'));
   const nav = useNavigate();
   useEffect(() => setVersionId(null), [id]);
-  // Opened from the Rework workbench with ?open=…: the window is open; drop the word from the address.
+  // Opened from the Fix page with ?open=…: the window is open; drop the word from the address.
   useEffect(() => { if (asked) { const n = new URLSearchParams(sp); n.delete('open'); setSp(n, { replace: true }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="page">
-      <Async state={prod}>{(p) => (
+      <Async state={prod}>{(p) => { const needsFix = p.product.status === 'active' && p.rework?.some((i: any) => i.current); return (
         <>
-          <PageHead title={p.product.title} sub={<>{label(p.product.product_type)} · {p.product.category ?? 'Uncategorized'}{p.product.audience ? ` · ${p.product.audience}` : ''}{p.product.theme ? ` · ${p.product.theme}` : ''} · <Pill value={p.product.status} /></>}
+          <PageHead title={p.product.title} doing="Look over one product: its pages, words, checks, listings and files." next="Changing the words, design or paper makes a new version, which is checked and waits for you in Review." sub={<>{label(p.product.product_type)} · {p.product.category ?? 'Uncategorized'}{p.product.audience ? ` · ${p.product.audience}` : ''}{p.product.theme ? ` · ${p.product.theme}` : ''} · <Pill value={p.product.status} /></>}
             actions={<>
-              {/* Only for products waiting on the Rework page (failed, failed QA, rejected, sent back). Same action as the Rework workbench. */}
-              {/* On the Rework list (failed, failed QA, rejected, sent back) it is Regenerate, same as the Rework workbench.
-                  Every other active product gets the same window as "Redo with a note" (owner, 2026-12-08). */}
-              {p.product.status === 'active' && <button className="primary" onClick={() => setModal('regen')} title="Make a new version of this product with a note to the AI. It goes through QA and then to Batch approval.">{p.rework?.length > 0 ? 'Regenerate' : 'Redo with a note'}</button>}
-              <button onClick={() => setModal('content')} disabled={!ver.data?.version.content}>Edit content</button>
-              <button onClick={() => setModal('design')}>Change design / paper</button>
+              {/* Every active product can be remade with a note (owner, 2026-12-08), on the Fix page or not. */}
+              {p.product.status === 'active' && <button className={needsFix ? '' : 'primary'} onClick={() => setModal('regen')} title="Makes a new version with your note to the AI. It's checked, then waits for you in Review.">Remake with a note</button>}
+              <button onClick={() => setModal('content')} disabled={!ver.data?.version.content}>Edit the words</button>
+              <button onClick={() => setModal('design')}>Change design or paper</button>
               <button onClick={() => setModal('variation')}>Make variation</button>
               {p.product.product_type !== 'bundle' && <button onClick={() => setModal('bundle')}>Bundle with…</button>}
               {p.product.status === 'active'
                 ? <ActionButton confirm="Archive this product? It stays in the library under Archived." onClick={async () => { await api(`/products/${p.product.id}/status`, { method: 'PATCH', body: { status: 'archived' } }); prod.reload(); }}>Archive</ActionButton>
                 : <ActionButton onClick={async () => { await api(`/products/${p.product.id}/status`, { method: 'PATCH', body: { status: 'active' } }); prod.reload(); }}>Restore</ActionButton>}
             </>} />
+          {/* The same card as on the Fix page, so a stopped or rejected product says why right here (owner, 2026-12-26). */}
+          {needsFix && <KickbackBox items={p.rework} openWindow={setModal} onDone={() => { setVersionId(null); prod.reload(); ver.reload(); }} />}
           <Lifecycle p={p} reload={prod.reload} />
           {p.product.current_version_id && <LicenseBanner versionId={p.product.current_version_id} reload={prod.reload} />}
-          {p.product.opportunity && <p className="small muted" style={{ marginTop: -8 }}>From opportunity <Link to={`/research?open=${p.product.opportunity.id}`}>{p.product.opportunity.title}</Link></p>}
+          {p.product.opportunity && <p className="small muted" style={{ marginTop: -8 }}>From the idea <Link to={`/research?open=${p.product.opportunity.id}`}>{p.product.opportunity.title}</Link></p>}
           <div className="row" style={{ marginBottom: 12 }}>
             <span className="small muted">Version:</span>
             {/* One dropdown instead of a button per version, so a product with many versions stays one line. */}
@@ -62,19 +66,16 @@ export function ProductDetail() {
           <Async state={ver}>{(v) => (
             <>
               {v.version.id !== p.product.current_version_id && <div className="banner info">You are viewing an older version. The current version is v{p.versions[0]?.version_no}.</div>}
-              {v.version.status === 'in_progress' && <div className="banner info"><span className="spinner" /> In production — stage: <b>{label(v.version.stage)}</b>. This page updates automatically.</div>}
-              {['failed', 'qa_failed'].includes(v.version.status) && (
-                <div className="banner bad"><b>{v.version.status === 'qa_failed' ? 'QA failed' : 'Production failed'}:</b> {v.version.error ?? 'see QA results'}
-                  {v.version.status === 'failed' && <> · <ActionButton className="small" onClick={async () => { await api(`/versions/${v.version.id}/retry`, { body: {} }); ver.reload(); prod.reload(); }} successText="Retrying">Retry failed step</ActionButton></>}
-                  {v.version.status === 'qa_failed' && <> · Fix it with <b>Edit content</b> or <b>Change design</b>, or press <b>Regenerate</b> at the top.</>}
-                </div>
-              )}
-              <Tabs value={tab} onChange={setTab} tabs={[...(p.product.product_type === 'pixel-sprites' ? [{ id: 'sprites', label: 'Sprite studio' }] : []), { id: 'overview', label: 'Overview' }, { id: 'qa', label: `QA (${label(v.version.qa_status)})` }, { id: 'listings', label: `Listings (${v.listings.length})` }, { id: 'provenance', label: 'Provenance & cost' }, { id: 'history', label: 'History & related' }]} />
+              {v.version.status === 'in_progress' && <div className="banner info"><span className="spinner" /> It's being made right now ({label(v.version.stage).toLowerCase()}). This page updates by itself.</div>}
+              {/* The card above covers the newest version. An older one, or one you marked done, still says why it stopped. */}
+              {['failed', 'qa_failed'].includes(v.version.status) && !(needsFix && v.version.id === p.product.current_version_id) && <StoppedNote v={v} />}
+              <Tabs value={tab} onChange={setTab} tabs={[...(p.product.product_type === 'pixel-sprites' ? [{ id: 'sprites', label: 'Sprite studio' }] : []), { id: 'overview', label: 'Overview' }, { id: 'qa', label: `Checks (${label(v.version.qa_status).toLowerCase()})` }, { id: 'listings', label: `Listings (${v.listings.length})` }, { id: 'provenance', label: 'Provenance & cost' }, { id: 'authorship', label: 'Authorship' }, { id: 'history', label: 'History & related' }]} />
               {tab === 'sprites' && p.product.product_type === 'pixel-sprites' && <SpriteStudio versionId={v.version.id} isCurrent={v.version.id === p.product.current_version_id} onSaved={(nid) => { setVersionId(nid); prod.reload(); }} />}
               {tab === 'overview' && <Overview v={v} />}
               {tab === 'qa' && <QaTab v={v} />}
               {tab === 'listings' && <ListingsTab v={v} />}
               {tab === 'provenance' && <ProvenanceTab v={v} />}
+              {tab === 'authorship' && <AuthorshipTab productId={p.product.id} />}
               {tab === 'history' && <HistoryTab p={p} />}
               {modal === 'content' && <ContentEditor version={v.version} product={p.product} aiWritesWords={p.ai?.writesWords} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} onVariation={(pid) => { setModal(null); nav(`/products/${pid}`); }} />}
               {modal === 'design' && <DesignEditor version={v.version} spec={v.spec} ai={p.ai} typeName={label(p.product.product_type)} onClose={() => setModal(null)} onDone={(nid) => { setModal(null); setVersionId(nid); prod.reload(); }} />}
@@ -84,7 +85,7 @@ export function ProductDetail() {
             </>
           )}</Async>
         </>
-      )}</Async>
+      ); }}</Async>
     </div>
   );
 }
@@ -95,40 +96,51 @@ type AiScope = { writesWords: boolean; artwork: string };
 function AiScopeNote({ ai, typeName, inVariation }: { ai?: AiScope; typeName: string; inVariation?: boolean }) {
   if (!ai) return null;
   const text = !ai.writesWords
-    ? `On a ${typeName.toLowerCase()} the AI only writes the listing (title, description, tags). The pages come from the Factory's own maker, so a note can't steer them. ${inVariation ? 'To change the pages, change the settings below.' : 'A redo with a note still draws new pages (a fresh random pattern); to choose how they change, use Change design / paper, or Make variation with different settings.'}`
+    ? `On a ${typeName.toLowerCase()} the AI only writes the listing (title, description, tags). The pages come from the Factory's own maker, so a note can't steer them. ${inVariation ? 'To change the pages, change the settings below.' : 'Every remake draws new pages; the settings above say how many and what kind.'}`
     : ai.artwork === 'ai-image'
       ? 'The AI rewrites the words (including the picture descriptions the images are drawn from) and the listing. It can\'t change the page layout: page count, boxes and headers come from the product\'s settings.'
       : 'The AI rewrites the words and the listing. It can\'t change the page layout: page count, dates, boxes, headers and footers come from the product\'s settings.';
   return <p className="small muted" style={{ margin: '4px 0 12px' }}><b>What the AI can change here:</b> {text}</p>;
 }
 
+/** Why an older version stopped, in the same words as the Fix page. */
+function StoppedNote({ v }: { v: any }) {
+  const failed = v.jobs?.find((j: any) => j.status === 'failed');
+  const problems = (v.qa ?? []).flatMap((r: any) => r.results).filter((r: any) => !r.passed && r.severity === 'hard').map((r: any) => ({ check: r.check_code, severity: 'hard' as const, message: r.message }));
+  const k = explain({ status: v.version.status, reason: v.version.status, error: v.version.error, problems, job: failed ? { type: failed.type, attempts: failed.attempts, maxAttempts: failed.max_attempts, error: failed.last_error } : null });
+  return <div className="banner bad"><b>{k.label}.</b> {k.why.join(' ')}</div>;
+}
+
 /**
- * Regenerate from the product page (owner, 2026-12-07). It is the Rework workbench's Regenerate: the same route, the
- * same notes and boxes, and the new version goes to Batch approval. When it is approved the Rework item clears itself.
- * A product that isn't on the Rework list gets the same window as "Redo with a note" (owner, 2026-12-08: "there is no
- * free typing box that I can write something to the AI"). Notes are checked by the AI first, as everywhere else.
+ * Remake from the product page (owner, 2026-12-07): the same route, notes and boxes as the Fix page, and the new
+ * version goes to Review. When it is approved the Fix card clears itself. Every other product gets the same window
+ * (owner, 2026-12-08: "there is no free typing box that I can write something to the AI"). The AI may answer with a
+ * tip first, as everywhere else.
  */
 function RegenerateWindow({ items, ai, typeName, current, onClose, onDone }: { items: any[]; ai?: AiScope; typeName: string; current: any; onClose: () => void; onDone: (newVersionId: string | null) => void }) {
   const toast = useToast();
+  const advise = useAdvice();
   const [notes, setNotes] = useState(() => [...new Set(items.flatMap((i) => [i.notes, ...i.myNotes.map((n: any) => n.notes)]).filter(Boolean))].join('\n'));
   const busy = current?.status === 'in_progress';
-  const onRework = items.length > 0;
+  const onFix = items.length > 0;
   const versionId = items[0]?.versionId ?? current?.id;
+  const settings = useRemakeSettings(versionId, notes);
   return (
-    <Modal title={onRework ? 'Regenerate' : 'Redo with a note to the AI'} onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" disabled={busy || !versionId} onClick={async () => { const r = await regenerateReworkItem(versionId, notes); toast(r.message); onDone(r.newVersionId); }}>{regenerateLabel(notes)}</ActionButton></>}>
-      {onRework && <>
-        <p className="small muted" style={{ marginTop: 0 }}>Why it needs fixing:</p>
+    <Modal title="Remake with a note" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" disabled={busy || !versionId} onClick={async () => { const r = await advise((anyway) => regenerateReworkItem(versionId, notes, anyway, settings.params), 'Remake it anyway'); toast(r.message); onDone(r.newVersionId); }}>{regenerateLabel(notes)}</ActionButton></>}>
+      {onFix && <>
+        <p className="small muted" style={{ marginTop: 0 }}>Why it came back:</p>
         <ul className="small" style={{ marginTop: 0 }}>
-          {items.map((i) => <li key={i.versionId}><b>{REWORK_REASON[i.reason] ?? label(i.reason)}</b> · v{i.versionNo}{i.current ? '' : ' (older version)'} · {ago(i.at)}{i.error ? <span style={{ color: 'var(--bad)' }}> · {i.error}</span> : null}<SavedBoxes boxes={i.boxes} /></li>)}
+          {items.map((i) => <li key={i.versionId}><b>{explain(i).label}</b> · v{i.versionNo}{i.current ? '' : ' (older version)'} · {ago(i.at)}. {explain(i).why.join(' ')}<SavedBoxes boxes={i.boxes} /></li>)}
         </ul>
       </>}
-      {!onRework && <p className="small muted" style={{ marginTop: 0 }}>Makes a new version of v{current?.version_no} using your note. The current version stays as it is until you approve the new one.</p>}
-      {busy && <div className="banner info">A newer version is being made right now. Check it in Batch approval when it is ready.</div>}
-      <label className="f">Note to the AI: what should change <span className="field-help">{onRework ? 'These notes (and the boxes) guide the new version.' : 'This note guides the new version.'} The AI checks the note first: say which part and what to change. Leave empty for a fresh try.</span>
+      {!onFix && <p className="small muted" style={{ marginTop: 0 }}>Makes a new version of v{current?.version_no} using your note. The current version stays as it is until you approve the new one.</p>}
+      {busy && <div className="banner info">A newer version is being made right now. It comes to Review when it's ready.</div>}
+      <label className="f">What should change? <span className="field-help">Say which part and what's wrong with it.{onFix ? ' Any boxes you drew go along too.' : ''} Leave it empty for a fresh try.</span>
         <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} placeholder="e.g. make the prompts on every page about fitness and healthy eating" />
       </label>
+      {settings.box}
       <AiScopeNote ai={ai} typeName={typeName} />
-      <p className="small muted" style={{ marginBottom: 0 }}>The new version is checked by QA and goes to Batch approval.{onRework ? ' When you approve it, this product leaves the Rework list by itself.' : ''}</p>
+      <p className="small muted" style={{ marginBottom: 0 }}><b>What happens next:</b> the new version is checked and waits for you in Review.{onFix ? ' When you approve it, this product leaves the Fix page by itself.' : ''}</p>
     </Modal>
   );
 }
@@ -143,7 +155,7 @@ function LicenseBanner({ versionId, reload }: { versionId: string; reload: () =>
   return (
     <div className="banner bad" style={{ marginBottom: 12 }}>
       <div className="spread" style={{ gap: 8 }}>
-        <span><b>This product {d.label}.</b> {d.problems.join('. ')}. Repackaging puts the current license in the PDF and the ZIP; the new files need approving again before they can be sold.</span>
+        <span><b>This product {d.label}.</b> {d.problems.join('. ')}. Repackaging puts the current license in the PDF and the ZIP; the new files need your OK in Review again before they can be sold.</span>
         <ActionButton className="small primary" onClick={async () => { await api(`/versions/${versionId}/repackage`, { body: {} }); toast('Repackaging with the current license'); st.reload(); reload(); }}>Repackage</ActionButton>
       </div>
     </div>
@@ -218,8 +230,8 @@ function MarketingKit({ assets }: { assets: any[] }) {
 }
 
 function QaTab({ v }: { v: any }) {
-  if (!v.qa.length) return <Empty title="QA has not run yet" />;
-  return <>{v.qa.map((r: any) => <Card key={r.id} title={<>{r.kind === 'release' ? 'Release checks (package & listings)' : 'Deliverable checks'} <Pill value={r.status} /></>} actions={<span className="small muted">{fmtDate(r.started_at)} · {r.hard_failures} hard failure(s), {r.warnings} warning(s)</span>}><CheckList results={r.results} /></Card>)}</>;
+  if (!v.qa.length) return <Empty title="The checks haven't run yet" />;
+  return <>{v.qa.map((r: any) => <Card key={r.id} title={<>{r.kind === 'release' ? 'Checks on the download and listings' : 'Checks on the pages'} <Pill value={r.status} /></>} actions={<span className="small muted">{fmtDate(r.started_at)} · {r.hard_failures} stopped it, {r.warnings} to look at</span>}><CheckList results={r.results} /></Card>)}</>;
 }
 
 function ListingsTab({ v }: { v: any }) {
@@ -227,7 +239,7 @@ function ListingsTab({ v }: { v: any }) {
   return <>{v.listings.map((l: any) => (
     <Card key={l.id} title={<>{label(l.marketplace)} <Pill value={l.status} /></>} actions={<Link to={`/listings?open=${l.id}`}>Edit listing</Link>}>
       <div className="kv"><span>Title</span><span>{l.title}</span><span>Price</span><span>{money(l.price_cents, l.currency)}<ProfitLine profit={l.profit} /></span><span>Tags</span><span>{l.tags.join(', ')}</span><span>Copy written by</span><span>{generatorLabel(l.provenance.generator, l.provenance.model)}</span></div>
-      {l.validation.issues.length > 0 && <div className="err" style={{ marginTop: 10 }}>{l.validation.issues.map((i: any) => `${i.field}: ${i.message}`).join('; ')}</div>}
+      {l.validation.issues.length > 0 && <div className="err" style={{ marginTop: 10 }}>{l.validation.issues.map((i: any) => fieldProblem(i.field, i.message, label(l.marketplace))).join(' ')}</div>}
       {l.validation.notes.length > 0 && <p className="small muted">{l.validation.notes.join(' · ')}</p>}
     </Card>
   ))}</>;
@@ -258,7 +270,7 @@ function HistoryTab({ p }: { p: any }) {
         {p.related.mergeCandidates.length > 0 && <><h3 style={{ marginTop: 10 }}>Very similar (consider merging)</h3>{p.related.mergeCandidates.map((m: any) => <div key={m.id} className="small"><Link to={`/products/${m.id}`}>{m.title}</Link> — {Math.round(m.similarity * 100)}% similar text</div>)}</>}
         <h3 style={{ marginTop: 10 }}>Same category</h3>
         {p.related.sameCategory.length ? p.related.sameCategory.map((r: any) => <div key={r.id} className="small"><Link to={`/products/${r.id}`}>{r.title}</Link></div>) : <p className="small muted">None yet.</p>}
-        <h3 style={{ marginTop: 10 }}>Review batches</h3>
+        <h3 style={{ marginTop: 10 }}>Batches it was made in</h3>
         {p.batches.map((b: any) => <div key={b.id} className="small"><Link to={`/batches/${b.id}`}>{b.name}</Link> <Pill value={b.status} /></div>)}
       </Card>
     </div>
@@ -286,9 +298,9 @@ function DesignEditor({ version, spec, onClose, onDone }: { version: any; spec: 
     } catch (e) { setLookErr(errorText(e)); } finally { setAsking(false); }
   };
   return (
-    <Modal title="Change design or paper" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" onClick={async () => { const r = await api(`/versions/${version.id}/edit`, { body: { designSystemId: ds !== spec.design_system_id ? ds : undefined, paper, note: 'Design/paper changed' } }); toast('New version in production'); onDone(r.newVersionId); }}>Re-render as new version</ActionButton></>}>
+    <Modal title="Change design or paper" onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" onClick={async () => { const r = await api(`/versions/${version.id}/edit`, { body: { designSystemId: ds !== spec.design_system_id ? ds : undefined, paper, note: 'Design/paper changed' } }); toast('New version in production'); onDone(r.newVersionId); }}>Make a new version with this look</ActionButton></>}>
       <p className="small muted" style={{ marginTop: 0 }}>The content is kept; only the look or paper changes.</p>
-      <label className="f">Describe the look (optional) <span className="field-help">The AI picks a design and paper to match. It only fills in the boxes below; change them if you like, then press Re-render.</span>
+      <label className="f">Describe the look (optional) <span className="field-help">The AI picks a design and paper to match. It only fills in the boxes below; change them if you like, then press Make a new version.</span>
         <textarea rows={2} value={look} onChange={(e) => setLook(e.target.value)} maxLength={1500} placeholder="e.g. soft and cozy for a winter gift, and save ink" />
       </label>
       <div className="row" style={{ gap: 8, margin: '6px 0 12px' }}>
@@ -302,13 +314,28 @@ function DesignEditor({ version, spec, onClose, onDone }: { version: any; spec: 
         <label className="f">Orientation<select value={paper.orientation} onChange={(e) => setPaper({ ...paper, orientation: e.target.value })}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
         <label className="check"><input type="checkbox" checked={paper.grayscale} onChange={(e) => setPaper({ ...paper, grayscale: e.target.checked })} />Ink-saver grayscale</label>
       </div>
-      {ds && <img src={`/api/design-systems/${ds}/preview.png`} alt="Design preview" style={{ width: 200, marginTop: 12, border: '1px solid var(--border)', borderRadius: 6 }} />}
+      <LookPreview versionId={version.id} ds={ds} paper={paper} />
     </Modal>
   );
 }
 
+// Change design or paper's live preview (owner, 2026-12-26): this product's own first page, redrawn whenever the design,
+// paper, orientation or ink-saver changes. It used to show a stock habit-tracker sample of the design only.
+function LookPreview({ versionId, ds, paper }: { versionId: string; ds: string; paper: { size: string; orientation: string; grayscale: boolean } }) {
+  const src = `/api/versions/${versionId}/look-preview.png?${new URLSearchParams({ ds: ds ?? '', size: paper.size, orientation: paper.orientation, grayscale: paper.grayscale ? '1' : '0' })}`;
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const loading = loaded !== src && failed !== src;
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div className="small muted" style={{ marginBottom: 4 }}>{loading ? <><span className="spinner" /> Drawing the first page with these choices…</> : failed === src ? 'The preview could not be drawn. Re-render still works.' : 'First page with these choices (preview only, nothing is saved)'}</div>
+      {failed !== src && <img src={src} alt="First page with the chosen design and paper" onLoad={() => setLoaded(src)} onError={() => setFailed(src)} style={{ maxWidth: paper.orientation === 'landscape' ? 320 : 220, maxHeight: 320, border: '1px solid var(--border)', borderRadius: 6, opacity: loading ? 0.5 : 1 }} />}
+    </div>
+  );
+}
+
 function VariationEditor({ product, ai, spec, onClose, onDone }: { product: any; ai?: AiScope; spec: any; onClose: () => void; onDone: (id: string | null) => void }) {
-  const toast = useToast();
+  const advise = useAdvice();
   const [note, setNote] = useState('');
   const designs = useApi<any[]>('/design-systems');
   const audiences = useApi<any[]>('/audiences');
@@ -318,13 +345,11 @@ function VariationEditor({ product, ai, spec, onClose, onDone }: { product: any;
   const type = types.data?.find((t) => t.id === product.product_type);
   return (
     <Modal title="Make a variation" wide onClose={onClose} footer={<><button onClick={onClose}>Cancel</button><ActionButton className="primary" onClick={async () => {
-      const r = await api<{ productId?: string; queued?: boolean; message?: string }>(`/products/${product.id}/variations`, { body: { title: f.title || undefined, designSystemId: f.designSystemId, audienceId: f.audienceId || null, themeId: f.themeId || null, paper: f.paper, params: Object.keys(f.params).length ? f.params : undefined, licenseTier: f.licenseTier, note: note.trim().length >= 3 ? note.trim() : undefined } });
-      // With the AI down, a variation with a note waits until the note has been checked; nothing is made yet.
-      if (r.queued) { toast(r.message ?? 'Waiting for the AI to check your note. Nothing has been made yet.'); onDone(null); return; }
+      const r = await advise((anyway) => api<{ productId?: string }>(`/products/${product.id}/variations`, { body: { title: f.title || undefined, designSystemId: f.designSystemId, audienceId: f.audienceId || null, themeId: f.themeId || null, paper: f.paper, params: Object.keys(f.params).length ? f.params : undefined, licenseTier: f.licenseTier, note: note.trim().length >= 3 ? note.trim() : undefined, anyway } }), 'Create it anyway');
       onDone(r.productId ?? null);
     }}>Create variation</ActionButton></>}>
       <p className="small muted" style={{ marginTop: 0 }}>A variation is a separate product linked to this one. It must differ in design, audience, theme, paper, license, settings or a note to the AI — a new title alone is not a variation.</p>
-      <label className="f">Note to the AI (optional)<span className="field-help">Tells the AI how the new product's words and listing should differ. The AI checks it first: say which part and what to change.</span>
+      <label className="f">Note to the AI (optional)<span className="field-help">Tells the AI how the new product's words and listing should differ. Saying which part and what to change works best.</span>
         <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="e.g. write it for new parents: prompts about sleep, feeding and small wins" />
       </label>
       <AiScopeNote ai={ai} typeName={label(product.product_type)} inVariation />

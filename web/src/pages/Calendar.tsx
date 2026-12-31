@@ -99,12 +99,12 @@ export function CalendarPage() {
   const monthMade = (d: any) => (d.made as string[]).filter((iso) => { const x = new Date(iso); return x.getMonth() === cursor.getMonth() && x.getFullYear() === cursor.getFullYear(); }).length;
   return (
     <div className="page">
-      <PageHead title="Production calendar" sub="Daily production plans: what ran, what was missed, what's next." actions={<button className="primary" onClick={() => setEditing({})}>New production plan</button>} />
+      <PageHead page="/calendar" actions={<button className="primary" onClick={() => setEditing({})}>New production plan</button>} />
       <SchedulerHealthLine />
       <div className="made-strip" aria-label="Things made">
         {['Made today', 'Made this week', 'Made this month'].map((t, i) => <div key={t} className="made-box"><div className="made-num">{made.data?.[i] ?? '…'}</div><div className="small muted">{t}</div></div>)}
       </div>
-      <p className="small muted" style={{ marginTop: -6 }}>Counts everything the factory finished making, before review, including regenerations and versions that failed QA. Failed production is not counted.</p>
+      <p className="small muted" style={{ marginTop: -6 }}>Counts everything the factory finished making, before review, including remakes and versions a check stopped. Failed production is not counted.</p>
       <Card title={<>{MONTHS[cursor.getMonth()]} {cursor.getFullYear()}{cal.data ? <span className="small muted"> · {monthMade(cal.data)} made</span> : null}</>} actions={<><button className="small" onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}>‹ Prev</button><button className="small" onClick={() => setCursor(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>Today</button><button className="small" onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1))}>Next ›</button></>}>
         <Async state={cal}>{(d) => <MonthGrid cursor={cursor} data={d} />}</Async>
       </Card>

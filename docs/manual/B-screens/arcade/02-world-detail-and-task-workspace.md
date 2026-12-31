@@ -11,7 +11,7 @@
 A task of a product type makes a real asset through the factory's own pipeline, linked to the task and the world. Approving it completes the task.
 
 ## 3. When to use them
-To do production work in game form. For every product setting use the back-office Product library; the workspace offers only a few.
+To do production work in game form. For every product setting use the back-office Products; the workspace offers only a few.
 
 ## 4. Before you begin
 A world with an open task for your character and credits above 0. Making an asset starts real production, which spends AI credit if a key works (the sample used none).

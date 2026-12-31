@@ -91,12 +91,12 @@ export function PackBuilder({ initial = [], onClose, onDone }: { initial?: strin
     <Modal title="Build a pack" wide onClose={close} footer={<><span className="small muted" style={{ marginRight: 'auto' }}>{picked.length} picked{picked.length < 2 ? ' — pick at least 2' : ''}</span><button onClick={close}>Cancel</button><ActionButton className="primary" disabled={picked.length < 2} onClick={create}>Create pack ({picked.length})</ActionButton></>}>
       <div className="stack">
         <h3>1. Pick what goes in</h3>
-        <p className="small muted" style={{ margin: 0 }}>Only products you approved in batch review are shown (any QA warnings must be accepted first). The pack becomes its own product with its own review and listings; the originals stay for sale on their own.</p>
+        <p className="small muted" style={{ margin: 0 }}>Only products you approved in Review are shown. The pack becomes its own product with its own review and listings; the originals stay for sale on their own.</p>
         <div className="row">
           <input placeholder="Search titles…" value={filter} onChange={(e) => setFilter(e.target.value)} />
           <div className="chips"><button className={`chip${!category ? ' on' : ''}`} onClick={() => setCategory('')}>All</button>{categories.map((c) => <button key={c} className={`chip${c === category ? ' on' : ''}`} onClick={() => setCategory(c)}>{c}</button>)}</div>
         </div>
-        <Async state={list}>{() => eligible.length < 2 ? <Empty title="Not enough approved products yet">At least two approved products are needed. Approve some in Batch review, or make more from Product library → New product.</Empty> : (
+        <Async state={list}>{() => eligible.length < 2 ? <Empty title="Not enough approved products yet">At least two approved products are needed. Approve some in Review, or make more from Products → New product.</Empty> : (
           <CompactList total={shown.length} shown={shown.length} noun="approved products" height={360} tools={picked.length ? <span className="small">{picked.length} picked</span> : undefined}>
             {shown.map((p: any) => (
               <CompactRow key={p.id} className={picked.includes(p.id) ? 'on' : ''}

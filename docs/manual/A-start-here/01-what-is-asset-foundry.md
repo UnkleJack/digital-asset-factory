@@ -16,7 +16,7 @@ HAPPY DAFFY sits *beside* the back office. It does not replace it, and both read
 
 ## What it makes
 
-Foundry has **52 built-in product definitions**: 50 printable product types and two game-asset pack types. You can also create custom printable types.
+Foundry makes **printable and downloadable digital products**: files that a customer buys once and prints or uses on screen. There are 52 built-in product types. The [product catalog](../../PRODUCT_CATALOG.md) lists every one with all its settings, and the **Catalog & checks** screen shows the same list plus everything you have made.
 
 | Family | Types |
 | --- | --- |
@@ -24,13 +24,16 @@ Foundry has **52 built-in product definitions**: 50 printable product types and 
 | Dated planners | Monthly calendar, Weekly planner, Daily planner |
 | Lists and trackers | Habit tracker, To-do / checklist, Cleaning schedule, Home inventory, Guided journal, Goal planner |
 | School and study | Assignment tracker, Class timetable, Reading log |
-| Finance & Business | Budget planner, Invoice template, Order tracker, Inventory tracker, Sales log, Expense log, Customer follow-up log, Content calendar, Service menu, Client intake form, Appointment planner, Project tracker, Business plan, Pricing worksheet, Business checklist |
-| Food & Cooking | Pantry inventory, Freezer inventory, Baking log, Weekly and monthly meal plans, Meal-prep worksheet, Grocery list, Recipe book, Kitchen conversions |
-| Health & Fitness | Workout log, Running log, Water tracker, Sleep log, Fitness planner, Wellness journal, Daily routine |
+| Money and documents | Budget planner, Invoice template |
+| Food & Cooking sheets | Pantry inventory, Freezer and fridge inventory, Baking log, Weekly meal plan, Monthly meal plan, Meal prep worksheet, Grocery list, Recipe book, Kitchen conversion chart |
+| Small business sheets | Order tracker, Stock inventory tracker, Sales log, Expense tracker, Customer follow-up log, Content calendar, Service menu, Client intake form, Appointment planner, Project tracker, One-page business plan, Pricing worksheet, Small business checklist |
+| Health & Fitness sheets | Workout log, Running and walking log, Water tracker, Sleep log, Weekly fitness planner, Wellness journal, Daily routine planner |
+| Game assets | 2D pixel sprites (Unity-ready), 3D models pack (your own files) |
 | Packs | Bundle (several approved products sold together) |
-| Game assets | Pixel sprite packs (8-bit and 16-bit), 3D model packs |
 
-Every printable product is a **PDF** you can print. Some also include extra files such as SVG pictures, PNG pictures, CSV files or an Excel workbook. Game-asset packs produce asset packages rather than PDFs. Part C covers the 50 printable types; game-asset workflows are documented separately in the manual.
+You can also build your own printable types from page blocks (Templates → Your product types).
+
+Most products are a **PDF** you can print. Some also include extra files such as SVG pictures, PNG pictures or an Excel workbook, and the game assets come as PNG sprites or your model files with a Unity package. Part C of this manual covers each type in detail.
 
 ## How a product travels from idea to finished file
 
@@ -38,7 +41,7 @@ Here is the whole journey. The right-hand column says who does the work.
 
 | # | Stage | What happens | Who does it |
 | --- | --- | --- | --- |
-| 1 | **Research** | You collect ideas. You can add them by hand, import keyword data, ask the AI for suggestions, or let the weekly Research digest email you ideas. | You (the digest and AI suggestions need keys) |
+| 1 | **Research** | You collect ideas. You can add them by hand, import keyword data, ask the AI for suggestions, or let the weekly emailed digest email you ideas. | You (the digest and AI suggestions need keys) |
 | 2 | **Opportunity evaluation** | The app turns the evidence you supplied into a score from 0 to 100. Missing data stays "unknown" and lowers the confidence; nothing is invented. | The app calculates, you decide |
 | 3 | **Product specification** | The settings for one product: type, title, design, audience, paper size and the type's own settings. | You (New product, or "Produce now" on an idea), or a production plan on a schedule |
 | 4 | **Content and artwork** | Text is written by an AI if you have a working key, otherwise by the built-in content library. Some artwork is drawn by the app's own code (mandalas, mazes, patterns), some by an image AI (illustrated coloring), some comes from your imports. | Automatic |
@@ -54,7 +57,7 @@ Two rules from the Constitution explain a lot of what you will see: **a person a
 
 ## What is automatic and what needs you
 
-- **Automatic:** content, artwork, rendering, QA, packaging, listing drafts, sorting approved products onto packing carts, and (while the app is open) scheduled production plans.
+- **Automatic:** content, artwork, rendering, QA, packaging, listing drafts, sorting approved products into packs, and (while the app is open) scheduled production plans.
 - **Needs your decision:** which products to make, approving or rejecting, which marketplaces, what to publish, and what a rejection note says.
 - **Only while the app is open:** production plans and the weekly clean-up. If the computer is off or asleep, a missed run is recorded and the latest one is caught up when you start the app.
 

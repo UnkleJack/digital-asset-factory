@@ -1,60 +1,66 @@
-# Rework
+# Fix (was Rework)
 
-**Route:** `/rework` · **Menu:** Review · **Verification:** screen captured and read live with a QA-failed item and a regenerated item (VERIFIED). **Add note**, **Mark fixed** and **Put back** were NOT clicked.
+**Route:** `/rework` · **Menu:** Check · **Verification:** rebuilt 2026-12-27. The cards, **Try again**, **Remake with a note**, **Add a note for the AI** and the technical detail were clicked in a browser on sample data (VERIFIED). Every message a card can show is read by an automatic test.
 
-![Rework](../images/rework.png)
+![Fix](../images/rework.png)
 
 ## 1. What this screen is
-Everything that failed or was sent back, in one place. An item stays here until you press **Mark fixed**. Nothing is deleted.
+Everything the machine stopped or you turned down, one card per product. Each card says **what happened**, **why** and **what to do**, only from what the app recorded. When it does not know why, it says so.
 
 ## 2. Why it exists
-So failed work cannot quietly disappear.
+So failed work cannot quietly disappear, and so you never have to decode an error message to know what to press.
 
 ## 3. When to use it
-After review, to clear what you can. Use [Batch approval](12-batch-approval.md) to decide new work.
+When To do says something came back. Use [Review](12-batch-approval.md) to decide on finished work.
 
 ## 4. Before you begin
 Nothing.
 
 ## 5. Understand the interface
 
-**New on 2026-12-06:** **Fix it** opens the workbench: pages and notes beside **Regenerate with these notes** (or fresh), **Edit the words**, **Change design or paper**, **Make a variation**, **Discard** (archived). Approving the new version takes the item off Rework by itself; **Mark fixed** stays for anything else.
-- **Notes waiting on the AI (N):** same panel as Batch approval.
-- **Show items already marked fixed.** Marked-fixed items return with a **Put back** button.
-- **Failed by the machine:** production that failed and versions that failed a hard QA check. Live: the sample daily planner, "Failed QA · Daily planner · Productivity · QA: Dated requires start · Hard failure".
-- **Rejected by you:** anything rejected, returned for revision or regenerated, older versions included. Live: "Sample Habit Tracker v1 of 2 (older version), Regenerated".
-- Each section has a **sort** dropdown: Newest first, Product type, Category, Marketplace, QA check flagged, Failure before warning, Most versions, Has your notes.
-- Each row: title, version "v1 of 2", why, when, type, category, marketplaces, QA checks involved, your notes or the error, and **Show the box you drew** if you drew boxes.
-- Row buttons: **Add note** (a note to the AI about this item, saved to [Notes for the AI](14-notes-for-the-ai.md); **Cancel note** closes without saving), **Preview**, **Open**, **Mark fixed**.
+**The tag** says which of three things happened: **Stopped by a check** (it names the check), **Couldn't finish making it** (a step gave up; it says how many times it tried), or **You rejected it** (with your own note).
 
-## 6. Step-by-step: clear a failed item
-1. Click **Open** to see the product.
-2. Fix it: make a corrected variation, regenerate, or edit ([Lesson 7](../D-lessons/07-run-qa-and-fix-a-problem.md), [Lesson 8](../D-lessons/08-rework-an-existing-product.md)).
-3. Optionally press **Add note** to record what you learned.
-4. Press **Mark fixed**.
+**The buttons.** The green one is what usually fixes that problem, so it changes from card to card: **Try again**, **Remake with a note** (empty means a fresh try), **Remake as is**, **Edit the words**, **Change design or paper**, **Edit the listing**, **Repackage** or **Start fresh…**.
+
+**The small row**
+- **Add a note for the AI** saves a note and changes nothing else.
+- **Mark done** takes it off because you dealt with it.
+- **Set aside** takes it off without fixing it.
+- **Let it go** archives the product. Not deleted.
+- **Show the technical detail** shows the exact message the app recorded.
+
+**Being remade.** Once a newer version is being made or is waiting in Review, the card leaves **Needs you** and becomes a line here. Approve the new version and the line clears by itself.
+
+**Done and set-aside items** are hidden. **Show them** at the bottom brings them back, each with **Put back**.
+
+## 6. Step-by-step: clear a card
+1. Read **What to do**.
+2. Press the green button.
+3. Wait for the new version in Review and approve it. The card clears by itself.
 
 ## 7. Expected results
-The row leaves the list. Tick **Show items already marked fixed** to see it again.
+The card moves to **Being remade** straight away. If the new version stops too, one card comes back with the new reason and the older versions folded inside it.
 
 ## 8. Practical example (sample)
-The failed dated planner: open it, make a variation with **Dated** off (passes QA), then **Mark fixed** on the original.
+"2027 Weekly Planner. Stopped by a check: No cut-off text. 3 bits of text are cut off or spill out of their boxes, on pages 2, 5."
 
 ## 9. Common mistakes
-- Pressing **Mark fixed** before actually fixing.
-- Forgetting that a regenerated older version still sits here until marked.
+- Pressing **Mark done** on something you have not dealt with.
+- Remaking when the problem is a *setting*. See [Lesson 7](../D-lessons/07-run-qa-and-fix-a-problem.md).
 
 ## 10. Troubleshooting
 | Symptom | Fix |
 | --- | --- |
-| Item you fixed still listed | Mark it fixed; fixing does not remove it automatically |
-| Sidebar count is higher than you expect | Both machine failures and rejections count |
+| The same check stops every new version | Change what causes it: the words, the design or paper, or a setting |
+| "The AI service kept saying it was too busy" | Try again later, or pick another AI in Settings → AI |
+| A card says the app doesn't know why | Open **Show the technical detail** and the [Jobs log](10-production-jobs.md) |
 
 ## 11. What happens next
-[Notes for the AI](14-notes-for-the-ai.md) learns from the notes.
+The new version returns to [Review](12-batch-approval.md).
 
 ## 12. Completion checklist
 - [ ] I know nothing is deleted here.
-- [ ] I cleared items with Mark fixed only after fixing.
+- [ ] I know what Being remade means.
 
 ---
-**Previous:** [Batch approval](12-batch-approval.md) · **Next:** [Notes for the AI](14-notes-for-the-ai.md)
+**Previous:** [Review](12-batch-approval.md) · **Next:** [Notes for the AI](14-notes-for-the-ai.md)
