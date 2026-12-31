@@ -72,11 +72,17 @@ async function setup(opts: { tavily: 'ok' | 'out_of_credit'; exa?: boolean } = {
 }
 
 test('a new install has no prefilled digest destination and refuses to spend searches until one is entered', async () => {
-  const app = bootstrap({ dataDir: tempDir(), secrets: new MemorySecretStore(), logConsole: false, pacing: false });
-  assert.equal(app.settings.get('research').digest.recipientEmail, '');
-  const endpoints = { tavily: 'http://127.0.0.1:9/unused', exa: 'http://127.0.0.1:9/unused', brave: 'http://127.0.0.1:9/unused' };
+  const fresh = bootstrap({ dataDir: tempDir(), secrets: new MemorySecretStore(), logConsole: false, pacing: false });
+  assert.equal(fresh.settings.get('research').digest.recipientEmail, '');
+  await fresh.close();
+  // With an AI, a sending address and its password all set, the missing destination alone stops the run.
+  const { app, tavily, endpoints } = await setup({ tavily: 'ok' });
+  await app.secrets.set('smtp_password', 'test-app-password');
+  app.settings.update('email', { smtpUser: 'sender@example.test' });
+  app.settings.update('research', { digest: { recipientEmail: '' } });
   await assert.rejects(runDigest(app, { endpoints, trigger: 'manual' }), /destination address on Research digest/);
   assert.equal(app.db.value('SELECT search_queries FROM digest_runs ORDER BY created_at DESC LIMIT 1'), 0);
+  assert.equal(tavily.calls.length, 0, 'no search was made');
   await app.close();
 });
 
