@@ -8,7 +8,7 @@ This file is written by the app from its own code, the docs it checks and the la
 
 | | |
 | --- | --- |
-| Tests | all passed: 625 passed, 0 failed, 5 skipped of 630; type check clean. Run on 2026-12-30 on Linux (a cloud session), Node 26.15.1. The code has changed since that run, so run `npm run verify` again before trusting it. |
+| Tests | all passed: 629 passed, 0 failed, 4 skipped of 633; type check clean. Run on 2026-12-31 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
 | Docs checked | 73 current docs, 1152 statements looked at |
 | Docs that disagree with the code | 1 finding, 1 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
@@ -16,15 +16,15 @@ This file is written by the app from its own code, the docs it checks and the la
 
 ## Test results
 
-Recorded 2026-12-30T09:42:58.560Z on Linux (a cloud session) with Node 26.15.1, from 96 test files in 1733 seconds.
+Recorded 2026-12-31T05:41:48.051Z on Linux (a cloud session) with Node 26.15.1, from 96 test files in 417 seconds.
 
 | Passed | Failed | Skipped | To do | Cancelled | Total |
 | --- | --- | --- | --- | --- | --- |
-| 625 | 0 | 5 | 0 | 0 | 630 |
+| 629 | 0 | 4 | 0 | 0 | 633 |
 
 Type check (`npm run typecheck`): no errors.
 
-**The code has changed since then.** Run `npm run verify` to bring this section up to date.
+Those results are for exactly this code.
 
 ## Docs against the code
 
