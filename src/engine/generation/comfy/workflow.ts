@@ -97,7 +97,19 @@ export function closenessOf(w: ComfyWorkflow): number | null {
   return clamp(Math.round((c.kind === 'redraw' ? 1 - v : v) * 100) / 100, 0, 1);
 }
 
-export interface WorkflowValues { words: string; seed: number; size?: { width: number; height: number }; picture?: string; closeness?: number }
+export interface PageSize { width: number; height: number }
+
+/** The shape of a picture at about as many pixels as `area`. ComfyUI draws in blocks, so both sides are a multiple of 32. */
+export function sizeLike(picture: PageSize, area: number): PageSize {
+  const scale = Math.sqrt(area / (picture.width * picture.height));
+  const side = (n: number) => Math.max(32, Math.round((n * scale) / 32) * 32);
+  return { width: side(picture.width), height: side(picture.height) };
+}
+
+export interface WorkflowValues { words: string; seed: number; size?: PageSize; picture?: string; pictureSize?: PageSize; closeness?: number }
+
+/** About a million pixels, what SDXL draws best. */
+const SDXL_AREA = 1024 * 1024;
 
 /** A copy of the workflow with the words, seed, size and picture put in. The original is not changed. */
 export function fillWorkflow(w: ComfyWorkflow, v: WorkflowValues): ComfyWorkflow {
@@ -110,6 +122,22 @@ export function fillWorkflow(w: ComfyWorkflow, v: WorkflowValues): ComfyWorkflow
   if (slots.picture) {
     if (!v.picture) throw new WorkflowError('This workflow needs a picture to start from.');
     put(slots.picture, v.picture);
+    if (v.pictureSize) {
+      if (slots.size) {
+        // A new page over the picture's lines: same shape as the picture, or the edges of anything not square get cut off.
+        const own = (s: Slot) => w[s.node]!.inputs[s.input] as number;
+        const { width, height } = v.size ?? sizeLike(v.pictureSize, own(slots.size.width) * own(slots.size.height));
+        put(slots.size.width, width);
+        put(slots.size.height, height);
+      } else {
+        // Redrawing works at the picture's own size, and a big print file would fill the computer's memory. So it is
+        // brought to a size the model can handle first, with ComfyUI's own scaling node.
+        const loader = slots.picture.node;
+        const scaler = 'daf-size';
+        for (const node of Object.values(out)) for (const [input, value] of Object.entries(node.inputs)) if (isLink(value) && value[0] === loader && value[1] === 0) node.inputs[input] = [scaler, 0];
+        out[scaler] = { class_type: 'ImageScale', inputs: { image: [loader, 0], upscale_method: 'lanczos', ...sizeLike(v.pictureSize, SDXL_AREA), crop: 'disabled' }, _meta: { title: 'Size DAF asked for' } };
+      }
+    }
   }
   if (v.closeness !== undefined && slots.closeness) {
     const c = clamp(v.closeness, 0, 1);
