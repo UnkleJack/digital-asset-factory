@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import type { ComfyWorkflow } from './workflow.ts';
 
 /**
- * The owner's three ComfyUI workflows ("Jack's Mandalas"), exported in ComfyUI's API format. To change one: change it
+ * The owner's three ComfyUI workflows ("Jack's Mandalas"), in ComfyUI's API format, taken from their Mac on 2026-12-30.
+ * The words in them are only the starting point: DAF puts its own in. The words to stay away from are kept. To change one: change it
  * in ComfyUI, export it again (Workflow → Export (API)) and replace the file here.
  */
 export type ComfyWorkflowId = 'scratch' | 'reference' | 'cleanup';

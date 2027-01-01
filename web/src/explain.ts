@@ -59,7 +59,7 @@ export const FIELD_HINTS: Record<string, string> = {
   'generation.cloudflare.steps': 'How many drawing steps per picture, 1 to 8 (4 is Cloudflare\'s default). More steps can look cleaner but use more of the free 10,000 Neurons a day. Each picture is 1024 × 1024: 4 steps cost 172.8 Neurons (about 57 pictures a day), 2 steps cost 96 (about 104 a day), 8 steps about 326 (about 30 a day). Measured on Cloudflare on 2026-12-13.',
   'generation.cloudflare.atDailyCap': 'When the day\'s free Neurons run out. "Wait" pauses picture jobs until 00:00 UTC, so no backup (like Pollinations, which stamps its name on pictures) fills in. A Cloudflare outage still moves on to the backups either way.',
   'generation.comfyui.baseUrl': 'The address ComfyUI shows when it starts. The version you start from Terminal uses http://127.0.0.1:8188.',
-  'generation.comfyui.timeoutMinutes': 'The longest DAF waits for one picture before it stops it, in minutes (1 to 120). Pictures are drawn on this computer, so a slower one needs longer.',
+  'generation.comfyui.timeoutMinutes': 'The longest DAF waits for one picture before it stops it, in minutes (1 to 120). Pictures are drawn on this computer, so a slower one needs longer. An M5 Mac with 16 GB takes about 2.',
   'rendering.chromePath': 'Where Chrome (or Edge) is on this computer. Leave empty and the app finds it. Chrome draws every PDF and preview.',
   'rendering.concurrency': 'How many pages Chrome draws at the same time (1 to 6). Higher is faster but uses more memory.',
   'rendering.previewDpi': 'Sharpness of the preview pictures you see in the app (48 to 200). Does not change the PDF you sell.',

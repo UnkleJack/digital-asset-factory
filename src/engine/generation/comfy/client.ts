@@ -15,6 +15,7 @@ import { shippedWorkflow, type ComfyWorkflowId, type WorkflowSource } from './wo
  *   POST /upload/image    hand it a picture to start from
  *   GET  /object_info/X   what a node accepts, which is also the list of models it can see
  *   GET  /system_stats    version, memory and device
+ *   POST /free            let go of the models it keeps in memory between pictures
  * Checked against ComfyUI's server.py on 2026-12-30.
  */
 
@@ -22,10 +23,19 @@ import { shippedWorkflow, type ComfyWorkflowId, type WorkflowSource } from './wo
 const SIZES = { portrait: { width: 896, height: 1152 }, square: { width: 1024, height: 1024 }, landscape: { width: 1152, height: 896 } } as const;
 
 const NAME = 'ComfyUI';
+/**
+ * Free memory a Mac needs before a picture starts, in GB. Measured on the owner's 16 GB M5 on 2026-12-30: SDXL takes 6.5,
+ * macOS makes some of that room itself, and with everyday apps open 5.5 to 6 is free. With an Ollama model loaded as
+ * well, the picture froze at step 23 of 30. The reference workflow adds a 2.3 GB ControlNet (not measured).
+ */
+const NEEDS_GB: Record<ComfyWorkflowId, number> = { scratch: 5, reference: 7, cleanup: 5 };
+/** ComfyUI holds on to about 5 GB after a picture. On a Mac, DAF has it let go once no new picture was asked for this long. */
+const LET_GO_MS = 60_000;
 const QUICK_MS = 3_000;
 const CALL_MS = 60_000;
+const GB = 1024 ** 3;
 
-export interface ComfyStatus { reachable: boolean; version?: string; device?: string; memoryGb?: number; why?: string }
+export interface ComfyStatus { reachable: boolean; version?: string; device?: string; memoryGb?: number; /** Only on a Mac, where the picture maker and everything else share one memory. */ freeGb?: number; why?: string }
 export interface ComfyMissing { workflow: ComfyWorkflowId; problems: string[] }
 export interface ComfyPicture { png: Buffer; widthPx: number; heightPx: number; seed: number; model: string; words: string }
 
@@ -38,11 +48,15 @@ export class ComfyClient {
   private cfg: () => Settings['generation']['comfyui'];
   private source: WorkflowSource;
   private sleep: (ms: number) => Promise<void>;
+  private letGoMs: number;
+  private letGo: NodeJS.Timeout | undefined;
+  private drawing = 0;
 
-  constructor(cfg: () => Settings['generation']['comfyui'], source: WorkflowSource = shippedWorkflow, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))) {
+  constructor(cfg: () => Settings['generation']['comfyui'], source: WorkflowSource = shippedWorkflow, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), letGoMs = LET_GO_MS) {
     this.cfg = cfg;
     this.source = source;
     this.sleep = sleep;
+    this.letGoMs = letGoMs;
   }
 
   workflow(id: ComfyWorkflowId): ComfyWorkflow | null {
@@ -73,9 +87,11 @@ export class ComfyClient {
     try {
       const res = await this.call('/system_stats', {}, QUICK_MS);
       if (!res.ok) return { reachable: false, why: `Something answers at ${this.address}, but it isn't ComfyUI (HTTP ${res.status}).` };
-      const s = (await res.json()) as { system?: { comfyui_version?: string; ram_total?: number }; devices?: { name?: string }[] };
+      const s = (await res.json()) as { system?: { comfyui_version?: string; ram_total?: number; ram_free?: number }; devices?: { name?: string; type?: string }[] };
       if (!s.system) return { reachable: false, why: `Something answers at ${this.address}, but it isn't ComfyUI.` };
-      return { reachable: true, version: s.system.comfyui_version, device: s.devices?.[0]?.name, memoryGb: s.system.ram_total ? Math.round(s.system.ram_total / 1024 ** 3) : undefined };
+      const { ram_total: total, ram_free: free } = s.system;
+      const shared = s.devices?.[0]?.type === 'mps' && free !== undefined;
+      return { reachable: true, version: s.system.comfyui_version, device: s.devices?.[0]?.name, memoryGb: total ? Math.round(total / GB) : undefined, ...(shared && { freeGb: Math.round((free / GB) * 10) / 10 }) };
     } catch (err) {
       return { reachable: false, why: err instanceof ProviderError ? err.message.replace(/^ComfyUI: /, '') : `${this.address} gave an answer DAF can't read.` };
     }
@@ -115,10 +131,49 @@ export class ComfyClient {
     return r.subfolder ? `${r.subfolder}/${r.name}` : r.name;
   }
 
+  /**
+   * Refuses to start a picture there is no memory for. ComfyUI keeps its models loaded between pictures, which looks
+   * like memory in use, so it is asked to let go of them before giving up.
+   */
+  private async makeRoom(id: ComfyWorkflowId): Promise<void> {
+    const need = NEEDS_GB[id];
+    const free = async () => (await this.status()).freeGb;
+    let now = await free();
+    if (now === undefined || now >= need) return;
+    const q = await this.json<{ queue_running?: unknown[] }>('/queue');
+    if (q.queue_running?.length) return; // Busy with another picture, so the memory in use is its own.
+    await this.unload();
+    for (let i = 0; i < 10; i++) {
+      await this.sleep(1_000);
+      now = await free();
+      if (now === undefined || now >= need) return;
+    }
+    throw new ProviderError(NAME, 'server', `Not enough free memory, so DAF didn't start the picture. It needs about ${need} GB and ${now} GB is free. Close other big apps (Ollama takes a lot), then try again.`);
+  }
+
+  private unload(): Promise<Response> {
+    return this.call('/free', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ unload_models: true, free_memory: true }) });
+  }
+
   /** Runs one workflow and waits for its picture. */
-  async make(id: ComfyWorkflowId, v: Omit<WorkflowValues, 'seed' | 'picture'> & { seed?: number; picture?: Buffer }): Promise<ComfyPicture> {
+  async make(id: ComfyWorkflowId, v: Parameters<ComfyClient['draw']>[1]): Promise<ComfyPicture> {
+    clearTimeout(this.letGo);
+    this.drawing++;
+    try {
+      return await this.draw(id, v);
+    } finally {
+      if (--this.drawing === 0) {
+        // Kept for a minute, so a set of pages doesn't load the models again for every page.
+        this.letGo = setTimeout(() => void this.status().then((s) => (s.freeGb === undefined ? null : this.unload())).catch(() => null), this.letGoMs);
+        this.letGo.unref();
+      }
+    }
+  }
+
+  private async draw(id: ComfyWorkflowId, v: Omit<WorkflowValues, 'seed' | 'picture' | 'pictureSize'> & { seed?: number; picture?: Buffer }): Promise<ComfyPicture> {
     const w = this.source(id);
     if (!w) throw new ProviderError(NAME, 'unconfigured', 'This workflow has not been added to DAF yet.');
+    await this.makeRoom(id);
     const seed = v.seed ?? randomInt(0, 2 ** 47);
     const picture = v.picture ? await this.upload(v.picture) : undefined;
     let ready: ComfyWorkflow;
@@ -126,7 +181,7 @@ export class ComfyClient {
     let model: string;
     try {
       ({ output, checkpoint: model } = slotsOf(w));
-      ready = fillWorkflow(w, { ...v, seed, picture });
+      ready = fillWorkflow(w, { ...v, seed, picture, pictureSize: (v.picture && imageSize(v.picture)) || undefined });
     } catch (err) {
       if (err instanceof WorkflowError) throw new ProviderError(NAME, 'unconfigured', err.message, err);
       throw err;

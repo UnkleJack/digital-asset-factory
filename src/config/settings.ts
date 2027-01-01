@@ -339,8 +339,9 @@ export const SettingsSchema = z.object({
     // ComfyUI on this computer (owner, 2026-12-30), the 'local' picture AI. No key and no cost per picture.
     comfyui: z.object({
       baseUrl: z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:8188'),
-      // How long to wait for one picture, ComfyUI's own waiting line included.
-      timeoutMinutes: z.number().int().min(1).max(120).default(20),
+      // How long to wait for one picture, ComfyUI's own waiting line included. The owner's M5 takes under 2 minutes; when
+      // memory ran out it froze instead, so it is stopped well before the Mac suffers (measured 2026-12-30).
+      timeoutMinutes: z.number().int().min(1).max(120).default(6),
     }).prefault({}),
     // Picture-reading AI: looks at the boxes drawn on page previews in reject and revise notes (review boxes).
     // It uses that provider's key, base address and time limit from its own settings above.

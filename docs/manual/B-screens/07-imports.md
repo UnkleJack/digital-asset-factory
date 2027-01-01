@@ -33,7 +33,7 @@ Check each tool's terms before selling what it made. Foundry never trains a mode
 
 **Image library:** a groups row (**All**, **To sort**, one per tag with its count), **Tick all N shown**, and per-picture **Preview**, **Edit**, **Delete** (greyed out while a product uses it). Tick pictures *in the order you want the pages*; each gets a number. A **Tags for the N ticked** box adds or removes tags on all at once. Once something is ticked a **Product title** box and **Make coloring product from N selected** appear.
 
-**Build from this picture** (on each picture): sends it to ComfyUI on this computer and puts the new picture on the same shelf. Your picture is not changed. A way stays greyed out until its ComfyUI workflow has been added to DAF. Tested against a stand-in for ComfyUI only; NOT exercised with a real one.
+**Build from this picture** (on each picture): sends it to ComfyUI on this computer and puts the new picture on the same shelf. Your picture is not changed. It uses your own three ComfyUI workflows. Quit Ollama first: on a 16 GB Mac the two don't fit in memory together, and DAF won't start a picture when too little is free. Tested against a stand-in for ComfyUI; NOT exercised from DAF with the real one.
 
 **Text examples card:** every example, with **Edit**, a **Use as example** box and **Delete**.
 
