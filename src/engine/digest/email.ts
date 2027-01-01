@@ -20,13 +20,14 @@ export interface Mailer {
   send(msg: MailMessage): Promise<{ messageId: string }>;
 }
 
-const EMAIL_UNCONFIGURED = 'Email is not set up: add the sending Gmail address in Settings → Email and its app password in Settings → Integrations.';
+const EMAIL_UNCONFIGURED = 'Email is not set up: set the destination address on Research digest, then add the sending Gmail address in Settings → Email and its app password in Settings → Integrations.';
 
-/** Throws when the sending address or app password is missing, so a digest can check before it spends any searches. */
+/** Throws when the destination, sending address or app password is missing, before a digest spends any searches. */
 export async function assertEmailConfigured(app: AppContext): Promise<void> {
+  const recipient = app.settings.get('research').digest.recipientEmail;
   const cfg = app.settings.get('email');
   const pass = await app.secrets.get('smtp_password');
-  if (!cfg.smtpUser || !pass) throw new AppError('email_unconfigured', EMAIL_UNCONFIGURED, { httpStatus: 424, errorClass: 'permanent' });
+  if (!recipient || !cfg.smtpUser || !pass) throw new AppError('email_unconfigured', EMAIL_UNCONFIGURED, { httpStatus: 424, errorClass: 'permanent' });
 }
 
 export function smtpMailer(app: AppContext): Mailer {
