@@ -8,8 +8,8 @@ This file is written by the app from its own code, the docs it checks and the la
 
 | | |
 | --- | --- |
-| Tests | all passed: 629 passed, 0 failed, 4 skipped of 633; type check clean. Run on 2026-12-31 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
-| Docs checked | 73 current docs, 1152 statements looked at |
+| Tests | all passed: 629 passed, 0 failed, 4 skipped of 633; type check clean. Run on 2026-12-31 on Linux (a cloud session), Node 26.15.1. The code has changed since that run, so run `npm run verify` again before trusting it. |
+| Docs checked | 73 current docs, 1154 statements looked at |
 | Docs that disagree with the code | 1 finding, 1 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
 | The code today | 52 product types, 17 sidebar screens, migrations 001 to 031, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
@@ -24,7 +24,7 @@ Recorded 2026-12-31T05:41:48.051Z on Linux (a cloud session) with Node 26.15.1, 
 
 Type check (`npm run typecheck`): no errors.
 
-Those results are for exactly this code.
+**The code has changed since then.** Run `npm run verify` to bring this section up to date.
 
 ## Docs against the code
 
@@ -34,7 +34,7 @@ Each check reads the true value from the code and compares what the docs say. A 
 | --- | --- | --- |
 | Docs the owner expects to exist | 5 | none |
 | Files and folders named in the docs exist | 316 | none |
-| Links between docs lead somewhere | 490 | none |
+| Links between docs lead somewhere | 492 | none |
 | Every `npm run` command in the docs exists | 94 | none |
 | The Node version the docs ask for | 6 | none |
 | Migration numbers | 38 | none |

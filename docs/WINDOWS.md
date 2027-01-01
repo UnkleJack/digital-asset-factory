@@ -1,6 +1,6 @@
 # Running Asset Foundry on Windows 11
 
-The app runs the same on Windows as on a Mac. These steps take about 15 minutes the first time.
+The app is designed to run on Windows 11. These steps take about 15 minutes the first time, but Windows has not yet been verified on a real Windows computer.
 
 > **Not yet tested on a real Windows computer.** The Windows-specific parts (finding Chrome or Edge, storing keys encrypted for your Windows account, the start script) are covered by automated tests on the Mac only. Do the first run below and tell me what you see before relying on it.
 
