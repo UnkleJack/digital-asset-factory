@@ -363,7 +363,7 @@ function ComfyCheck() {
       <p className="small muted" style={{ marginTop: 0 }}>ComfyUI draws pictures on this computer, with no key and no daily limit. Start ComfyUI yourself first; DAF doesn't start it. To use it for coloring pages, pick it under <b>Generation → Image provider</b>. It also does <b>Build from this picture</b> on Imports. The check makes no picture, so it only takes a moment.</p>
       {r && (r.reachable ? (
         <div className="stack">
-          <span className="small"><Pill value="ready" text="Running" /> {[r.version && `ComfyUI ${r.version}`, r.device, r.memoryGb && `${r.memoryGb} GB memory`].filter(Boolean).join(' · ')}</span>
+          <span className="small"><Pill value="ready" text="Running" /> {[r.version && `ComfyUI ${r.version}`, r.device, r.memoryGb && `${r.memoryGb} GB memory${r.freeGb !== undefined ? `, ${r.freeGb} GB free` : ''}`].filter(Boolean).join(' · ')}</span>
           {r.workflows.map((w: any) => <div key={w.id} className="small"><Pill value={w.problems.length ? 'failed' : 'passed'} text={w.problems.length ? 'Not ready' : 'Ready'} /> <b>{COMFY_WORKFLOWS[w.id] ?? w.id}</b>{w.problems.length > 0 && <> {w.problems.join(' ')}</>}</div>)}
         </div>
       ) : <span className="small"><Pill value="failed" text="Not running" /> {r.why}</span>)}

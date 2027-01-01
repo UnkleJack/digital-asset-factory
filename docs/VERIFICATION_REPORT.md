@@ -8,7 +8,7 @@ This file is written by the app from its own code, the docs it checks and the la
 
 | | |
 | --- | --- |
-| Tests | all passed: 633 passed, 0 failed, 5 skipped of 638; type check clean. Run on 2027-01-01 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
+| Tests | all passed: 637 passed, 0 failed, 4 skipped of 641; type check clean. Run on 2027-01-01 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
 | Docs checked | 73 current docs, 1161 statements looked at |
 | Docs that disagree with the code | 2 findings, 1 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
@@ -16,11 +16,11 @@ This file is written by the app from its own code, the docs it checks and the la
 
 ## Test results
 
-Recorded 2027-01-01T01:13:35.042Z on Linux (a cloud session) with Node 26.15.1, from 97 test files in 488 seconds.
+Recorded 2027-01-01T01:23:30.552Z on Linux (a cloud session) with Node 26.15.1, from 97 test files in 462 seconds.
 
 | Passed | Failed | Skipped | To do | Cancelled | Total |
 | --- | --- | --- | --- | --- | --- |
-| 633 | 0 | 5 | 0 | 0 | 638 |
+| 637 | 0 | 4 | 0 | 0 | 641 |
 
 Type check (`npm run typecheck`): no errors.
 

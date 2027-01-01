@@ -37,7 +37,7 @@ const STAND_INS: Record<ComfyWorkflowId, ComfyWorkflow> = {
   cleanup: { ...shared, '6': { class_type: 'LoadImage', inputs: { image: 'old.png' } }, '4': { class_type: 'VAEEncode', inputs: { pixels: ['6', 0], vae: ['1', 2] } }, '5': sampler('2', '3', '4', 0.6) },
 };
 
-interface Fake { finishAfter: number; error: unknown; reject: MockReply | null; forget: boolean; picture: Buffer; models: string[] }
+interface Fake { finishAfter: number; error: unknown; reject: MockReply | null; forget: boolean; picture: Buffer; models: string[]; freeGb: number[] | null }
 let fake: Fake;
 let srv: MockServer;
 let app: App;
@@ -51,14 +51,17 @@ const sent = (): ComfyWorkflow => calls('/prompt').at(-1)!.body.prompt;
 
 before(async () => {
   srv = await mockServer((_b, _i, path): MockReply => {
-    if (path === '/system_stats') return { json: { system: { comfyui_version: '0.45.0', ram_total: 16 * 1024 ** 3 }, devices: [{ name: 'mps' }] } };
+    if (path === '/system_stats') {
+      const free = fake.freeGb && (fake.freeGb.length > 1 ? fake.freeGb.shift()! : fake.freeGb[0]!);
+      return { json: { system: { comfyui_version: '0.45.0', ram_total: 16 * 1024 ** 3, ...(free !== null && { ram_free: free * 1024 ** 3 }) }, devices: [{ name: 'mps', type: 'mps' }] } };
+    }
     if (path === '/upload/image') return { json: { name: 'daf-abc.png', subfolder: '', type: 'input' } };
     if (path === '/prompt') { asked = 0; return fake.reject ?? { json: { prompt_id: 'job-1', number: 1, node_errors: {} } }; }
     if (path.startsWith('/history/')) {
       if (fake.forget || asked++ < fake.finishAfter) return { json: {} };
       return { json: { 'job-1': fake.error ? { status: { status_str: 'error', completed: false, messages: [fake.error] }, outputs: {} } : { status: { status_str: 'success', completed: true, messages: [] }, outputs: { '9': { images: [{ filename: 'x_00001_.png', subfolder: '', type: 'output' }] } } } } };
     }
-    if (path === '/queue') return { json: { queue_running: fake.forget ? [] : [[1, 'job-1', {}]], queue_pending: [] } };
+    if (path === '/queue') return { json: { queue_running: fake.forget || !calls('/prompt').length ? [] : [[1, 'job-1', {}]], queue_pending: [] } };
     if (path.startsWith('/view')) return { headers: { 'content-type': 'image/png' }, raw: fake.picture };
     if (path.startsWith('/object_info/')) {
       const type = path.split('/').pop()!;
@@ -72,7 +75,7 @@ before(async () => {
   worker = createWorker(app);
   worker.start();
 });
-beforeEach(() => { fake = { finishAfter: 0, error: null, reject: null, forget: false, picture: lineArtPng(256, 256), models: [CKPT] }; srv.calls.length = 0; });
+beforeEach(() => { fake = { finishAfter: 0, error: null, reject: null, forget: false, picture: lineArtPng(256, 256), models: [CKPT], freeGb: null }; srv.calls.length = 0; });
 after(async () => { await worker.stop(); await app.close(); await srv.close(); });
 
 test('the words, seed, size and picture are found by following the links, whatever the node ids are', () => {
@@ -100,12 +103,59 @@ test('filling a workflow changes only what was asked and leaves the original alo
   assert.throws(() => slotsOf({ ...STAND_INS.scratch, '50': STAND_INS.scratch['5']! }), /2 sampler nodes/);
 });
 
-test('the workflows that ship with DAF can all be driven', { skip: shippedWorkflow('scratch') ? false : 'the owner\'s workflows have not been added yet' }, () => {
+test("the owner's three workflows, as shipped, can all be driven and keep their own settings", () => {
   assert.equal(slotsOf(shippedWorkflow('scratch')!).picture, null);
+  assert.equal(closenessOf(shippedWorkflow('reference')!), 0.85);
+  assert.equal(closenessOf(shippedWorkflow('cleanup')!), 0.35);
+  for (const id of ['scratch', 'reference', 'cleanup'] as const) {
+    const w = shippedWorkflow(id)!;
+    const out = fillWorkflow(w, { words: 'a fox', seed: 1, picture: 'p.png' });
+    assert.equal(wordsIn(out), 'a fox', id);
+    const avoid = slotsOf(w).avoid!;
+    assert.match(String(out[avoid.node]!.inputs[avoid.input]), /^color, grey, blurry/, 'the words to stay away from are kept');
+  }
   for (const id of ['reference', 'cleanup'] as const) {
     const s = slotsOf(shippedWorkflow(id)!);
     assert.ok(s.picture && s.closeness, id);
   }
+});
+
+test('a letter-size print file keeps its shape and is brought down to a size the model can handle', () => {
+  const pictureSize = { width: 2550, height: 3300 };
+  const traced = fillWorkflow(shippedWorkflow('reference')!, { words: 'a fox', seed: 1, picture: 'p.png', pictureSize });
+  const page = Object.values(traced).find((n) => n.class_type === 'EmptyLatentImage')!.inputs;
+  assert.deepEqual([page.width, page.height], [672, 864], 'as many pixels as the workflow draws, in the shape of the page');
+  const redrawn = fillWorkflow(shippedWorkflow('cleanup')!, { words: 'a fox', seed: 1, picture: 'p.png', pictureSize });
+  const [id, scale] = Object.entries(redrawn).find(([, n]) => n.class_type === 'ImageScale')!;
+  assert.deepEqual([scale.inputs.width, scale.inputs.height], [896, 1152]);
+  assert.equal(redrawn[(scale.inputs.image as [string, number])[0]]!.class_type, 'LoadImage');
+  assert.deepEqual(Object.values(redrawn).find((n) => n.class_type === 'VAEEncode')!.inputs.pixels, [id, 0]);
+});
+
+test('a picture is not started when the Mac has too little memory, once ComfyUI has let go of its own', async () => {
+  fake.freeGb = [3];
+  await assert.rejects(client().make('scratch', { words: 'x' }), (e: ProviderError) => /needs about 5 GB and 3 GB is free\. Close other big apps/.test(e.message));
+  assert.equal(calls('/prompt').length, 0);
+  assert.deepEqual(calls('/free')[0]!.body, { unload_models: true, free_memory: true });
+  fake.freeGb = [3, 3, 11];
+  await client().make('scratch', { words: 'x' });
+  assert.equal(calls('/prompt').length, 1, 'the memory was only ComfyUI holding on to its models');
+  srv.calls.length = 0;
+  fake.freeGb = [5.8];
+  await client().make('scratch', { words: 'x' });
+  assert.equal(calls('/free').length, 0);
+  srv.calls.length = 0;
+  await assert.rejects(client().make('reference', { words: 'x', picture: lineArtPng(64, 64) }), /needs about 7 GB/);
+});
+
+test('ComfyUI gives its memory back after the last picture of a set, on a Mac', async () => {
+  fake.freeGb = [9];
+  const quick = new ComfyClient(() => cfg(), (id) => STAND_INS[id], async () => {}, 300);
+  await quick.make('scratch', { words: 'one' });
+  await quick.make('scratch', { words: 'two' });
+  assert.equal(calls('/free').length, 0, 'not between two pages');
+  await new Promise((r) => setTimeout(r, 700));
+  assert.equal(calls('/free').length, 1);
 });
 
 test('as a picture AI: sends the words at a page shape, waits, and brings the picture back with its seed', async () => {
