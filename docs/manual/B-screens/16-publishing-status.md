@@ -43,6 +43,8 @@ An **approved** listing. Without one the row says **Needs approval**.
 
 > **Consequence:** the app never retries blindly. A publish with an unknown outcome is held in **Needs reconciliation** until you answer, so duplicates are impossible.
 
+**Live tab** (new on 2026-12-30, `/live`). What is up, grouped by platform. Gumroad rows can be checked from here (**Check on Gumroad**, **Check all on Gumroad**): Live, Draft or Deleted, with the time. Every other platform shows only what you told the app. **Find my other Gumroad products** lists what your account has that isn't here yet, for you to tick. **Add something I posted elsewhere** takes any platform. **I took it down** keeps the row and is only a note. Items added here don't count in Sales. The Gumroad parts were tested against a stand-in server, not a live account.
+
 ## 6. Step-by-step: publish by export
 1. Approve the listing ([Review](12-batch-approval.md)).
 2. On this page press **Export package** for that row. A ZIP downloads.
