@@ -13,9 +13,9 @@ Severity: **High** can mislead you into a failed or wrong product. **Medium** wa
 | A1 | README.md | Said 19 product types (code: 21) | Medium | **Fixed in this pull request** |
 | A2 | README.md | Listed 6 text providers and "images: OpenAI only" (code: 10 and 10) | Medium | **Fixed in this pull request** |
 | A3 | GETTING_STARTED.md | Said "Groq (start here)"; your setup is NVIDIA first | Medium | **Fixed in this pull request** (NVIDIA first, Groq a late backup) |
-| A4 | GETTING_STARTED.md and `src/config/settings.ts` (about line 412) | A personal Gmail address is written in as the digest's default recipient | Medium | **Open.** Your call: remove it from both. It is a privacy point and part of it is code, so it was not changed. The manual never repeats it. |
+| A4 | GETTING_STARTED.md and `src/config/settings.ts` | A personal Gmail address was hard-coded as the digest's default recipient | Medium | **Fixed in this change:** new installs start with a blank destination; the digest refuses to run until the user enters one. Existing installs should review the saved destination once after updating. |
 | A5 | PRODUCT_SPEC.md | Output formats wrong in places | Low | **Fixed in this pull request** (historical banner added with the correct details) |
-| A6 | Walkthrough, Students chapter | Lists 5 Students presets; there are 9 (24 presets in total) | Low | **Fixed 2026-12-21** (docs refresh): the chapter now names all nine Students presets. |
+| A6 | Walkthrough, Students chapter | Lists 5 Students presets; there are 9 (30 presets in total) | Low | **Fixed 2026-12-21** (docs refresh): the chapter now names all nine Students presets. |
 | A7 | **Walkthrough, Dashboard chapter** | Lists tiles "Active products, Awaiting review, Published (recorded manually), Published (verified), Failed or QA-failed, Open opportunities" and an Integrations description. The live screen shows **Total products, In production, Pending review, Approved, Published, Failed/Rejected, In packaging queue, Untried ideas**, plus **Ideas to try** and **Recent traction** cards. | Medium | **Fixed 2026-12-21** (docs refresh): the Walkthrough's tile table and the Ideas to try and Recent traction cards now match the screen. **Gone 2026-12-27**: the To do screen replaced the tiles. |
 | A8 | Walkthrough, arcade part | The Task Workspace, QA Review, Bin, Packs, Leaderboards, Codex and B.M.O. get one paragraph and no screenshots | Medium | **Fixed**: covered by the manual's six arcade chapters with live screenshots |
 
@@ -23,7 +23,7 @@ Severity: **High** can mislead you into a failed or wrong product. **Medium** wa
 
 | # | Where | What was wrong | Status |
 | --- | --- | --- | --- |
-| B1 | Article 8, "Working" | Said all 21 product types produce offline | **Fixed, as you approved.** Reworded: every type except illustrated coloring works offline, imported coloring needs your pictures, bundles need approved products. Amendment-log row added. Article 7 now lists `docs/manual/`. |
+| B1 | Article 8, "Working" | Said all built-in product types produce offline | **Fixed, as you approved.** Reworded: every type except illustrated coloring works offline, imported coloring needs your pictures, bundles need approved products. Amendment-log row added. Article 7 now lists `docs/manual/`. |
 
 ## C. The app behaves differently from what a screen or guide implies
 

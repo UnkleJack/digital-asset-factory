@@ -50,7 +50,7 @@ Here is the whole journey. The right-hand column says who does the work.
 | 7 | **Packaging** | The files go into a customer ZIP with a license and instructions. Listing pictures and a marketing kit are made. | Automatic |
 | 8 | **Listing preparation** | A draft listing (title, description, tags, price) is written for each marketplace you chose. | Automatic |
 | 9 | **Approval** | You review the product and decide. Nothing is published without this. | **You, always** |
-| 10 | **Publishing or export** | Foundry builds an export package. You upload it to the marketplace and record the link. Gumroad can also be posted to directly if you switch that on. | You (Gumroad direct posting is optional and not yet proven live) |
+| 10 | **Publishing or export** | Foundry builds an export package. You upload it to the marketplace and record the link. Gumroad can also be posted to directly if you switch that on. | You (Gumroad direct posting is optional; hidden-draft create/read/update/delete were tested live, but public publication and sales reconciliation remain unverified) |
 | 11 | **Performance tracking** | You type in or import sales numbers. Gumroad sales can be pulled in automatically. | You |
 
 Two rules from the Constitution explain a lot of what you will see: **a person approves before anything is published**, and **nothing is invented**: where a value is unknown, the app shows it as blank or "unavailable" rather than making up a number.
@@ -63,13 +63,13 @@ Two rules from the Constitution explain a lot of what you will see: **a person a
 
 ## What AI providers do
 
-An **API** is a way for two programs to talk. Foundry uses APIs to send a request to an **AI provider** (a company that runs AI models) and get text or pictures back. You prove who you are with an **API key**, which works like a password. Keys are stored in the macOS Keychain, never in the database, the logs or the exports.
+An **API** is a way for two programs to talk. Foundry uses APIs to send a request to an **AI provider** (a company that runs AI models) and get text or pictures back. You prove who you are with an **API key**, which works like a password. On macOS, keys are stored in the Keychain; on Windows, they are encrypted for your Windows account. They are not stored in the database, logs or exports.
 
 - **Text AI** writes the words on pages, product ideas, listing copy and suggestions. There are 10 text providers, tried in an order you set. See [Providers and keys](../E-reference/04-providers-and-keys.md).
 - **Image AI** draws pictures, and today only Illustrated coloring pages need it.
-- **No key at all is fine** for 18 of the 21 types: Foundry uses its built-in content library and says so in each product's provenance. Illustrated coloring needs an image provider. Imported coloring needs your own pictures from Imports. Bundles need approved products to pack.
+- **No key at all is fine** for 47 of the 50 printable types: Foundry uses its built-in content library and says so in each product's provenance. Illustrated coloring needs an image provider. Imported coloring needs your own pictures from Imports. Bundles need approved products to pack.
 
-> **NEEDS OWNER CLARIFICATION (resolved 2026-11-17):** the Constitution used to say all 21 types work offline. That wording is being corrected to the list above.
+> **Historical note:** the Constitution used to say every built-in product type worked offline. The current exceptions are listed above.
 
 ## What HAPPY DAFFY adds
 

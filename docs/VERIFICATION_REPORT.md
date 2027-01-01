@@ -8,19 +8,19 @@ This file is written by the app from its own code, the docs it checks and the la
 
 | | |
 | --- | --- |
-| Tests | all passed: 632 passed, 0 failed, 5 skipped of 637; type check clean. Run on 2026-12-30 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
-| Docs checked | 73 current docs, 1159 statements looked at |
+| Tests | all passed: 633 passed, 0 failed, 5 skipped of 638; type check clean. Run on 2027-01-01 on Linux (a cloud session), Node 26.15.1. That run was on exactly this code. |
+| Docs checked | 73 current docs, 1161 statements looked at |
 | Docs that disagree with the code | 2 findings, 1 of them in Constitution Articles 1 to 6 (yours to change) |
 | Untested on the Mac | Only the app can tell: open **Catalog & checks** on the Mac (it reads that computer's database) |
 | The code today | 52 product types, 17 sidebar screens, migrations 001 to 032, 10 text and 11 image AI providers, 3 marketplaces, Node 26, 23 npm commands |
 
 ## Test results
 
-Recorded 2026-12-30T19:18:50.743Z on Linux (a cloud session) with Node 26.15.1, from 97 test files in 496 seconds.
+Recorded 2027-01-01T01:13:35.042Z on Linux (a cloud session) with Node 26.15.1, from 97 test files in 488 seconds.
 
 | Passed | Failed | Skipped | To do | Cancelled | Total |
 | --- | --- | --- | --- | --- | --- |
-| 632 | 0 | 5 | 0 | 0 | 637 |
+| 633 | 0 | 5 | 0 | 0 | 638 |
 
 Type check (`npm run typecheck`): no errors.
 
@@ -34,7 +34,7 @@ Each check reads the true value from the code and compares what the docs say. A 
 | --- | --- | --- |
 | Docs the owner expects to exist | 5 | none |
 | Files and folders named in the docs exist | 320 | none |
-| Links between docs lead somewhere | 490 | none |
+| Links between docs lead somewhere | 492 | none |
 | Every `npm run` command in the docs exists | 94 | none |
 | The Node version the docs ask for | 6 | none |
 | Migration numbers | 41 | 1 |

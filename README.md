@@ -14,10 +14,10 @@ What it does today, honestly:
 |---|---|
 | Production of 52 built-in product types (PDF, plus CSV/XLSX, SVG or PNG where relevant), every one listed with its settings in [docs/PRODUCT_CATALOG.md](docs/PRODUCT_CATALOG.md). That includes bundles, geometric pattern art as coloring pages or wall-art prints, student trackers, Food & Cooking, small-business and Health & Fitness log sheets, and pixel sprite packs and 3D model packs with Unity files. You can also build your own types in the app (Templates → Your product types) | Works offline with the built-in content library, except illustrated coloring (needs an image provider), imported coloring and 3D model packs (need your files) and bundles (need approved products) |
 | AI text — 10 providers (NVIDIA first, then Gemini, OpenRouter, Cerebras, Mistral, GitHub Models, Together, Groq, Hugging Face, Anthropic) with automatic fallback between them | Only NVIDIA has worked with a real key; the rest are built and tested against stand-in servers |
-| AI images — 11 providers (OpenAI, Cloudflare Workers AI, Gemini, Together, Hugging Face, Pollinations, Replicate, fal, Grok, OpenRouter, a local server) with automatic fallback | Built and tested against mock servers; **not yet verified with real keys** |
+| AI images — 11 providers (OpenAI, Cloudflare Workers AI, Gemini, Together, Hugging Face, Pollinations, Replicate, fal, Grok, OpenRouter, a local server) with automatic fallback | Cloudflare and Pollinations have been verified live; the other providers are not yet verified with real keys |
 | QA, packaging, listing drafts, batch approval, export packages | Works |
 | Daily production plans (scheduler) | Works while the app is running |
-| Gumroad **direct** publishing (opt-in) | Built against Gumroad's own CLI source; **not yet run against a live account** |
+| Gumroad **direct** publishing (opt-in) | Hidden draft create/read/update/delete tested against a live account; **public publication and sales reconciliation not yet verified** |
 | Etsy and other marketplaces | Export package + record the URL (direct posting is on the roadmap) |
 | Pack builder with AI title/description suggestions | Works (AI part needs a key) |
 | Research digest email (best sellers, competitors, 2 vetted ideas) | Built and tested with stand-ins; **needs a live run with real search keys and Gmail** |
@@ -33,9 +33,11 @@ What it does today, honestly:
 
 ## Requirements
 
-- macOS (Apple Silicon or Intel). Linux should work but is untested; Keychain storage is macOS-only.
+- macOS (Apple Silicon or Intel): tested.
+- Windows 11: documented in [docs/WINDOWS.md](docs/WINDOWS.md), but not yet verified on a real Windows computer. Treat it as experimental.
+- Linux: untested. macOS uses Keychain; Windows uses encryption tied to the Windows account.
 - **Node.js 26** or newer (`node --version`). The app runs TypeScript directly; there is no build step for the server.
-- **Google Chrome** installed in `/Applications` (used headless to render PDFs). Another path can be set in Settings → Rendering.
+- **Google Chrome** is used headless to render PDFs. On macOS it is expected in `/Applications`; Windows can use Chrome or Microsoft Edge (see [docs/WINDOWS.md](docs/WINDOWS.md)). Another path can be set in Settings → Rendering.
 
 ## Set up
 
@@ -68,8 +70,8 @@ the Dock. Run the command again if Node or this folder moves. If it can't start,
 alert that says why (details in `~/Library/Logs/Asset Foundry.log`).
 
 Optional settings live in `.env` (copy [.env.example](.env.example)). API keys go in
-**Settings → AI providers**, which stores them in the macOS Keychain — never in `.env`, the
-database, logs or exports.
+**Settings → AI providers**, which stores them in the macOS Keychain or encrypts them for your Windows
+account — never in `.env`, the database, logs or exports.
 
 ## AI providers
 
@@ -83,7 +85,7 @@ without a key. Some of them:
 
 | Provider | Get a key | Notes |
 |---|---|---|
-| Anthropic | [console.anthropic.com](https://console.anthropic.com) | Paid; last in the backup order |
+| Anthropic | [console.anthropic.com](https://console.anthropic.com) | Paid; not an automatic backup unless Allow paid fallback is enabled |
 | OpenRouter | [openrouter.ai/keys](https://openrouter.ai/keys) | `:free`-suffixed models on their catalog |
 | Groq | [console.groq.com/keys](https://console.groq.com/keys) | Fast inference, generous free tier |
 | NVIDIA NIM | [build.nvidia.com](https://build.nvidia.com) | The first choice. Free trial API credits, not permanently free |
